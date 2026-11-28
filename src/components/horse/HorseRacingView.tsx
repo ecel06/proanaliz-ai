@@ -1447,8 +1447,10 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
   const [isHippodromeModalOpen, setIsHippodromeModalOpen] = useState<boolean>(false);
   const [isGameTypeModalOpen, setIsGameTypeModalOpen] = useState<boolean>(false);
   const [isDayHighlightsModalOpen, setIsDayHighlightsModalOpen] = useState<boolean>(false);
+  const [isRaceBulletinModalOpen, setIsRaceBulletinModalOpen] = useState<boolean>(false);
   const [hippodromeSearch, setHippodromeSearch] = useState<string>('');
   const [gameTypeSearch, setGameTypeSearch] = useState<string>('');
+  const [runnerSearch, setRunnerSearch] = useState<string>('');
   const [livePlayerMode, setLivePlayerMode] = useState<'off' | 'mini' | 'modal'>('off');
 
   // Kupon state: programId -> { raceNo -> horseNumbers[] } (persisted across pull-to-refresh & app reloads)
@@ -3540,6 +3542,108 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
                   </>
                 )}
 
+                {/* 📱 Mobile & Tablet Race Bulletin & Coupon Launchers (< xl) */}
+                <div className="xl:hidden grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsRaceBulletinModalOpen(true)}
+                    className="w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/60 border-2 border-emerald-500/50 hover:border-emerald-400 flex items-center justify-between gap-2 shadow-xl cursor-pointer active:scale-[0.99] transition-all"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center shrink-0">
+                        🏇
+                      </span>
+                      <div className="text-left min-w-0">
+                        <div className="text-xs sm:text-sm font-black text-white truncate">
+                          Koşular &amp; At Listesini Aç ({detail.races.length} Koşu)
+                        </div>
+                        <div className="text-[10px] text-emerald-300 truncate">
+                          {activeRace ? `${activeRace.number}. Koşu (${activeRace.hour})` : 'Program'} • At seçimi yap
+                        </div>
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-xl bg-emerald-400 text-slate-950 text-[11px] font-black shrink-0 shadow-md">
+                      Aç ↗
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileCouponDrawerOpen(true)}
+                    className="w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 border-2 border-amber-400/50 hover:border-amber-300 flex items-center justify-between gap-2 shadow-xl cursor-pointer active:scale-[0.99] transition-all"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                        <Ticket className="w-4 h-4" />
+                      </span>
+                      <div className="text-left min-w-0">
+                        <div className="text-xs sm:text-sm font-black text-white truncate">
+                          Kuponum &amp; Kayıtlılar ({totalCombinations > 0 ? `${totalCombinations} Kolon` : 'Boş'})
+                        </div>
+                        <div className="text-[10px] text-amber-300 truncate">
+                          {activeGame ? activeGame.label : 'Altılı Kuponu'} • İncele &amp; Kaydet
+                        </div>
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-black shrink-0 shadow-md">
+                      Aç ↗
+                    </span>
+                  </button>
+                </div>
+
+                {/* Race Tabs + Runners (Mobile/Tablet Fullscreen Modal < xl, Desktop Inline xl+) */}
+                <div
+                  className={`${
+                    isRaceBulletinModalOpen
+                      ? 'fixed inset-0 z-[91000] bg-slate-950 flex flex-col w-full h-[100dvh] xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:block xl:h-auto'
+                      : 'hidden xl:block'
+                  }`}
+                >
+                  {isRaceBulletinModalOpen && (
+                    <div className="xl:hidden bg-slate-900 border-b border-slate-800 shrink-0">
+                      <div className="flex items-center justify-between px-3.5 py-2.5 gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-black text-white truncate">
+                            🏇 {detail.program.place} • Koşular &amp; Atlar
+                          </div>
+                          <div className="text-[10px] text-emerald-400 truncate">
+                            {activeRace ? `${activeRace.number}. Koşu (${activeRace.hour})` : ''} • Kupon: {totalCombinations} Kolon
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsRaceBulletinModalOpen(false)}
+                          className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          <X className="w-4 h-4 text-rose-400" />
+                          <span>Kapat</span>
+                        </button>
+                      </div>
+                      <div className="px-3 pb-2.5">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="search"
+                            value={runnerSearch}
+                            onChange={(e) => setRunnerSearch(e.target.value)}
+                            placeholder="At adı, jokey veya numara ara..."
+                            className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                          />
+                          {runnerSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setRunnerSearch('')}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className={isRaceBulletinModalOpen ? 'flex-1 overflow-y-auto p-3 pb-24 space-y-3 xl:overflow-visible xl:p-0' : 'space-y-3'}>
                 {/* Race Selector Tabs (1. Koşu .. N. Koşu) - 100% Solid Responsive Grid, Zero Horizontal Cutoff */}
                 <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-1 sm:gap-1.5">
                   {detail.races.map((r) => {
@@ -3804,7 +3908,18 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
 
                     {/* Runners List */}
                     <div className="divide-y divide-slate-800/80">
-                      {sortedHorses.map((horse) => {
+                      {sortedHorses
+                        .filter((horse) => {
+                          if (!runnerSearch.trim()) return true;
+                          const q = runnerSearch.toLowerCase();
+                          const jockeyName = typeof horse.jockey === 'string' ? horse.jockey : horse.jockey?.name || '';
+                          return (
+                            horse.name.toLowerCase().includes(q) ||
+                            jockeyName.toLowerCase().includes(q) ||
+                            String(horse.number).includes(q)
+                          );
+                        })
+                        .map((horse) => {
                         const isScratched = horse.status === false;
                         const isPicked = (currentSelections[activeRace.number] || []).includes(horse.number);
                         const isBankoPick =
@@ -4295,31 +4410,51 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
                     )}
                   </div>
                 )}
+                  </div>
+                </div>
               </div>
 
-              {/* RIGHT SIDEBAR: STICKY NESINE KUPON HESAPLAYICI */}
-              <aside className="w-full xl:w-[360px] shrink-0 xl:sticky xl:top-[6.5rem] xl:h-[calc(100vh-7.5rem)] min-h-[580px] flex flex-col">
+              {/* RIGHT SIDEBAR: STICKY NESINE KUPON HESAPLAYICI (Mobile/Tablet Modal < xl, Desktop Sticky xl+) */}
+              <aside
+                className={`${
+                  isMobileCouponDrawerOpen
+                    ? 'fixed inset-0 z-[91000] bg-slate-950 flex flex-col w-full h-[100dvh] p-3 pb-20 xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:w-[360px] xl:h-[calc(100vh-7.5rem)] xl:p-0 xl:pb-0'
+                    : 'hidden xl:flex xl:w-[360px] xl:sticky xl:top-[6.5rem] xl:h-[calc(100vh-7.5rem)] min-h-[580px] flex-col'
+                } shrink-0`}
+              >
                 <div className="rounded-2xl bg-slate-900/95 border border-amber-500/30 shadow-2xl overflow-hidden flex flex-col flex-1 min-h-0">
                   {/* Coupon Header */}
-                  <div className="px-4 py-3 bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 text-slate-950 flex items-center justify-between shrink-0">
-                    <div className="flex items-center space-x-2">
-                      <Ticket className="w-4 h-4 font-black" />
-                      <div>
-                        <div className="text-xs font-black tracking-wide uppercase">
+                  <div className="px-4 py-3 bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-400 text-slate-950 flex items-center justify-between shrink-0 gap-2">
+                    <div className="flex items-center space-x-2 min-w-0">
+                      <Ticket className="w-4 h-4 font-black shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-black tracking-wide uppercase truncate">
                           {activeGame ? activeGame.label : "At Yarışı Kuponu"}
                         </div>
-                        <div className="text-[10px] font-bold opacity-85">
+                        <div className="text-[10px] font-bold opacity-85 truncate">
                           {detail.program.place} • {legRaceNumbers.length} Ayak
                         </div>
                       </div>
                     </div>
-                    <button
-                      onClick={clearProgramCoupon}
-                      className="p-1.5 rounded-lg bg-slate-950/15 hover:bg-slate-950/25 text-slate-950 transition-colors cursor-pointer"
-                      title="Kuponu Temizle"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        onClick={clearProgramCoupon}
+                        className="p-1.5 rounded-lg bg-slate-950/15 hover:bg-slate-950/25 text-slate-950 transition-colors cursor-pointer"
+                        title="Kuponu Temizle"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                      {isMobileCouponDrawerOpen && (
+                        <button
+                          type="button"
+                          onClick={() => setIsMobileCouponDrawerOpen(false)}
+                          className="xl:hidden px-2 py-1 rounded-lg bg-slate-950 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5 text-rose-400" />
+                          <span>Kapat</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* Sidebar Navigation Tabs */}
