@@ -419,7 +419,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
               {onOpenAIPerformance && (
                 <button
                   type="button"
-                  onClick={() => dismiss(onOpenAIPerformance)}
+                  onClick={onOpenAIPerformance}
                   className="text-[10px] text-cyan-400 hover:text-cyan-300 font-bold px-2 py-0.5 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 transition-colors flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <span>Karne</span>

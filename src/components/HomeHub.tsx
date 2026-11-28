@@ -664,7 +664,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   };
 
   return (
-    <div className="h-full w-full flex-1 min-h-0 bg-slate-950 text-slate-100 flex flex-col items-center px-3 sm:px-6 py-1.5 sm:py-2.5 relative overflow-x-hidden">
+    <div className="h-full w-full flex-1 min-h-0 bg-slate-950 text-slate-100 flex flex-col items-center px-3 sm:px-6 py-1.5 sm:py-2.5 relative overflow-hidden">
       {/* Subtle Ambient Glow */}
       <div className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 w-[480px] h-[480px] rounded-full bg-emerald-500/10 blur-[90px]" />
       <div className="pointer-events-none absolute -bottom-32 right-1/4 w-[400px] h-[400px] rounded-full bg-amber-500/10 blur-[90px]" />
@@ -1008,22 +1008,24 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
 
         {/* Full-Page Portal Cards: Futbol, At Yarışı & Borsa */}
-        <div className="w-full flex-1 min-h-0 grid grid-cols-1 md:grid-cols-3 gap-2 sm:gap-3 md:gap-4 py-1">
+        <div className="w-full flex-1 min-h-0 grid grid-cols-1 grid-rows-3 md:grid-cols-3 md:grid-rows-1 gap-2 sm:gap-3 md:gap-4 py-0.5 sm:py-1">
           {/* FUTBOL CARD */}
           <button
             onClick={() => onSelectFootball()}
-            className="group relative h-full min-h-0 rounded-2xl bg-slate-900/85 hover:bg-slate-900 border border-slate-800 hover:border-emerald-400/70 p-3 sm:p-5 text-center transition-all duration-200 cursor-pointer shadow-xl hover:shadow-emerald-500/15 hover:-translate-y-0.5 active:scale-[0.99] flex flex-col items-center justify-center gap-1.5 sm:gap-3"
+            className="group relative h-full min-h-0 overflow-hidden rounded-2xl bg-slate-900/85 hover:bg-slate-900 border border-slate-800 hover:border-emerald-400/70 px-3.5 py-2 sm:p-5 text-left md:text-center transition-all duration-200 cursor-pointer shadow-xl hover:shadow-emerald-500/15 md:hover:-translate-y-0.5 active:scale-[0.99] flex flex-row md:flex-col items-center justify-between md:justify-center gap-3 md:gap-3"
           >
-            <div className="w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-2xl sm:text-3xl md:text-4xl group-hover:scale-110 transition-transform shadow-lg shadow-emerald-500/10">
-              ⚽
-            </div>
-            <div className="space-y-0.5 sm:space-y-1">
-              <div className="text-lg sm:text-2xl font-black tracking-tight text-white group-hover:text-emerald-300 transition-colors">
-                Futbol
+            <div className="flex flex-row md:flex-col items-center gap-3 md:gap-3 min-w-0">
+              <div className="w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-xl sm:rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-xl sm:text-3xl md:text-4xl group-hover:scale-110 transition-transform shadow-lg shadow-emerald-500/10 shrink-0">
+                ⚽
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-400">Canlı Skorlar • Poisson AI • xG</p>
+              <div className="space-y-0.5 min-w-0">
+                <div className="text-base sm:text-2xl font-black tracking-tight text-white group-hover:text-emerald-300 transition-colors">
+                  Futbol
+                </div>
+                <p className="text-[10px] sm:text-xs text-slate-400 truncate">Canlı Skorlar • Poisson AI • xG</p>
+              </div>
             </div>
-            <div className="inline-flex items-center space-x-1 text-[11px] sm:text-xs font-black uppercase tracking-wider text-emerald-400 opacity-85 group-hover:opacity-100">
+            <div className="inline-flex items-center space-x-1 text-[10px] sm:text-xs font-black uppercase tracking-wider text-emerald-400 opacity-85 group-hover:opacity-100 shrink-0">
               <span>Giriş Yap</span>
               <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
@@ -1032,18 +1034,20 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           {/* AT YARIŞI CARD */}
           <button
             onClick={() => onSelectHorseRacing()}
-            className="group relative h-full min-h-0 rounded-2xl bg-slate-900/85 hover:bg-slate-900 border border-slate-800 hover:border-amber-400/70 p-3 sm:p-5 text-center transition-all duration-200 cursor-pointer shadow-xl hover:shadow-amber-500/15 hover:-translate-y-0.5 active:scale-[0.99] flex flex-col items-center justify-center gap-1.5 sm:gap-3"
+            className="group relative h-full min-h-0 overflow-hidden rounded-2xl bg-slate-900/85 hover:bg-slate-900 border border-slate-800 hover:border-amber-400/70 px-3.5 py-2 sm:p-5 text-left md:text-center transition-all duration-200 cursor-pointer shadow-xl hover:shadow-amber-500/15 md:hover:-translate-y-0.5 active:scale-[0.99] flex flex-row md:flex-col items-center justify-between md:justify-center gap-3 md:gap-3"
           >
-            <div className="w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-2xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-2xl sm:text-3xl md:text-4xl group-hover:scale-110 transition-transform shadow-lg shadow-amber-500/10">
-              🏇
-            </div>
-            <div className="space-y-0.5 sm:space-y-1">
-              <div className="text-lg sm:text-2xl font-black tracking-tight text-white group-hover:text-amber-300 transition-colors">
-                At Yarışı
+            <div className="flex flex-row md:flex-col items-center gap-3 md:gap-3 min-w-0">
+              <div className="w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-xl sm:rounded-2xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-xl sm:text-3xl md:text-4xl group-hover:scale-110 transition-transform shadow-lg shadow-amber-500/10 shrink-0">
+                🏇
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-400">TJK Bülteni • Canlı AGF • Altılı Robotu</p>
+              <div className="space-y-0.5 min-w-0">
+                <div className="text-base sm:text-2xl font-black tracking-tight text-white group-hover:text-amber-300 transition-colors">
+                  At Yarışı
+                </div>
+                <p className="text-[10px] sm:text-xs text-slate-400 truncate">TJK Bülteni • Canlı AGF • Altılı Robotu</p>
+              </div>
             </div>
-            <div className="inline-flex items-center space-x-1 text-[11px] sm:text-xs font-black uppercase tracking-wider text-amber-400 opacity-85 group-hover:opacity-100">
+            <div className="inline-flex items-center space-x-1 text-[10px] sm:text-xs font-black uppercase tracking-wider text-amber-400 opacity-85 group-hover:opacity-100 shrink-0">
               <span>Giriş Yap</span>
               <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
@@ -1052,18 +1056,20 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           {/* BORSA CARD */}
           <button
             onClick={() => onSelectStocks()}
-            className="group relative h-full min-h-0 rounded-2xl bg-slate-900/85 hover:bg-slate-900 border border-slate-800 hover:border-cyan-400/70 p-3 sm:p-5 text-center transition-all duration-200 cursor-pointer shadow-xl hover:shadow-cyan-500/15 hover:-translate-y-0.5 active:scale-[0.99] flex flex-col items-center justify-center gap-1.5 sm:gap-3"
+            className="group relative h-full min-h-0 overflow-hidden rounded-2xl bg-slate-900/85 hover:bg-slate-900 border border-slate-800 hover:border-cyan-400/70 px-3.5 py-2 sm:p-5 text-left md:text-center transition-all duration-200 cursor-pointer shadow-xl hover:shadow-cyan-500/15 md:hover:-translate-y-0.5 active:scale-[0.99] flex flex-row md:flex-col items-center justify-between md:justify-center gap-3 md:gap-3"
           >
-            <div className="w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-2xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-2xl sm:text-3xl md:text-4xl group-hover:scale-110 transition-transform shadow-lg shadow-cyan-500/10">
-              📈
-            </div>
-            <div className="space-y-0.5 sm:space-y-1">
-              <div className="text-lg sm:text-2xl font-black tracking-tight text-white group-hover:text-cyan-300 transition-colors">
-                Borsa
+            <div className="flex flex-row md:flex-col items-center gap-3 md:gap-3 min-w-0">
+              <div className="w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-xl sm:rounded-2xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-xl sm:text-3xl md:text-4xl group-hover:scale-110 transition-transform shadow-lg shadow-cyan-500/10 shrink-0">
+                📈
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-400">BIST &amp; ABD • Quant Al-Sat • Canlı KAP</p>
+              <div className="space-y-0.5 min-w-0">
+                <div className="text-base sm:text-2xl font-black tracking-tight text-white group-hover:text-cyan-300 transition-colors">
+                  Borsa
+                </div>
+                <p className="text-[10px] sm:text-xs text-slate-400 truncate">BIST &amp; ABD • Quant Al-Sat • Canlı KAP</p>
+              </div>
             </div>
-            <div className="inline-flex items-center space-x-1 text-[11px] sm:text-xs font-black uppercase tracking-wider text-cyan-400 opacity-85 group-hover:opacity-100">
+            <div className="inline-flex items-center space-x-1 text-[10px] sm:text-xs font-black uppercase tracking-wider text-cyan-400 opacity-85 group-hover:opacity-100 shrink-0">
               <span>Giriş Yap</span>
               <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </div>
