@@ -1315,7 +1315,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             <button
               type="button"
               onClick={() => setIsInfoModalOpen(true)}
-              className="w-full px-4 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-cyan-500/15 to-amber-500/20 hover:from-amber-500/30 hover:via-cyan-500/25 hover:to-amber-500/30 border-2 border-amber-400/55 hover:border-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)] transition-all cursor-pointer flex items-center justify-between gap-2 group active:scale-[0.99]"
+              className="w-full px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-cyan-500/15 to-amber-500/20 hover:from-amber-500/30 hover:via-cyan-500/25 hover:to-amber-500/30 border-2 border-amber-400/55 hover:border-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)] transition-all cursor-pointer flex items-center justify-between gap-2 group active:scale-[0.99]"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center shrink-0 shadow-inner">
@@ -1438,8 +1438,8 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
       {/* 1. MACRO INDICES & FX LIVE TICKER STRIP */}
       {macro.length > 0 && (
         <>
-          {/* 📱 Mobile Slim Strip + "Piyasalar & Döviz" Modal Button */}
-          <div className="md:hidden flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-lg">
+          {/* 📱 Mobile & Tablet Slim Strip + "Piyasalar & Döviz" Modal Button (< xl) */}
+          <div className="xl:hidden flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-lg">
             <div className="flex items-center gap-2.5 min-w-0 overflow-hidden">
               {macro.slice(0, 2).map((m) => (
                 <div key={m.symbol} className="flex items-center gap-1 text-[11px] font-mono shrink-0">
@@ -1464,8 +1464,8 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             </button>
           </div>
 
-          {/* 💻 Desktop Full Macro Grid (md+) */}
-          <section className="hidden md:grid md:grid-cols-6 gap-2 pb-1">
+          {/* 💻 Desktop Full Macro Grid (xl+) */}
+          <section className="hidden xl:grid xl:grid-cols-6 gap-2 pb-1">
           {macro.map((m) => {
             const isGoldItem = m.symbol.includes('ALTIN') || m.symbol === 'GC=F';
             return (
@@ -2073,9 +2073,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             </button>
             </div>
 
-        {/* 📢 CANLI KAP AI RADARI & DUYGU BANDI (Desktop md+) */}
+        {/* 📢 CANLI KAP AI RADARI & DUYGU BANDI (Desktop xl+) */}
         {market === 'bist' && (
-          <div className="hidden md:block relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-950/60 via-slate-900 to-indigo-950/50 border border-blue-500/40 p-3 sm:p-3.5 shadow-lg shadow-blue-950/30">
+          <div className="hidden xl:block relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-950/60 via-slate-900 to-indigo-950/50 border border-blue-500/40 p-3 sm:p-3.5 shadow-lg shadow-blue-950/30">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-center space-x-2.5 shrink-0">
                 <span className="p-1.5 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/40">
@@ -2249,8 +2249,8 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           </div>
         )}
 
-        {/* 📱 Mobile Single-Row Filter & Sort Launcher (< md) */}
-        <div className="md:hidden flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+        {/* 📱 Mobile & Tablet Single-Row Filter & Sort Launcher (< xl) */}
+        <div className="xl:hidden flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
           <button
             type="button"
             onClick={() => setIsMobileFiltersModalOpen(true)}
@@ -2384,9 +2384,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           </div>
         )}
 
-        {/* 💻 Desktop BIST Endeks Filtreleri (md+) */}
+        {/* 💻 Desktop BIST Endeks Filtreleri (xl+) */}
         {market === 'bist' && (
-          <div className="hidden md:block space-y-1.5 pt-2 border-t border-slate-800/80">
+          <div className="hidden xl:block space-y-1.5 pt-2 border-t border-slate-800/80">
             <div className="flex items-center justify-between text-[11px]">
               <span className="font-black text-cyan-300 flex items-center gap-1.5">
                 <span>🏛️ BIST Endeks &amp; Sektör Seçici:</span>
@@ -2433,8 +2433,8 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           </div>
         )}
 
-        {/* Quant Presets + Live Counts + Sort (Desktop md+) */}
-        <div className="hidden md:flex flex-col md:flex-row md:items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+        {/* Quant Presets + Live Counts + Sort (Desktop xl+) */}
+        <div className="hidden xl:flex flex-col xl:flex-row xl:items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
           <div className="flex flex-wrap gap-1.5">
             {[
               { id: 'all', label: `Tümü (${stocks.length})` },
@@ -2512,9 +2512,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           </div>
         </div>
 
-        {/* Live Alpha Radar Quick Jumps (Desktop md+) */}
+        {/* Live Alpha Radar Quick Jumps (Desktop xl+) */}
         {alphaHighlights && (
-          <div className="hidden md:grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-2 border-t border-slate-800/80">
+          <div className="hidden xl:grid grid-cols-5 gap-2 pt-2 border-t border-slate-800/80">
             {[
               alphaHighlights.topTavanCand && {
                 tag: bistSessionPhase.singularTitle,
@@ -2603,8 +2603,8 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           {/* 🏆 GÜNÜN EN'LERİ — Mobilde Tek Buton + Açılır Pencere, Masaüstünde Tam Vitrin */}
           {bistTopPicks && (
             <>
-              {/* 📱 Mobile Button Trigger */}
-              <div className="md:hidden mb-3">
+              {/* 📱 Mobile & Tablet Button Trigger (< xl) */}
+              <div className="xl:hidden mb-3">
                 <button
                   type="button"
                   onClick={() => setIsTopPicksModalOpen(true)}
@@ -2633,8 +2633,8 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               <div
                 className={`${
                   isTopPicksModalOpen
-                    ? 'fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 overflow-y-auto md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:block md:p-0'
-                    : 'hidden md:block'
+                    ? 'fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 overflow-y-auto xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:backdrop-blur-none xl:block xl:p-0'
+                    : 'hidden xl:block'
                 }`}
                 onClick={() => {
                   if (isTopPicksModalOpen) setIsTopPicksModalOpen(false);
@@ -2642,7 +2642,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               >
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-lg md:max-w-none max-h-[88dvh] md:max-h-none overflow-y-auto md:overflow-hidden mb-0 md:mb-4 rounded-3xl bg-gradient-to-r from-cyan-950/90 via-slate-900 to-indigo-950/90 md:from-cyan-950/40 md:via-slate-900 md:to-indigo-950/40 border-2 border-cyan-500/40 md:border-cyan-500/30 p-3.5 sm:p-4.5 shadow-2xl animate-fadeIn"
+                  className="w-full max-w-lg xl:max-w-none max-h-[88dvh] xl:max-h-none overflow-y-auto xl:overflow-hidden mb-0 xl:mb-4 rounded-3xl bg-gradient-to-r from-cyan-950/90 via-slate-900 to-indigo-950/90 xl:from-cyan-950/40 xl:via-slate-900 xl:to-indigo-950/40 border-2 border-cyan-500/40 xl:border-cyan-500/30 p-3.5 sm:p-4.5 shadow-2xl animate-fadeIn"
                 >
                   {/* Header */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-cyan-500/20">
@@ -2671,7 +2671,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                           type="button"
                           onClick={() => setIsTopPicksModalOpen(false)}
                           aria-label="Günün Enleri penceresini kapat"
-                          className="md:hidden px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
+                          className="xl:hidden px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
                         >
                           <X className="w-4 h-4 text-rose-400" />
                           <span>Kapat</span>
@@ -2679,14 +2679,14 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                       )}
                     </div>
 
-                    <div className="hidden md:flex items-center space-x-2 text-xs font-bold text-slate-400 self-end sm:self-auto">
+                    <div className="hidden xl:flex items-center space-x-2 text-xs font-bold text-slate-400 self-end sm:self-auto">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                       <span className="text-[11px] text-emerald-400 font-mono font-bold">BIST 100 Canlı Taraması</span>
                     </div>
                   </div>
 
               {/* 3 Picks Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-3">
+              <div className="grid grid-cols-1 xl:grid-cols-3 gap-2.5 pt-3">
                 {/* 1. TEKNİK KIRILIM */}
                 {(() => {
                   const item = bistTopPicks.technical;
