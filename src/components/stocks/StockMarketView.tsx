@@ -1419,9 +1419,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-lg max-h-[85vh] flex flex-col rounded-3xl bg-slate-950 border-2 border-cyan-500/40 shadow-2xl overflow-hidden"
+                className="w-full max-w-lg max-h-[94dvh] flex flex-col rounded-3xl bg-slate-950 border-2 border-cyan-500/40 shadow-2xl overflow-hidden"
               >
-                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/80">
+                <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-slate-800 bg-slate-900/80 shrink-0">
                   <div className="flex items-center gap-2">
                     <Globe className="w-4 h-4 text-cyan-400" />
                     <h3 className="text-sm font-black text-white">Piyasalar &amp; Döviz</h3>
@@ -1437,7 +1437,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                   </button>
                 </div>
 
-                <div className="p-3 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="p-2.5 overflow-y-auto scrollbar-none grid grid-cols-2 gap-1.5">
                   {macro.map((m) => {
                     const isGoldItem = m.symbol.includes('ALTIN') || m.symbol === 'GC=F';
                     return (
@@ -1451,40 +1451,40 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                               }
                             : undefined
                         }
-                        className={`w-full px-3 py-2.5 rounded-xl bg-slate-900/90 border flex items-center justify-between shadow-sm transition-all ${
+                        className={`w-full px-2.5 py-2 rounded-xl bg-slate-900/90 border flex items-center justify-between gap-1 shadow-sm transition-all ${
                           isGoldItem
                             ? 'border-amber-500/40 hover:border-amber-400 hover:bg-amber-500/10 cursor-pointer'
                             : 'border-slate-800'
                         }`}
                       >
                         <div className="min-w-0">
-                          <div className="text-[11px] font-bold text-slate-400 flex items-center gap-1">
-                            <span>{m.label}</span>
-                            {isGoldItem && <span className="text-[10px] text-amber-300">🏛️</span>}
+                          <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1 truncate">
+                            <span className="truncate">{m.label}</span>
+                            {isGoldItem && <span className="text-[9px] text-amber-300 shrink-0">🏛️</span>}
                           </div>
                           {m.buying ? (
-                            <div className="text-xs font-mono leading-tight mt-0.5">
-                              <div className="flex items-center gap-1.5 text-slate-300">
-                                <span className="text-[10px] text-slate-400 font-sans">Alış:</span>
+                            <div className="text-[11px] font-mono leading-tight mt-0.5">
+                              <div className="flex items-center gap-1 text-slate-300">
+                                <span className="text-[9px] text-slate-400 font-sans">A:</span>
                                 <span className="font-bold text-white">
                                   {m.buying.toLocaleString('tr-TR', { maximumFractionDigits: 0 })} ₺
                                 </span>
                               </div>
-                              <div className="flex items-center gap-1.5 text-amber-300">
-                                <span className="text-[10px] text-amber-400/80 font-sans">Satış:</span>
+                              <div className="flex items-center gap-1 text-amber-300">
+                                <span className="text-[9px] text-amber-400/80 font-sans">S:</span>
                                 <span className="font-black text-amber-300">
                                   {(m.selling || m.price).toLocaleString('tr-TR', { maximumFractionDigits: 0 })} ₺
                                 </span>
                               </div>
                             </div>
                           ) : (
-                            <div className="text-sm font-mono font-black text-white mt-0.5">
+                            <div className="text-xs font-mono font-black text-white mt-0.5 truncate">
                               {m.price.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} {m.unit}
                             </div>
                           )}
                         </div>
                         <span
-                          className={`px-2 py-0.5 rounded text-[11px] font-mono font-black ${
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0 ${
                             m.changePct >= 0
                               ? 'bg-emerald-500/15 text-emerald-300'
                               : 'bg-rose-500/15 text-rose-300'
@@ -1503,13 +1503,13 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                       setIsMacroModalOpen(false);
                       setIsGoldModalOpen(true);
                     }}
-                    className="sm:col-span-2 w-full px-3 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/35 flex items-center justify-between text-left cursor-pointer"
+                    className="col-span-2 w-full px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/35 flex items-center justify-between text-left cursor-pointer"
                   >
                     <div>
                       <div className="text-xs font-black text-amber-300">🏛️ Kapalıçarşı Altın Terminali</div>
-                      <div className="text-[11px] text-slate-300">Fiziki Alış / Satış / Makas Detayı</div>
+                      <div className="text-[10px] text-slate-300">Fiziki Alış / Satış / Makas Detayı</div>
                     </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-500/40 shrink-0">
                       Aç ↗
                     </span>
                   </button>
