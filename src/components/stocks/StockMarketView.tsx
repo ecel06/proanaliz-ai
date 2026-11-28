@@ -258,6 +258,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   const [isTefasModalOpen, setIsTefasModalOpen] = useState<boolean>(false);
   const [isGoldModalOpen, setIsGoldModalOpen] = useState<boolean>(false);
   const [selectedKirilimSymbols, setSelectedKirilimSymbols] = useState<string[]>([]);
+  const [isMobileToolsOpen, setIsMobileToolsOpen] = useState<boolean>(false);
   const isBulkRadarPreset =
     preset === 'tavan_kirilim' ||
     preset === 'tavan_aday' ||
@@ -1360,11 +1361,11 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             );
           })}
 
-          {/* Dedicated Kapalıçarşı Altın Quick Access Card */}
+          {/* Dedicated Kapalıçarşı Altın Quick Access Card (Desktop/Tablet) */}
           <button
             type="button"
             onClick={() => setIsGoldModalOpen(true)}
-            className="w-full px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 hover:border-amber-400 flex items-center justify-between shadow-sm transition-all text-left cursor-pointer group"
+            className="hidden sm:flex w-full px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 hover:border-amber-400 items-center justify-between shadow-sm transition-all text-left cursor-pointer group"
           >
             <div>
               <div className="text-[10px] font-bold text-amber-300 flex items-center gap-1">
@@ -1477,6 +1478,92 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               )}
             </form>
 
+            {/* 📱 Mobile Compact Tools Bar (< xl) */}
+            <div className="xl:hidden relative w-full flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setIsPortfolioModalOpen(true)}
+                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-black flex items-center gap-1 cursor-pointer active:scale-95"
+              >
+                <Briefcase className="w-3.5 h-3.5" />
+                <span>Portföy ({portfolio.filter((p) => p.status === 'open').length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsWatchlistModalOpen(true)}
+                className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-black flex items-center gap-1 cursor-pointer active:scale-95"
+              >
+                <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                <span>Takip ({watchlist.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsAlertsModalOpen(true)}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-amber-500/30 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer active:scale-95"
+              >
+                <Bell className="w-3.5 h-3.5 text-amber-400" />
+                <span>Alarmlar</span>
+                {activeAlertsCount > 0 && (
+                  <span className="px-1.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">
+                    {activeAlertsCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsMobileToolsOpen((prev) => !prev)}
+                className="ml-auto px-2.5 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-[11px] font-black flex items-center gap-1 cursor-pointer active:scale-95"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Araçlar {isMobileToolsOpen ? '▲' : '▾'}</span>
+              </button>
+
+              {isMobileToolsOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px]"
+                    onClick={() => setIsMobileToolsOpen(false)}
+                  />
+                  <div className="absolute left-0 right-0 top-full mt-2 z-50 rounded-2xl bg-slate-950/95 border border-cyan-500/35 p-2.5 grid grid-cols-2 gap-1.5 shadow-2xl backdrop-blur-xl animate-fadeIn">
+                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsViopModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-cyan-500/30 text-cyan-200 text-xs font-bold text-left flex items-center gap-1.5">
+                      <Zap className="w-3.5 h-3.5 text-cyan-400 shrink-0" /><span>VİOP Vadeli</span>
+                    </button>
+                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsGoldModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-amber-500/30 text-amber-200 text-xs font-bold text-left flex items-center gap-1.5">
+                      <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" /><span>Kapalıçarşı Altın</span>
+                    </button>
+                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsIpoModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-indigo-500/30 text-cyan-200 text-xs font-bold text-left flex items-center gap-1.5">
+                      <Rocket className="w-3.5 h-3.5 text-cyan-400 shrink-0" /><span>Halka Arz</span>
+                    </button>
+                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsDividendModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-amber-500/30 text-amber-200 text-xs font-bold text-left flex items-center gap-1.5">
+                      <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" /><span>Temettü 2026</span>
+                    </button>
+                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsKapModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-blue-500/30 text-blue-200 text-xs font-bold text-left flex items-center gap-1.5">
+                      <Radio className="w-3.5 h-3.5 text-blue-400 shrink-0" /><span>KAP AI Radarı</span>
+                    </button>
+                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsMoneyFlowModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-emerald-500/30 text-emerald-200 text-xs font-bold text-left flex items-center gap-1.5">
+                      <Activity className="w-3.5 h-3.5 text-emerald-400 shrink-0" /><span>Para Akışı / AKD</span>
+                    </button>
+                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsTefasModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-cyan-500/30 text-cyan-200 text-xs font-bold text-left flex items-center gap-1.5">
+                      <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" /><span>TEFAS Fonları</span>
+                    </button>
+                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsPerformanceModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-emerald-500/30 text-emerald-200 text-xs font-bold text-left flex items-center gap-1.5">
+                      <Trophy className="w-3.5 h-3.5 text-emerald-400 shrink-0" /><span>Başarı Karnesi</span>
+                    </button>
+                    {market === 'crypto' && (
+                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsCryptoWidgetsModalOpen(true); }} className="col-span-2 p-2 rounded-xl bg-slate-900 border border-orange-500/30 text-orange-200 text-xs font-bold text-left flex items-center gap-1.5">
+                        <Flame className="w-3.5 h-3.5 text-orange-400 shrink-0" /><span>Kripto Radarı (ETF &amp; Korku)</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* 💻 Desktop Full Toolbar (xl+) */}
+            <div className="hidden xl:contents">
             {/* ⭐ Takip Listem (Watchlist - Her Zaman Erişilebilir) */}
             <button
               onClick={() => setIsWatchlistModalOpen(true)}
@@ -1686,6 +1773,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               <Zap className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
               <span className="hidden sm:inline">Alarmı Test Et</span>
             </button>
+            </div>
 
             <button
               onClick={() => {
@@ -2322,62 +2410,12 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             </div>
           )}
 
-          {/* Mobile View Switcher Tab: List vs Detail */}
-          <div className="xl:hidden flex items-center p-1.5 rounded-2xl bg-slate-900 border border-slate-800 shadow-lg mb-3 gap-1.5">
-            {onGoHome && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchInput('');
-                  setActiveSearch('');
-                  onGoHome();
-                }}
-                className="py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer text-slate-300 hover:text-white bg-slate-950/60 border border-slate-800 shrink-0 active:scale-95"
-                title="Ana Sayfaya Dön"
-              >
-                <Home className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="hidden xs:inline">Ana Sayfa</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleReturnToList}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${mobileViewTab === 'list'
-                  ? 'bg-gradient-to-r from-cyan-500 to-teal-500 text-slate-950 shadow-md shadow-cyan-950/40'
-                  : 'text-slate-400 hover:text-white bg-slate-950/40'
-                }`}
-            >
-              <ListFilter className="w-4 h-4" />
-              <span>Hisse Listesi ({filteredStocks.length})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMobileViewTab('detail');
-                setTimeout(() => {
-                  const elem = document.getElementById('stock-detail-workstation');
-                  if (elem) elem.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }, 50);
-              }}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${mobileViewTab === 'detail'
-                  ? 'bg-gradient-to-r from-cyan-500 to-teal-500 text-slate-950 shadow-md shadow-cyan-950/40'
-                  : 'text-slate-400 hover:text-white bg-slate-950/40'
-                }`}
-            >
-              <BarChart3 className="w-4 h-4" />
-              <span>{selectedStock?.symbol || 'Hisse'} Detay</span>
-            </button>
-          </div>
-
           {/* 3. TWO-COLUMN PRO TERMINAL WORKSTATION */}
           <div className="flex flex-col xl:flex-row gap-4 items-start">
             {/* LEFT: SCREENER LIST */}
             <div
               id="stock-screener-list"
-              className={`w-full xl:w-[420px] shrink-0 rounded-2xl bg-slate-900/90 border border-slate-800 overflow-hidden shadow-xl scroll-mt-24 xl:sticky xl:top-[6.5rem] xl:h-[calc(100vh-7.5rem)] flex flex-col ${mobileViewTab === 'detail' ? 'hidden xl:flex' : 'flex'
-                }`}
+              className="w-full xl:w-[420px] shrink-0 rounded-2xl bg-slate-900/90 border border-slate-800 overflow-hidden shadow-xl scroll-mt-24 xl:sticky xl:top-[6.5rem] xl:h-[calc(100vh-7.5rem)] flex flex-col"
             >
               <div className="px-3.5 py-2.5 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 shrink-0">
                 <span>Hisse / Varlık ({filteredStocks.length})</span>
@@ -2746,51 +2784,45 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             {selectedStock && selectedAnalysis && (
               <div
                 id="stock-detail-workstation"
-                className={`flex-1 w-full min-w-0 space-y-4 scroll-mt-24 ${mobileViewTab === 'list' ? 'hidden xl:block' : 'block'
-                  }`}
+                className={`${
+                  mobileViewTab === 'detail'
+                    ? 'fixed inset-0 z-[92000] bg-slate-950 overflow-y-auto p-3 pb-24 space-y-3 xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:overflow-visible xl:p-0 xl:pb-0'
+                    : 'hidden xl:block'
+                } flex-1 w-full min-w-0 xl:space-y-4 scroll-mt-24`}
               >
-                {/* Mobile Back-to-List Bar */}
-                <div className="xl:hidden flex items-center justify-between p-2.5 rounded-2xl bg-slate-950/90 border border-slate-800 shadow-md gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleReturnToList();
-                        try {
-                          if (window.history.state?.view === 'detail') {
-                            window.history.back();
-                          }
-                        } catch { }
-                      }}
-                      className="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 font-black text-xs flex items-center gap-1 transition-all cursor-pointer active:scale-95"
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                      <span>← Liste</span>
-                    </button>
-
-                    {onGoHome && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearchInput('');
-                          setActiveSearch('');
-                          onGoHome();
-                        }}
-                        className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1 transition-all cursor-pointer active:scale-95"
-                        title="Ana Sayfaya Dön"
-                      >
-                        <Home className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Ana Sayfa</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="text-right truncate min-w-0">
-                    <span className="text-xs font-black text-white">{selectedStock.symbol} </span>
-                    <span className="text-xs font-bold text-cyan-400 font-mono">
+                {/* Mobile Full-Screen Modal Header with Clear X Close Button */}
+                <div className="xl:hidden sticky top-0 z-30 flex items-center justify-between p-2.5 rounded-2xl bg-slate-900/95 border border-slate-700/80 shadow-xl backdrop-blur-xl gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-sm font-black text-white truncate">{selectedStock.symbol}</span>
+                    <span className="text-xs font-mono font-bold text-slate-200 shrink-0">
                       {formatStockPrice(selectedStock.close, selectedStock.currency)}
                     </span>
+                    <span
+                      className={`text-[11px] font-mono font-black shrink-0 ${
+                        selectedStock.changePct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                      }`}
+                    >
+                      {selectedStock.changePct >= 0 ? '+' : ''}
+                      {selectedStock.changePct.toFixed(2)}%
+                    </span>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleReturnToList();
+                      try {
+                        if (window.history.state?.view === 'detail') {
+                          window.history.back();
+                        }
+                      } catch { }
+                    }}
+                    aria-label="Analiz penceresini kapat"
+                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black text-xs flex items-center gap-1 transition-all cursor-pointer active:scale-95 shrink-0"
+                  >
+                    <X className="w-4 h-4 text-rose-400" />
+                    <span>Kapat</span>
+                  </button>
                 </div>
                 {/* Top Signal & Price Header */}
                 <div className="rounded-2xl bg-slate-900/95 border border-slate-800 p-4 sm:p-5 shadow-xl space-y-4">
