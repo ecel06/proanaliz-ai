@@ -1349,9 +1349,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               >
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-lg rounded-3xl bg-slate-950 border-2 border-amber-400/50 shadow-2xl overflow-hidden"
+                  className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-3xl bg-slate-950 border-2 border-amber-400/50 shadow-2xl overflow-hidden"
                 >
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/90">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/90 shrink-0">
                     <div className="flex items-center gap-2">
                       <ShieldAlert className="w-5 h-5 text-amber-400" />
                       <h3 className="text-sm font-black text-white">Borsa Bilgilendirme &amp; Yasal Uyarı</h3>
@@ -1367,7 +1367,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                     </button>
                   </div>
 
-                  <div className="p-4 space-y-3">
+                  <div className="p-4 space-y-3 overflow-y-auto">
                     {/* Seans & Veri Akışı */}
                     <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-1.5">
                       <div className="text-[10px] font-black uppercase tracking-wider text-cyan-400">
@@ -1387,18 +1387,44 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                     </div>
 
                     {/* SPK & YTD Uyarısı */}
-                    <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/35 space-y-1.5">
+                    <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/35 space-y-2">
                       <div className="flex items-center gap-2">
                         <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase tracking-wider">
                           SPK • YTD
                         </span>
-                        <span className="text-xs font-black text-amber-300">Yasal Sorumluluk Reddi</span>
+                        <span className="text-xs font-black text-amber-300">
+                          Sermaye Piyasası ve Finansal Sorumluluk Reddi Beyanı (YTD)
+                        </span>
                       </div>
                       <p className="text-xs leading-relaxed text-slate-300">
                         Bu sayfadaki tüm Quant algoritmaları, RSI/MACD sinyalleri ve yapay zeka analizleri istatistiksel simülasyondur;{' '}
                         <strong className="text-amber-300 font-bold">
                           kesinlikle yatırım tavsiyesi değildir (YTD)
                         </strong>.
+                      </p>
+                      <p className="text-[11px] leading-relaxed text-slate-400 border-t border-amber-500/20 pt-2">
+                        Burada yer alan yatırım bilgi, yorum ve tavsiyeleri yatırım danışmanlığı kapsamında değildir. Yatırım danışmanlığı hizmeti; aracı kurumlar, portföy yönetim şirketleri, mevduat kabul etmeyen bankalar ile müşteri arasında imzalanacak yatırım danışmanlığı sözleşmesi çerçevesinde sunulmaktadır. Burada yer alan tüm analizler, algoritmik göstergeler ve yapay zeka çıktıları bilgilendirme amaçlı olup mali durumunuz ile risk ve getiri tercihlerinize uygun olmayabilir. Bu nedenle yalnızca buradaki bilgilere dayanılarak yatırım kararı verilmemelidir (YTD).
+                      </p>
+                    </div>
+
+                    {/* Platform & 18+ Yasal Uyarı */}
+                    <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[10px] font-black">
+                          🔞 18+ Yaş Sınırı
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold">
+                          Sorumlu Oyun
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[10px] font-bold">
+                          ⚠️ YTD
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-slate-300">
+                        <strong className="text-rose-400 font-bold">18 Yaşından Küçüklerin Dikkatine:</strong> Türkiye Cumhuriyeti kanunları ve 7258 sayılı kanun uyarınca 18 yaşından küçüklerin bahis, şans oyunları ve iddaa oynaması kesinlikle yasaktır. ProAnaliz AI hiçbir şekilde bahis oynatmaz, para toplamaz, kupon yatırmaz veya aracılık etmez.
+                      </p>
+                      <p className="text-[10px] leading-relaxed text-slate-400">
+                        Sitede yer alan oranlar, yüzdeler ve kupon kombinasyonları Dixon-Coles Poisson modelleri, TJK AGF resmi verileri ve makine öğrenimi ile üretilmiş saf istatistiki simülasyonlardır. Şans oyunları bağımlılık riski taşır, lütfen bilinçli ve bütçenizi aşmayacak şekilde sorumlu oynayınız.
                       </p>
                     </div>
                   </div>
@@ -1627,7 +1653,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
       <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-3 sm:p-4 shadow-xl space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Market Tabs */}
-          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 w-full lg:w-auto">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 w-full lg:w-auto shrink-0">
             {[
               { id: 'bist', shortLabel: '🇹🇷 BIST', fullLabel: '🇹🇷 BIST (Türkiye)', sub: '625+' },
               { id: 'us', shortLabel: '🇺🇸 ABD', fullLabel: '🇺🇸 ABD (NASDAQ)', sub: 'Devler' },
@@ -1643,7 +1669,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                     setActiveSearch('');
                     setPreset('all');
                   }}
-                  className={`px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black border transition-all cursor-pointer flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 ${active
+                  className={`px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black border transition-all cursor-pointer flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 whitespace-nowrap ${active
                       ? 'bg-cyan-400 text-slate-950 border-cyan-300 shadow-lg shadow-cyan-500/20'
                       : 'bg-slate-950/70 hover:bg-slate-800 text-slate-300 border-slate-800'
                     }`}
@@ -1661,13 +1687,12 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             })}
           </div>
 
-          {/* Live Search & Toolbar Actions */}
-          <div className="flex flex-col xl:flex-row xl:items-center gap-2 w-full lg:w-auto">
-            <div className="flex items-center gap-2 w-full xl:w-auto">
+          {/* Live Search & Refresh */}
+          <div className="flex items-center gap-2 w-full lg:w-auto">
               <form
                 onSubmit={handleSearchSubmit}
                 action="."
-                className="relative flex-1 xl:w-56 min-w-0"
+                className="relative flex-1 lg:w-72 min-w-0"
               >
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -1732,9 +1757,10 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
                 <span className="hidden sm:inline">Yenile</span>
               </button>
-            </div>
+          </div>
+        </div>
 
-            {/* 📱 Mobile & Compact Tools Bar (< xl) */}
+        {/* 📱 Mobile & Compact Tools Bar (< xl) */}
             <div className="xl:hidden relative w-full grid grid-cols-4 gap-1.5">
               <button
                 type="button"
@@ -1835,7 +1861,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             </div>
 
             {/* 💻 Desktop Full Toolbar (xl+) */}
-            <div className="hidden xl:contents">
+            <div className="hidden xl:flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/70 [&_button]:whitespace-nowrap">
             {/* ⭐ Takip Listem (Watchlist - Her Zaman Erişilebilir) */}
             <button
               onClick={() => setIsWatchlistModalOpen(true)}
@@ -2046,8 +2072,6 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               <span className="hidden sm:inline">Alarmı Test Et</span>
             </button>
             </div>
-          </div>
-        </div>
 
         {/* 📢 CANLI KAP AI RADARI & DUYGU BANDI (Desktop md+) */}
         {market === 'bist' && (
@@ -2858,7 +2882,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               className={`${
                 isMobileListModalOpen
                   ? 'fixed inset-0 z-[91000] bg-slate-950 flex flex-col w-full h-[100dvh] rounded-none border-0'
-                  : 'hidden xl:flex'
+                  : 'hidden xl:flex xl:flex-col'
               } xl:static xl:z-auto xl:w-[420px] shrink-0 xl:rounded-2xl xl:bg-slate-900/90 xl:border xl:border-slate-800 overflow-hidden shadow-xl scroll-mt-24 xl:sticky xl:top-[6.5rem] xl:h-[calc(100vh-7.5rem)]`}
             >
               {/* Mobile List Modal Top Bar */}
@@ -4810,17 +4834,6 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           setIsAIChatOpen(false);
         }}
       />
-
-      {/* Footer SPK Yasal Uyarı & Sorumluluk Reddi (YTD) */}
-      <div className="w-full mt-8 pt-4 pb-10 border-t border-slate-800/80 text-center space-y-1.5 text-slate-500 text-[11px]">
-        <div className="font-bold text-amber-400 flex items-center justify-center gap-1.5">
-          <ShieldAlert className="w-4 h-4 text-amber-400" />
-          <span>Sermaye Piyasası ve Finansal Sorumluluk Reddi Beyanı (YTD)</span>
-        </div>
-        <p className="max-w-3xl mx-auto leading-relaxed">
-          Burada yer alan yatırım bilgi, yorum ve tavsiyeleri yatırım danışmanlığı kapsamında değildir. Yatırım danışmanlığı hizmeti; aracı kurumlar, portföy yönetim şirketleri, mevduat kabul etmeyen bankalar ile müşteri arasında imzalanacak yatırım danışmanlığı sözleşmesi çerçevesinde sunulmaktadır. Burada yer alan tüm analizler, algoritmik göstergeler ve yapay zeka çıktıları bilgilendirme amaçlı olup mali durumunuz ile risk ve getiri tercihlerinize uygun olmayabilir. Bu nedenle yalnızca buradaki bilgilere dayanılarak yatırım kararı verilmemelidir (YTD).
-        </p>
-      </div>
 
       {/* Floating Borsa AI Robotu FAB (Hareketli & İstenen Yere Taşınabilir) */}
       <DraggableAIFab
