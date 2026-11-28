@@ -1443,6 +1443,8 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
   const [isHorseAIChatOpen, setIsHorseAIChatOpen] = useState<boolean>(false);
   const [hippodromeTab, setHippodromeTab] = useState<'tr' | 'foreign'>('tr');
   const [isMobileCouponDrawerOpen, setIsMobileCouponDrawerOpen] = useState<boolean>(false);
+  const [isHippodromeModalOpen, setIsHippodromeModalOpen] = useState<boolean>(false);
+  const [isGameTypeModalOpen, setIsGameTypeModalOpen] = useState<boolean>(false);
   const [livePlayerMode, setLivePlayerMode] = useState<'off' | 'mini' | 'modal'>('off');
 
   // Kupon state: programId -> { raceNo -> horseNumbers[] } (persisted across pull-to-refresh & app reloads)
@@ -2075,6 +2077,7 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
                   {savedCoupons.length}
                 </span>
               )}
+              <ChevronDown className="w-3 h-3 text-amber-300" />
             </button>
             <button
               onClick={handleToggleLivePlayer}
@@ -2094,33 +2097,133 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
           </div>
         </div>
 
-        {/* Mobile Hippodrome Segmented Switch */}
-        <div className="md:hidden flex rounded-xl bg-slate-950/80 p-0.5 border border-slate-800 gap-1">
-          <button
-            onClick={() => setHippodromeTab('tr')}
-            className={`flex-1 py-1 rounded-lg text-xs font-black transition-all flex items-center justify-center space-x-1.5 ${hippodromeTab === 'tr'
-              ? 'bg-amber-400 text-slate-950 shadow-sm'
-              : 'text-slate-400 hover:text-white'
-              }`}
-          >
-            <Flag className="w-3 h-3" />
-            <span>Türkiye ({trPrograms.length})</span>
-          </button>
-          <button
-            onClick={() => setHippodromeTab('foreign')}
-            className={`flex-1 py-1 rounded-lg text-xs font-black transition-all flex items-center justify-center space-x-1.5 ${hippodromeTab === 'foreign'
-              ? 'bg-cyan-400 text-slate-950 shadow-sm'
-              : 'text-slate-400 hover:text-white'
-              }`}
-          >
-            <Globe className="w-3 h-3" />
-            <span>Yurt Dışı ({foreignPrograms.length})</span>
-          </button>
+        {/* 📱 Mobile & Tablet Hippodrome Selector Launcher (< xl) */}
+        <div className="xl:hidden">
+          {(() => {
+            const activeProg = programs.find((p) => p.id === selectedProgramId) || programs[0];
+            return (
+              <button
+                type="button"
+                onClick={() => setIsHippodromeModalOpen(true)}
+                className="w-full px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-500/15 via-slate-950 to-cyan-500/15 border border-amber-400/45 hover:border-amber-300 flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition-all"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Flag className="w-4 h-4 text-amber-400 shrink-0" />
+                  <div className="text-left min-w-0">
+                    <div className="text-xs font-black text-white truncate">
+                      Hipodrom: {activeProg ? activeProg.place : 'Seçiniz'}
+                    </div>
+                    <div className="text-[10px] text-slate-400 truncate">
+                      {activeProg ? `${activeProg.date} • ${activeProg.openingHour}` : `Türkiye (${trPrograms.length}) • Yurt Dışı (${foreignPrograms.length})`}
+                    </div>
+                  </div>
+                </div>
+                <span className="px-2 py-1 rounded-lg bg-amber-400 text-slate-950 text-[10px] font-black flex items-center gap-0.5 shrink-0">
+                  <span>Hipodromlar</span>
+                  <ChevronDown className="w-3 h-3" />
+                </span>
+              </button>
+            );
+          })()}
         </div>
 
-        {/* Domestic Hippodromes */}
+        {/* 📱 Mobile & Tablet Hippodromes Modal */}
+        {isHippodromeModalOpen && (
+          <div
+            className="fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 animate-fadeIn"
+            onClick={() => setIsHippodromeModalOpen(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-3xl bg-slate-950 border-2 border-amber-400/50 shadow-2xl overflow-hidden"
+            >
+              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/90 shrink-0">
+                <div className="flex items-center gap-2">
+                  <Flag className="w-4 h-4 text-amber-400" />
+                  <h3 className="text-sm font-black text-white">Hipodrom Seçimi</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsHippodromeModalOpen(false)}
+                  aria-label="Hipodromlar penceresini kapat"
+                  className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                >
+                  <X className="w-4 h-4 text-rose-400" />
+                  <span>Kapat</span>
+                </button>
+              </div>
+
+              <div className="p-3.5 space-y-3 overflow-y-auto">
+                <div className="flex rounded-xl bg-slate-900 p-1 border border-slate-800 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setHippodromeTab('tr')}
+                    className={`flex-1 py-1.5 rounded-lg text-xs font-black transition-all flex items-center justify-center space-x-1.5 cursor-pointer ${
+                      hippodromeTab === 'tr' ? 'bg-amber-400 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Flag className="w-3 h-3" />
+                    <span>Türkiye ({trPrograms.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHippodromeTab('foreign')}
+                    className={`flex-1 py-1.5 rounded-lg text-xs font-black transition-all flex items-center justify-center space-x-1.5 cursor-pointer ${
+                      hippodromeTab === 'foreign' ? 'bg-cyan-400 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <Globe className="w-3 h-3" />
+                    <span>Yurt Dışı ({foreignPrograms.length})</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {(hippodromeTab === 'tr' ? trPrograms : foreignPrograms).map((p) => {
+                    const isSel = p.id === selectedProgramId;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          handleSelectProgram(p.id);
+                          setIsHippodromeModalOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 rounded-xl border transition-all cursor-pointer ${
+                          isSel
+                            ? hippodromeTab === 'tr'
+                              ? 'bg-amber-400 text-slate-950 border-amber-300 font-black shadow-md'
+                              : 'bg-cyan-400 text-slate-950 border-cyan-300 font-black shadow-md'
+                            : 'bg-slate-900 hover:bg-slate-800 text-white border-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-black text-xs truncate">{p.place}</span>
+                          {!p.isCompleted ? (
+                            <span className={`px-1.5 py-0.2 rounded text-[9px] font-black shrink-0 ${isSel ? 'bg-slate-950 text-emerald-400' : 'bg-emerald-500/20 text-emerald-300'}`}>
+                              {p.beginRaceHour === 'Yarın' || p.beginRaceHour === 'Cuma' ? p.beginRaceHour : 'AÇIK'}
+                            </span>
+                          ) : (
+                            <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold shrink-0 ${isSel ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'}`}>
+                              BİTTİ
+                            </span>
+                          )}
+                        </div>
+                        <div className={`text-[10px] mt-0.5 font-semibold flex items-center justify-between ${isSel ? 'text-slate-900' : 'text-slate-400'}`}>
+                          <span>{p.date}</span>
+                          <span>{p.openingHour}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Domestic Hippodromes (Desktop xl+) */}
         {trPrograms.length > 0 && (
-          <div className={`space-y-1 ${hippodromeTab !== 'tr' ? 'hidden md:block' : ''}`}>
+          <div className="hidden xl:block space-y-1">
             <div className="hidden md:flex items-center space-x-1.5 text-[10px] font-black uppercase tracking-wider text-amber-400">
               <Flag className="w-3 h-3" />
               <span>Yurt İçi Hipodromlar (Türkiye)</span>
@@ -2171,9 +2274,9 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
           </div>
         )}
 
-        {/* Foreign Hippodromes */}
+        {/* Foreign Hippodromes (Desktop xl+) */}
         {foreignPrograms.length > 0 && (
-          <div className={`space-y-1 ${hippodromeTab !== 'foreign' ? 'hidden md:block' : ''}`}>
+          <div className="hidden xl:block space-y-1">
             <div className="hidden md:flex items-center space-x-1.5 text-[10px] font-black uppercase tracking-wider text-cyan-400">
               <Globe className="w-3 h-3" />
               <span>Yurt Dışı Hipodromlar</span>
@@ -2299,9 +2402,80 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
               </div>
             </div>
 
-            {/* Game Type Selector Pills (1. 6'lı, 2. 6'lı, 5'li, 4'lü, 7'li Plase...) */}
+            {/* Game Type Selector: Mobile/Tablet Modal Button (< xl) + Desktop Pills (xl+) */}
             {availableGames.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/80">
+              <>
+                <div className="xl:hidden pt-2 border-t border-slate-800/80">
+                  <button
+                    type="button"
+                    onClick={() => setIsGameTypeModalOpen(true)}
+                    className="w-full px-3 py-2 rounded-xl bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-black flex items-center justify-between gap-2 cursor-pointer active:scale-[0.99] transition-all"
+                  >
+                    <span className="truncate">
+                      🎯 Oyun Türü: {activeGame ? `${activeGame.label} (${activeGame.startRace}–${activeGame.startRace + activeGame.legCount - 1}. Koşu)` : 'Seçiniz'}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400/40 text-[10px] text-amber-200 flex items-center gap-0.5 shrink-0">
+                      <span>Seç</span>
+                      <ChevronDown className="w-3 h-3" />
+                    </span>
+                  </button>
+                </div>
+
+                {isGameTypeModalOpen && (
+                  <div
+                    className="fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 animate-fadeIn"
+                    onClick={() => setIsGameTypeModalOpen(false)}
+                  >
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full max-w-md rounded-3xl bg-slate-950 border-2 border-amber-400/50 shadow-2xl overflow-hidden"
+                    >
+                      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/90">
+                        <div className="flex items-center gap-2">
+                          <Ticket className="w-4 h-4 text-amber-400" />
+                          <h3 className="text-sm font-black text-white">Oyun Türü Seçimi</h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsGameTypeModalOpen(false)}
+                          aria-label="Oyun türü penceresini kapat"
+                          className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                        >
+                          <X className="w-4 h-4 text-rose-400" />
+                          <span>Kapat</span>
+                        </button>
+                      </div>
+                      <div className="p-3.5 grid grid-cols-2 gap-2">
+                        {availableGames.map((g) => {
+                          const isAct = activeGame?.id === g.id;
+                          return (
+                            <button
+                              key={g.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedGameId(g.id);
+                                setSelectedRaceNo(g.startRace);
+                                setIsGameTypeModalOpen(false);
+                              }}
+                              className={`p-2.5 rounded-xl text-left border transition-all cursor-pointer ${
+                                isAct
+                                  ? 'bg-amber-400 text-slate-950 border-amber-300 font-black shadow-md'
+                                  : 'bg-slate-900 text-slate-200 border-slate-800 hover:bg-slate-800'
+                              }`}
+                            >
+                              <div className="text-xs font-black truncate">{g.label}</div>
+                              <div className={`text-[10px] mt-0.5 ${isAct ? 'text-slate-900 font-bold' : 'text-slate-400'}`}>
+                                {g.startRace}–{g.startRace + g.legCount - 1}. Koşu
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="hidden xl:flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/80">
                 <span className="text-[11px] font-black text-slate-400 mr-1">Oyun Türü:</span>
                 {availableGames.map((g) => {
                   const isAct = activeGame?.id === g.id;
@@ -2321,7 +2495,8 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
                     </button>
                   );
                 })}
-              </div>
+                </div>
+              </>
             )}
           </section>
 

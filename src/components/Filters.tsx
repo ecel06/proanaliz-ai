@@ -1,5 +1,5 @@
 // src/components/Filters.tsx
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Search,
   Flame,
@@ -11,7 +11,9 @@ import {
   Star,
   ArrowDownUp,
   Layers,
-  Target
+  Target,
+  ChevronDown,
+  ListFilter
 } from 'lucide-react';
 import { POPULAR_LEAGUES } from '../utils/leagueHelper';
 import { DateFilterOption } from '../utils/dateHelper';
@@ -60,6 +62,7 @@ const FiltersComponent: React.FC<FiltersProps> = ({
   dateOptions: propDateOptions,
   counts
 }) => {
+  const [isMobileFilterModalOpen, setIsMobileFilterModalOpen] = useState(false);
   const categories: {
     id: CategoryFilter;
     label: string;
@@ -156,17 +159,144 @@ const FiltersComponent: React.FC<FiltersProps> = ({
         {onOpenMobileLeagueTree && (
           <button
             onClick={onOpenMobileLeagueTree}
-            className="lg:hidden flex items-center space-x-1.5 px-3 py-2 rounded-2xl bg-slate-900 border border-slate-800 text-emerald-400 text-xs font-bold shrink-0 hover:bg-slate-850 cursor-pointer shadow-inner"
+            className="lg:hidden flex items-center space-x-1.5 px-3 py-2 rounded-2xl bg-slate-900 border border-emerald-500/40 text-emerald-400 text-xs font-black shrink-0 hover:bg-slate-850 cursor-pointer shadow-inner active:scale-95"
             title="Tüm Ligler Menüsü"
           >
             <Layers className="w-4 h-4 text-emerald-400" />
             <span>Ligler</span>
+            <ChevronDown className="w-3.5 h-3.5 text-emerald-300" />
           </button>
         )}
       </div>
 
-      {/* 2. Responsive Wrapping Category Pills (100% visible on both Mobile & Full-Screen!) */}
-      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1 border-t border-slate-800/60">
+      {/* 📱 Mobile & Tablet Single-Row Filter + Sort Bar (< xl) */}
+      <div className="xl:hidden flex items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
+        <button
+          type="button"
+          onClick={() => setIsMobileFilterModalOpen(true)}
+          className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500/15 to-amber-500/15 hover:from-emerald-500/25 hover:to-amber-500/25 border border-emerald-500/40 text-white text-xs font-black flex items-center justify-between gap-2 cursor-pointer active:scale-95 transition-all"
+        >
+          <span className="flex items-center gap-1.5 truncate">
+            <ListFilter className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span className="truncate">
+              {categories.find((c) => c.id === selectedCategory)?.label || 'Tüm Maçlar'}
+              {selectedDate !== 'all' ? ` • ${dateOptions.find((d) => d.id === selectedDate)?.label || selectedDate}` : ''}
+            </span>
+          </span>
+          <span className="px-1.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-[10px] text-emerald-200 font-black flex items-center gap-0.5 shrink-0">
+            <span>Seç</span>
+            <ChevronDown className="w-3 h-3" />
+          </span>
+        </button>
+
+        <select
+          value={sortOption}
+          onChange={(e) => setSortOption(e.target.value as SortOption)}
+          className="bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-[11px] text-slate-200 focus:outline-none focus:border-emerald-500 font-bold cursor-pointer shrink-0"
+        >
+          <option value="time">Saat</option>
+          <option value="confidence">Güven Skoru</option>
+          <option value="goals">xG (Gol)</option>
+          <option value="ms1">MS 1</option>
+        </select>
+      </div>
+
+      {/* 📱 Mobile & Tablet Filters Modal */}
+      {isMobileFilterModalOpen && (
+        <div
+          className="fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 animate-fadeIn"
+          onClick={() => setIsMobileFilterModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-3xl bg-slate-950 border-2 border-emerald-500/40 shadow-2xl overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/80 shrink-0">
+              <div className="flex items-center gap-2">
+                <ListFilter className="w-4 h-4 text-emerald-400" />
+                <h3 className="text-sm font-black text-white">Futbol Filtreleri &amp; Tarih</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMobileFilterModalOpen(false)}
+                aria-label="Filtreleri kapat"
+                className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+              >
+                <X className="w-4 h-4 text-rose-400" />
+                <span>Kapat</span>
+              </button>
+            </div>
+
+            <div className="p-3.5 space-y-4 overflow-y-auto">
+              <div className="space-y-2">
+                <div className="text-[11px] font-black text-amber-300 uppercase tracking-wider">Kategori Seçimi</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {categories.map((cat) => {
+                    const isCatActive = selectedCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategory(cat.id);
+                          setIsMobileFilterModalOpen(false);
+                        }}
+                        className={`px-2.5 py-2 rounded-xl text-xs font-black border flex items-center justify-between gap-1.5 cursor-pointer transition-all ${
+                          isCatActive
+                            ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md'
+                            : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="shrink-0">{cat.icon}</span>
+                          <span className="truncate">{cat.label}</span>
+                        </span>
+                        <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono shrink-0 ${isCatActive ? 'bg-slate-950 text-amber-300' : 'bg-slate-800 text-slate-400'}`}>
+                          {cat.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-2 border-t border-slate-800">
+                <div className="text-[11px] font-black text-emerald-300 uppercase tracking-wider">Tarih Seçimi</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {dateOptions.map((opt) => {
+                    const isDateActive = selectedDate === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedDate(opt.id);
+                          setIsMobileFilterModalOpen(false);
+                        }}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center justify-between gap-1.5 cursor-pointer ${
+                          isDateActive
+                            ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-black'
+                            : 'bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800'
+                        }`}
+                      >
+                        <span className="truncate">{opt.label}</span>
+                        {typeof opt.count === 'number' && (
+                          <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${isDateActive ? 'bg-black/25' : 'bg-slate-800 text-slate-400'}`}>
+                            {opt.count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. Desktop Category Pills (xl+) */}
+      <div className="hidden xl:flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1 border-t border-slate-800/60">
         {categories.map((cat) => {
           const isCatActive = selectedCategory === cat.id;
           return (
@@ -210,8 +340,8 @@ const FiltersComponent: React.FC<FiltersProps> = ({
         )}
       </div>
 
-      {/* 3. Date Selector & Sort Dropdown */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
+      {/* 3. Desktop Date Selector & Sort Dropdown (xl+) */}
+      <div className="hidden xl:flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
         {/* Date Selector Grid */}
         <div className="flex-1 min-w-0">
           <div className={`w-full ${dateOptions.length <= 4 ? 'grid grid-cols-4 gap-1' : 'flex items-center gap-1 overflow-x-auto no-scrollbar'}`}>

@@ -444,9 +444,10 @@ export const App: React.FC = () => {
   const [newVersionAvailable, setNewVersionAvailable] = useState(false);
   const [serverVersion, setServerVersion] = useState<string | null>(null);
   const [isFooterInfoOpen, setIsFooterInfoOpen] = useState(false);
+  const [isFootballShowcaseModalOpen, setIsFootballShowcaseModalOpen] = useState(false);
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.166';
+  const CLIENT_BUILD_VERSION = '2026.11.20.167';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -2156,28 +2157,95 @@ export const App: React.FC = () => {
                         </div>
                       )}
 
-                      {/* GÜNÜN VİTRİN KARŞILAŞMASI (HERO SHOWCASE BANNER - Yalnızca Tüm Maçlar Seçiliyken) */}
-                      {heroMatch && heroAnalysis && selectedCategory === 'all' && (
-                        <div className="mb-4">
-                          <MatchOfTheDayBanner
-                            match={heroMatch}
-                            analysis={heroAnalysis}
-                            onSelectMatch={(m) => setSelectedMatch(m)}
-                            onAddToBetslip={handleToggleBetslip}
-                            isAlreadyInBetslip={isHeroInBetslip}
-                          />
-                        </div>
-                      )}
+                      {/* 📱 Mobile & Tablet Showcase Launcher (< xl) + Desktop Inline (xl+) */}
+                      {selectedCategory === 'all' && ((heroMatch && heroAnalysis) || allMatches.length >= 3) && (
+                        <>
+                          <div className="xl:hidden mb-3">
+                            <button
+                              type="button"
+                              onClick={() => setIsFootballShowcaseModalOpen(true)}
+                              className="w-full px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-slate-900 to-emerald-500/20 border border-amber-400/45 hover:border-amber-300 flex items-center justify-between gap-2 shadow-lg cursor-pointer active:scale-[0.99] transition-all"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-emerald-400 text-slate-950 flex items-center justify-center shrink-0">
+                                  <Flame className="w-4 h-4" />
+                                </span>
+                                <div className="text-left min-w-0">
+                                  <div className="text-xs font-black text-white truncate">
+                                    🏆 Günün Maçı &amp; VIP Süper 3&apos;lü
+                                  </div>
+                                  <div className="text-[10px] text-amber-300 truncate">
+                                    {heroMatch ? `${heroMatch.homeTeam.name} vs ${heroMatch.awayTeam.name} • AI Kombini` : 'AI Günün Özel Vitrini'}
+                                  </div>
+                                </div>
+                              </div>
+                              <span className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-[10px] font-black shrink-0 shadow-sm">
+                                Aç ↗
+                              </span>
+                            </button>
+                          </div>
 
-                      {/* 🏆 GÜNÜN PROANALİZ VIP SÜPER 3'LÜ AI KOMBİNİ */}
-                      {selectedCategory === 'all' && allMatches.length >= 3 && (
-                        <AITripleComboCard
-                          matches={allMatches}
-                          analyses={matchAnalysesMap}
-                          onSelectMatch={(m) => setSelectedMatch(m)}
-                          onAddComboToBetslip={handleAddComboToBetslip}
-                          betslipItems={betslipItems}
-                        />
+                          <div
+                            className={`${
+                              isFootballShowcaseModalOpen
+                                ? 'fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:backdrop-blur-none xl:block xl:p-0'
+                                : 'hidden xl:block'
+                            }`}
+                            onClick={() => {
+                              if (isFootballShowcaseModalOpen) setIsFootballShowcaseModalOpen(false);
+                            }}
+                          >
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="w-full max-w-2xl xl:max-w-none max-h-[90dvh] xl:max-h-none overflow-y-auto xl:overflow-visible rounded-3xl xl:rounded-none bg-slate-950 xl:bg-transparent border-2 xl:border-0 border-amber-400/50 p-3.5 xl:p-0 shadow-2xl xl:shadow-none space-y-3"
+                            >
+                              {isFootballShowcaseModalOpen && (
+                                <div className="xl:hidden flex items-center justify-between pb-2.5 border-b border-slate-800">
+                                  <div className="flex items-center gap-2">
+                                    <Flame className="w-4 h-4 text-amber-400" />
+                                    <h3 className="text-sm font-black text-white">Günün Maçı &amp; VIP Süper 3&apos;lü</h3>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsFootballShowcaseModalOpen(false)}
+                                    className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <X className="w-4 h-4 text-rose-400" />
+                                    <span>Kapat</span>
+                                  </button>
+                                </div>
+                              )}
+
+                              {heroMatch && heroAnalysis && (
+                                <div className="mb-4 xl:mb-4">
+                                  <MatchOfTheDayBanner
+                                    match={heroMatch}
+                                    analysis={heroAnalysis}
+                                    onSelectMatch={(m) => {
+                                      setIsFootballShowcaseModalOpen(false);
+                                      setSelectedMatch(m);
+                                    }}
+                                    onAddToBetslip={handleToggleBetslip}
+                                    isAlreadyInBetslip={isHeroInBetslip}
+                                  />
+                                </div>
+                              )}
+
+                              {allMatches.length >= 3 && (
+                                <AITripleComboCard
+                                  matches={allMatches}
+                                  analyses={matchAnalysesMap}
+                                  onSelectMatch={(m) => {
+                                    setIsFootballShowcaseModalOpen(false);
+                                    setSelectedMatch(m);
+                                  }}
+                                  onAddComboToBetslip={handleAddComboToBetslip}
+                                  betslipItems={betslipItems}
+                                />
+                              )}
+                            </div>
+                          </div>
+                        </>
                       )}
 
                       {/* AKTİF KATEGORİ FİLTRESİ BAŞLIK ŞERİDİ (Filtrelenen Sonuçlar) */}
