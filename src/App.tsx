@@ -446,7 +446,7 @@ export const App: React.FC = () => {
   const [isFooterInfoOpen, setIsFooterInfoOpen] = useState(false);
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.165';
+  const CLIENT_BUILD_VERSION = '2026.11.20.166';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -2720,7 +2720,7 @@ export const App: React.FC = () => {
             className="px-3.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 text-xs font-black flex items-center gap-2 cursor-pointer transition-all shadow-sm"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-            <span>Bilgilendirme &amp; Yasal Uyarılar (18+ • YTD)</span>
+            <span>Bilgilendirme &amp; Yasal Uyarılar (18+ • YTD) ↗</span>
           </button>
         </div>
 

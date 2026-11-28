@@ -15,6 +15,7 @@ import {
   Calculator,
   CandlestickChart,
   CheckCircle2,
+  ChevronDown,
   DollarSign,
   ExternalLink,
   Flame,
@@ -1459,8 +1460,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               onClick={() => setIsMacroModalOpen(true)}
               className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 hover:from-cyan-500/30 hover:to-emerald-500/30 border border-cyan-400/50 text-cyan-200 text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition-all"
             >
-              <Globe className="w-3.5 h-3.5 text-cyan-400" />
+              <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
               <span>Piyasalar &amp; Döviz</span>
+              <ChevronDown className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
             </button>
           </div>
 
@@ -1801,6 +1803,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               >
                 <Layers className="w-3.5 h-3.5 shrink-0" />
                 <span className="truncate">Araçlar</span>
+                <ChevronDown className="w-3 h-3 text-cyan-300 shrink-0" />
               </button>
 
               {isMobileToolsOpen && (
@@ -2262,7 +2265,10 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                 Filtreler: {preset === 'all' ? (indexFilter === 'ALL' ? 'Tümü' : indexFilter) : preset === 'tavan_kirilim' ? 'Kırılım/Flama' : preset === 'tavan_aday' ? 'Tavan Adayı' : preset === 'tavan_serisi' ? 'Tavan Serisi' : preset === 'tavan' ? 'Kilit Tavan' : preset === 'strong_buy' ? 'Güçlü AL' : preset === 'buy' ? 'AL' : preset === 'value' ? 'Ucuz Değer' : preset === 'rsi_dip' ? 'RSI Dip' : preset === 'sell' ? 'SAT' : 'Takip'}
               </span>
             </span>
-            <span className="text-[10px] text-cyan-300 font-bold shrink-0">Seç ▾</span>
+            <span className="px-1.5 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-[10px] text-cyan-200 font-black flex items-center gap-0.5 shrink-0">
+              <span>Seç</span>
+              <ChevronDown className="w-3 h-3" />
+            </span>
           </button>
 
           <select
