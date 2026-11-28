@@ -262,6 +262,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   const [isMacroModalOpen, setIsMacroModalOpen] = useState<boolean>(false);
   const [isMobileFiltersModalOpen, setIsMobileFiltersModalOpen] = useState<boolean>(false);
   const [isTopPicksModalOpen, setIsTopPicksModalOpen] = useState<boolean>(false);
+  const [isMobileListModalOpen, setIsMobileListModalOpen] = useState<boolean>(false);
   const isBulkRadarPreset =
     preset === 'tavan_kirilim' ||
     preset === 'tavan_aday' ||
@@ -2247,6 +2248,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                           onClick={() => {
                             setPreset(p.id as PresetFilter);
                             setIsMobileFiltersModalOpen(false);
+                            setIsMobileListModalOpen(true);
                           }}
                           className={`px-2.5 py-2 rounded-xl text-[11px] font-extrabold border text-left truncate transition-all cursor-pointer ${
                             active
@@ -2276,6 +2278,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                             onClick={() => {
                               setIndexFilter(idx.id);
                               setIsMobileFiltersModalOpen(false);
+                              setIsMobileListModalOpen(true);
                             }}
                             className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border flex items-center justify-between gap-1 cursor-pointer ${
                               active
@@ -2762,14 +2765,65 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             </>
           )}
 
+          {/* 📱 Mobile Clean Stock List Launcher Button (< xl) */}
+          <div className="xl:hidden mb-3">
+            <button
+              type="button"
+              onClick={() => setIsMobileListModalOpen(true)}
+              className="w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-cyan-950/50 border-2 border-cyan-500/40 hover:border-cyan-400 flex items-center justify-between gap-2 shadow-xl cursor-pointer active:scale-[0.99] transition-all"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 flex items-center justify-center shrink-0">
+                  <BarChart3 className="w-4 h-4" />
+                </span>
+                <div className="text-left min-w-0">
+                  <div className="text-xs sm:text-sm font-black text-white truncate">
+                    📋 Hisse Listesini Aç ({filteredStocks.length} Hisse)
+                  </div>
+                  <div className="text-[10px] text-slate-400 truncate">
+                    {market.toUpperCase()} {indexFilter !== 'ALL' ? `• ${indexFilter}` : ''} • Filtrelenmiş hisseleri görüntüle
+                  </div>
+                </div>
+              </div>
+              <span className="px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 text-[11px] font-black shrink-0 shadow-md">
+                Aç ↗
+              </span>
+            </button>
+          </div>
+
           {/* 3. TWO-COLUMN PRO TERMINAL WORKSTATION */}
           <div className="flex flex-col xl:flex-row gap-4 items-start">
-            {/* LEFT: SCREENER LIST */}
+            {/* LEFT: SCREENER LIST (Mobile Full-Screen Modal z-[91000], Desktop Sticky Sidebar) */}
             <div
               id="stock-screener-list"
-              className="w-full xl:w-[420px] shrink-0 rounded-2xl bg-slate-900/90 border border-slate-800 overflow-hidden shadow-xl scroll-mt-24 xl:sticky xl:top-[6.5rem] xl:h-[calc(100vh-7.5rem)] flex flex-col"
+              className={`${
+                isMobileListModalOpen
+                  ? 'fixed inset-0 z-[91000] bg-slate-950 flex flex-col w-full h-[100dvh] rounded-none border-0'
+                  : 'hidden xl:flex'
+              } xl:static xl:z-auto xl:w-[420px] shrink-0 xl:rounded-2xl xl:bg-slate-900/90 xl:border xl:border-slate-800 overflow-hidden shadow-xl scroll-mt-24 xl:sticky xl:top-[6.5rem] xl:h-[calc(100vh-7.5rem)]`}
             >
-              <div className="px-3.5 py-2.5 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 shrink-0">
+              {/* Mobile List Modal Top Bar */}
+              <div className="xl:hidden flex items-center justify-between px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 shrink-0 gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-black text-white truncate">
+                    📋 {market.toUpperCase()} Hisse Listesi ({filteredStocks.length})
+                  </div>
+                  <div className="text-[10px] text-cyan-400 truncate">
+                    {preset === 'all' ? (indexFilter === 'ALL' ? 'Tüm Hisseler' : indexFilter) : preset === 'tavan_kirilim' ? 'Düşen Kırılımı / Flama' : preset === 'tavan_aday' ? 'Tavan Adayları' : preset === 'tavan_serisi' ? 'Tavan Serisi' : preset === 'tavan' ? 'Kilit Tavanlar' : preset === 'strong_buy' ? 'Güçlü AL' : preset === 'buy' ? 'AL' : preset === 'value' ? 'Ucuz Değer' : preset === 'rsi_dip' ? 'RSI Dip' : preset === 'sell' ? 'SAT' : 'Takip Listesi'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileListModalOpen(false)}
+                  aria-label="Hisse listesini kapat"
+                  className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4 text-rose-400" />
+                  <span>Kapat</span>
+                </button>
+              </div>
+
+              <div className="hidden xl:flex px-3.5 py-2.5 bg-slate-950/70 border-b border-slate-800 items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 shrink-0">
                 <span>Hisse / Varlık ({filteredStocks.length})</span>
                 <span>Fiyat &bull; RSI &bull; Sinyal</span>
               </div>
@@ -2949,7 +3003,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                     );
                   })()}
 
-                  <div className="divide-y divide-slate-800/80 xl:overflow-y-auto flex-1 overscroll-auto touch-pan-y">
+                  <div className="divide-y divide-slate-800/80 overflow-y-auto flex-1 overscroll-auto touch-pan-y">
                   {filteredStocks.map((st) => {
                     const qa = analysesMap.get(st.symbol) || { signal: 'TUT' as const, score: 70, tavanPotential: undefined };
                     const isSel = selectedStock?.symbol === st.symbol;
