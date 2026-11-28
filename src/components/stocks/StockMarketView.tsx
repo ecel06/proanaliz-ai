@@ -1287,6 +1287,128 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
 
   return (
     <div className="space-y-3 sm:space-y-4">
+      {/* ✨ 0. EN ÜSTTE KOCAMAN PARLAYAN BİLGİLENDİRME BUTONU & MODAL */}
+      {(() => {
+        const trNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Istanbul' }));
+        const day = trNow.getDay();
+        const mins = trNow.getHours() * 60 + trNow.getMinutes();
+        const isWeekday = day >= 1 && day <= 5;
+        const bistOpen = isWeekday && mins >= 10 * 60 && mins <= 18 * 60 + 10;
+        const usOpen = isWeekday && mins >= 16 * 60 + 30 && mins <= 23 * 60;
+        const isOpen = market === 'crypto' ? true : market === 'bist' ? bistOpen : usOpen;
+        const label =
+          market === 'crypto'
+            ? '7/24 Kesintisiz Canlı Piyasa (Anlık)'
+            : market === 'bist'
+              ? bistOpen
+                ? 'BIST Seansı Açık (10:00–18:10) • Gün Boyu Canlı Akış'
+                : 'BIST Seansı Kapalı (10:00–18:10 arası canlı güncellenir)'
+              : usOpen
+                ? 'ABD Borsaları Açık (16:30–23:00 TRT) • Anlık Akış'
+                : 'ABD Borsaları Kapalı (16:30–23:00 TRT)';
+        const latencyNote =
+          market === 'bist'
+            ? '15 dk BIST yasal akış • 45sn otomatik tarama'
+            : 'Anlık fiyat • 45sn otomatik tarama';
+        return (
+          <>
+            <button
+              type="button"
+              onClick={() => setIsInfoModalOpen(true)}
+              className="w-full px-4 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-cyan-500/15 to-amber-500/20 hover:from-amber-500/30 hover:via-cyan-500/25 hover:to-amber-500/30 border-2 border-amber-400/55 hover:border-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)] transition-all cursor-pointer flex items-center justify-between gap-2 group active:scale-[0.99]"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center shrink-0 shadow-inner">
+                  <ShieldAlert className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 animate-pulse" />
+                </div>
+                <div className="text-left min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs sm:text-sm font-black tracking-wide text-amber-200 group-hover:text-white transition-colors">
+                      BİLGİLENDİRME
+                    </span>
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400 animate-pulse'
+                      }`}
+                    />
+                  </div>
+                  <div className="text-[10px] sm:text-[11px] text-slate-300 truncate">
+                    Seans Durumu • Veri Akışı • SPK &amp; YTD Uyarıları
+                  </div>
+                </div>
+              </div>
+              <span className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-[10px] sm:text-xs font-black shrink-0 shadow-md group-hover:scale-105 transition-transform">
+                Oku ↗
+              </span>
+            </button>
+
+            {isInfoModalOpen && (
+              <div
+                className="fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 animate-fadeIn"
+                onClick={() => setIsInfoModalOpen(false)}
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-lg rounded-3xl bg-slate-950 border-2 border-amber-400/50 shadow-2xl overflow-hidden"
+                >
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/90">
+                    <div className="flex items-center gap-2">
+                      <ShieldAlert className="w-5 h-5 text-amber-400" />
+                      <h3 className="text-sm font-black text-white">Borsa Bilgilendirme &amp; Yasal Uyarı</h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsInfoModalOpen(false)}
+                      aria-label="Bilgilendirme penceresini kapat"
+                      className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                    >
+                      <X className="w-4 h-4 text-rose-400" />
+                      <span>Kapat</span>
+                    </button>
+                  </div>
+
+                  <div className="p-4 space-y-3">
+                    {/* Seans & Veri Akışı */}
+                    <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-1.5">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-cyan-400">
+                        Canlı Seans &amp; Veri Akışı
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                            isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                          }`}
+                        />
+                        <span className={`text-xs font-bold ${isOpen ? 'text-emerald-300' : 'text-amber-300'}`}>
+                          {label}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400 font-mono">{latencyNote}</div>
+                    </div>
+
+                    {/* SPK & YTD Uyarısı */}
+                    <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/35 space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase tracking-wider">
+                          SPK • YTD
+                        </span>
+                        <span className="text-xs font-black text-amber-300">Yasal Sorumluluk Reddi</span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-slate-300">
+                        Bu sayfadaki tüm Quant algoritmaları, RSI/MACD sinyalleri ve yapay zeka analizleri istatistiksel simülasyondur;{' '}
+                        <strong className="text-amber-300 font-bold">
+                          kesinlikle yatırım tavsiyesi değildir (YTD)
+                        </strong>.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        );
+      })()}
+
       {/* 1. MACRO INDICES & FX LIVE TICKER STRIP */}
       {macro.length > 0 && (
         <>
@@ -1926,128 +2048,6 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             </div>
           </div>
         </div>
-
-        {/* ✨ Kocaman Parlayan Bilgilendirme Butonu & Modal */}
-        {(() => {
-          const trNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Istanbul' }));
-          const day = trNow.getDay();
-          const mins = trNow.getHours() * 60 + trNow.getMinutes();
-          const isWeekday = day >= 1 && day <= 5;
-          const bistOpen = isWeekday && mins >= 10 * 60 && mins <= 18 * 60 + 10;
-          const usOpen = isWeekday && mins >= 16 * 60 + 30 && mins <= 23 * 60;
-          const isOpen = market === 'crypto' ? true : market === 'bist' ? bistOpen : usOpen;
-          const label =
-            market === 'crypto'
-              ? '7/24 Kesintisiz Canlı Piyasa (Anlık)'
-              : market === 'bist'
-                ? bistOpen
-                  ? 'BIST Seansı Açık (10:00–18:10) • Gün Boyu Canlı Akış'
-                  : 'BIST Seansı Kapalı (10:00–18:10 arası canlı güncellenir)'
-                : usOpen
-                  ? 'ABD Borsaları Açık (16:30–23:00 TRT) • Anlık Akış'
-                  : 'ABD Borsaları Kapalı (16:30–23:00 TRT)';
-          const latencyNote =
-            market === 'bist'
-              ? '15 dk BIST yasal akış • 45sn otomatik tarama'
-              : 'Anlık fiyat • 45sn otomatik tarama';
-          return (
-            <>
-              <button
-                type="button"
-                onClick={() => setIsInfoModalOpen(true)}
-                className="w-full px-4 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-cyan-500/15 to-amber-500/20 hover:from-amber-500/30 hover:via-cyan-500/25 hover:to-amber-500/30 border-2 border-amber-400/55 hover:border-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)] transition-all cursor-pointer flex items-center justify-between gap-2 group active:scale-[0.99]"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center shrink-0 shadow-inner">
-                    <ShieldAlert className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 animate-pulse" />
-                  </div>
-                  <div className="text-left min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs sm:text-sm font-black tracking-wide text-amber-200 group-hover:text-white transition-colors">
-                        BİLGİLENDİRME
-                      </span>
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400 animate-pulse'
-                        }`}
-                      />
-                    </div>
-                    <div className="text-[10px] sm:text-[11px] text-slate-300 truncate">
-                      Seans Durumu • Veri Akışı • SPK &amp; YTD Uyarıları
-                    </div>
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-[10px] sm:text-xs font-black shrink-0 shadow-md group-hover:scale-105 transition-transform">
-                  Oku ↗
-                </span>
-              </button>
-
-              {isInfoModalOpen && (
-                <div
-                  className="fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 animate-fadeIn"
-                  onClick={() => setIsInfoModalOpen(false)}
-                >
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-lg rounded-3xl bg-slate-950 border-2 border-amber-400/50 shadow-2xl overflow-hidden"
-                  >
-                    <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/90">
-                      <div className="flex items-center gap-2">
-                        <ShieldAlert className="w-5 h-5 text-amber-400" />
-                        <h3 className="text-sm font-black text-white">Borsa Bilgilendirme &amp; Yasal Uyarı</h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setIsInfoModalOpen(false)}
-                        aria-label="Bilgilendirme penceresini kapat"
-                        className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
-                      >
-                        <X className="w-4 h-4 text-rose-400" />
-                        <span>Kapat</span>
-                      </button>
-                    </div>
-
-                    <div className="p-4 space-y-3">
-                      {/* Seans & Veri Akışı */}
-                      <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-1.5">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-cyan-400">
-                          Canlı Seans &amp; Veri Akışı
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                              isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
-                            }`}
-                          />
-                          <span className={`text-xs font-bold ${isOpen ? 'text-emerald-300' : 'text-amber-300'}`}>
-                            {label}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-400 font-mono">{latencyNote}</div>
-                      </div>
-
-                      {/* SPK & YTD Uyarısı */}
-                      <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/35 space-y-1.5">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase tracking-wider">
-                            SPK • YTD
-                          </span>
-                          <span className="text-xs font-black text-amber-300">Yasal Sorumluluk Reddi</span>
-                        </div>
-                        <p className="text-xs leading-relaxed text-slate-300">
-                          Bu sayfadaki tüm Quant algoritmaları, RSI/MACD sinyalleri ve yapay zeka analizleri istatistiksel simülasyondur;{' '}
-                          <strong className="text-amber-300 font-bold">
-                            kesinlikle yatırım tavsiyesi değildir (YTD)
-                          </strong>.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </>
-          );
-        })()}
 
         {/* 📢 CANLI KAP AI RADARI & DUYGU BANDI (Desktop md+) */}
         {market === 'bist' && (
