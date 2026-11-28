@@ -260,6 +260,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   const [selectedKirilimSymbols, setSelectedKirilimSymbols] = useState<string[]>([]);
   const [isMobileToolsOpen, setIsMobileToolsOpen] = useState<boolean>(false);
   const [isMacroModalOpen, setIsMacroModalOpen] = useState<boolean>(false);
+  const [isMobileFiltersModalOpen, setIsMobileFiltersModalOpen] = useState<boolean>(false);
   const isBulkRadarPreset =
     preset === 'tavan_kirilim' ||
     preset === 'tavan_aday' ||
@@ -1659,43 +1660,62 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               </button>
 
               {isMobileToolsOpen && (
-                <>
+                <div
+                  className="fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 animate-fadeIn"
+                  onClick={() => setIsMobileToolsOpen(false)}
+                >
                   <div
-                    className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px]"
-                    onClick={() => setIsMobileToolsOpen(false)}
-                  />
-                  <div className="absolute left-0 right-0 top-full mt-2 z-50 rounded-2xl bg-slate-950/95 border border-cyan-500/35 p-2.5 grid grid-cols-2 gap-1.5 shadow-2xl backdrop-blur-xl animate-fadeIn">
-                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsViopModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-cyan-500/30 text-cyan-200 text-xs font-bold text-left flex items-center gap-1.5">
-                      <Zap className="w-3.5 h-3.5 text-cyan-400 shrink-0" /><span>VİOP Vadeli</span>
-                    </button>
-                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsGoldModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-amber-500/30 text-amber-200 text-xs font-bold text-left flex items-center gap-1.5">
-                      <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" /><span>Kapalıçarşı Altın</span>
-                    </button>
-                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsIpoModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-indigo-500/30 text-cyan-200 text-xs font-bold text-left flex items-center gap-1.5">
-                      <Rocket className="w-3.5 h-3.5 text-cyan-400 shrink-0" /><span>Halka Arz</span>
-                    </button>
-                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsDividendModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-amber-500/30 text-amber-200 text-xs font-bold text-left flex items-center gap-1.5">
-                      <Coins className="w-3.5 h-3.5 text-amber-400 shrink-0" /><span>Temettü 2026</span>
-                    </button>
-                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsKapModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-blue-500/30 text-blue-200 text-xs font-bold text-left flex items-center gap-1.5">
-                      <Radio className="w-3.5 h-3.5 text-blue-400 shrink-0" /><span>KAP AI Radarı</span>
-                    </button>
-                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsMoneyFlowModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-emerald-500/30 text-emerald-200 text-xs font-bold text-left flex items-center gap-1.5">
-                      <Activity className="w-3.5 h-3.5 text-emerald-400 shrink-0" /><span>Para Akışı / AKD</span>
-                    </button>
-                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsTefasModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-cyan-500/30 text-cyan-200 text-xs font-bold text-left flex items-center gap-1.5">
-                      <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" /><span>TEFAS Fonları</span>
-                    </button>
-                    <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsPerformanceModalOpen(true); }} className="p-2 rounded-xl bg-slate-900 border border-emerald-500/30 text-emerald-200 text-xs font-bold text-left flex items-center gap-1.5">
-                      <Trophy className="w-3.5 h-3.5 text-emerald-400 shrink-0" /><span>Başarı Karnesi</span>
-                    </button>
-                    {market === 'crypto' && (
-                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsCryptoWidgetsModalOpen(true); }} className="col-span-2 p-2 rounded-xl bg-slate-900 border border-orange-500/30 text-orange-200 text-xs font-bold text-left flex items-center gap-1.5">
-                        <Flame className="w-3.5 h-3.5 text-orange-400 shrink-0" /><span>Kripto Radarı (ETF &amp; Korku)</span>
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-md rounded-3xl bg-slate-950 border-2 border-cyan-500/40 shadow-2xl overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/80">
+                      <div className="flex items-center gap-2">
+                        <Layers className="w-4 h-4 text-cyan-400" />
+                        <h3 className="text-sm font-black text-white">Borsa Araçları &amp; Terminaller</h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsMobileToolsOpen(false)}
+                        aria-label="Araçlar penceresini kapat"
+                        className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                      >
+                        <X className="w-4 h-4 text-rose-400" />
+                        <span>Kapat</span>
                       </button>
-                    )}
+                    </div>
+                    <div className="p-3 grid grid-cols-2 gap-2">
+                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsViopModalOpen(true); }} className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/35 text-cyan-200 text-xs font-bold text-left flex items-center gap-2">
+                        <Zap className="w-4 h-4 text-cyan-400 shrink-0" /><span>VİOP Vadeli</span>
+                      </button>
+                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsGoldModalOpen(true); }} className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-500/35 text-amber-200 text-xs font-bold text-left flex items-center gap-2">
+                        <Coins className="w-4 h-4 text-amber-400 shrink-0" /><span>Kapalıçarşı Altın</span>
+                      </button>
+                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsIpoModalOpen(true); }} className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-indigo-500/35 text-cyan-200 text-xs font-bold text-left flex items-center gap-2">
+                        <Rocket className="w-4 h-4 text-cyan-400 shrink-0" /><span>Halka Arz</span>
+                      </button>
+                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsDividendModalOpen(true); }} className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-500/35 text-amber-200 text-xs font-bold text-left flex items-center gap-2">
+                        <Coins className="w-4 h-4 text-amber-400 shrink-0" /><span>Temettü 2026</span>
+                      </button>
+                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsKapModalOpen(true); }} className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-blue-500/35 text-blue-200 text-xs font-bold text-left flex items-center gap-2">
+                        <Radio className="w-4 h-4 text-blue-400 shrink-0" /><span>KAP AI Radarı</span>
+                      </button>
+                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsMoneyFlowModalOpen(true); }} className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/35 text-emerald-200 text-xs font-bold text-left flex items-center gap-2">
+                        <Activity className="w-4 h-4 text-emerald-400 shrink-0" /><span>Para Akışı / AKD</span>
+                      </button>
+                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsTefasModalOpen(true); }} className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/35 text-cyan-200 text-xs font-bold text-left flex items-center gap-2">
+                        <Layers className="w-4 h-4 text-cyan-400 shrink-0" /><span>TEFAS Fonları</span>
+                      </button>
+                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsPerformanceModalOpen(true); }} className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-emerald-500/35 text-emerald-200 text-xs font-bold text-left flex items-center gap-2">
+                        <Trophy className="w-4 h-4 text-emerald-400 shrink-0" /><span>Başarı Karnesi</span>
+                      </button>
+                      {market === 'crypto' && (
+                        <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsCryptoWidgetsModalOpen(true); }} className="col-span-2 p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-orange-500/35 text-orange-200 text-xs font-bold text-left flex items-center gap-2">
+                          <Flame className="w-4 h-4 text-orange-400 shrink-0" /><span>Kripto Radarı (ETF &amp; Korku)</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </>
+                </div>
               )}
             </div>
 
@@ -1964,9 +1984,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           );
         })()}
 
-        {/* 📢 CANLI KAP AI RADARI & DUYGU BANDI (BLOOMBERG / TIPRANKS STANDARTI) */}
+        {/* 📢 CANLI KAP AI RADARI & DUYGU BANDI (Desktop md+) */}
         {market === 'bist' && (
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-950/60 via-slate-900 to-indigo-950/50 border border-blue-500/40 p-3 sm:p-3.5 shadow-lg shadow-blue-950/30">
+          <div className="hidden md:block relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-950/60 via-slate-900 to-indigo-950/50 border border-blue-500/40 p-3 sm:p-3.5 shadow-lg shadow-blue-950/30">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-center space-x-2.5 shrink-0">
                 <span className="p-1.5 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/40">
@@ -2140,9 +2160,142 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           </div>
         )}
 
-        {/* 🏛️ BIST Endeks Filtreleri (BIST 30, BIST 50, BIST 100, Temettü 25, Banka, Sınai, Teknoloji) */}
+        {/* 📱 Mobile Single-Row Filter & Sort Launcher (< md) */}
+        <div className="md:hidden flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+          <button
+            type="button"
+            onClick={() => setIsMobileFiltersModalOpen(true)}
+            className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-500/15 to-purple-500/15 hover:from-cyan-500/25 hover:to-purple-500/25 border border-cyan-500/40 text-white text-xs font-black flex items-center justify-between gap-2 cursor-pointer active:scale-95 transition-all"
+          >
+            <span className="flex items-center gap-1.5 truncate">
+              <ListFilter className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              <span className="truncate">
+                Filtreler: {preset === 'all' ? (indexFilter === 'ALL' ? 'Tümü' : indexFilter) : preset === 'tavan_kirilim' ? 'Kırılım/Flama' : preset === 'tavan_aday' ? 'Tavan Adayı' : preset === 'tavan_serisi' ? 'Tavan Serisi' : preset === 'tavan' ? 'Kilit Tavan' : preset === 'strong_buy' ? 'Güçlü AL' : preset === 'buy' ? 'AL' : preset === 'value' ? 'Ucuz Değer' : preset === 'rsi_dip' ? 'RSI Dip' : preset === 'sell' ? 'SAT' : 'Takip'}
+              </span>
+            </span>
+            <span className="text-[10px] text-cyan-300 font-bold shrink-0">Seç ▾</span>
+          </button>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as StockSort)}
+            className="px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-[11px] font-bold text-slate-200 cursor-pointer shrink-0"
+          >
+            <option value="ai_desc">AI Skor</option>
+            <option value="change_desc">Getiri %</option>
+            <option value="volume_desc">Hacim</option>
+            <option value="rsi_asc">RSI Düşük</option>
+            <option value="pe_asc">F/K Ucuz</option>
+          </select>
+        </div>
+
+        {/* 📱 Mobile Filters & Indices Modal */}
+        {isMobileFiltersModalOpen && (
+          <div
+            className="fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 animate-fadeIn"
+            onClick={() => setIsMobileFiltersModalOpen(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-3xl bg-slate-950 border-2 border-cyan-500/40 shadow-2xl overflow-hidden"
+            >
+              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/80 shrink-0">
+                <div className="flex items-center gap-2">
+                  <ListFilter className="w-4 h-4 text-cyan-400" />
+                  <h3 className="text-sm font-black text-white">Filtreler &amp; BIST Endeksleri</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileFiltersModalOpen(false)}
+                  aria-label="Filtre penceresini kapat"
+                  className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                >
+                  <X className="w-4 h-4 text-rose-400" />
+                  <span>Kapat</span>
+                </button>
+              </div>
+
+              <div className="p-3 overflow-y-auto scrollbar-none space-y-3">
+                <div>
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
+                    Quant &amp; Tavan Radarı Filtreleri
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { id: 'all', label: `Tümü (${stocks.length})` },
+                      { id: 'tavan_kirilim', label: `📐 Kırılım / Flama (${statsSummary.tavanKirilim})` },
+                      { id: 'tavan_aday', label: `${bistSessionPhase.pluralTitle} (${statsSummary.tavanAday})` },
+                      { id: 'tavan_serisi', label: `🔥 Tavan Serisi (${statsSummary.tavanSerisi})` },
+                      { id: 'tavan', label: `🚀 Kilit Tavanlar (${statsSummary.tavan})` },
+                      { id: 'strong_buy', label: `🔥 Güçlü AL (${statsSummary.strongBuy})` },
+                      { id: 'buy', label: `✅ AL (${statsSummary.strongBuy + statsSummary.buy})` },
+                      { id: 'value', label: '💎 Ucuz Değer' },
+                      { id: 'rsi_dip', label: '⚡ RSI Dip' },
+                      { id: 'sell', label: `⚠️ SAT (${statsSummary.sell})` },
+                      { id: 'watchlist', label: `⭐ Takip (${watchlist.length})` },
+                    ].map((p) => {
+                      const active = preset === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setPreset(p.id as PresetFilter);
+                            setIsMobileFiltersModalOpen(false);
+                          }}
+                          className={`px-2.5 py-2 rounded-xl text-[11px] font-extrabold border text-left truncate transition-all cursor-pointer ${
+                            active
+                              ? 'bg-cyan-400 text-slate-950 border-cyan-300 shadow-md'
+                              : 'bg-slate-900 border-slate-800 text-slate-200 hover:border-slate-600'
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {market === 'bist' && (
+                  <div className="pt-2 border-t border-slate-800">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-cyan-300 mb-1.5">
+                      🏛️ BIST Endeks &amp; Sektör Seçici
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {BIST_INDICES_CONFIG.map((idx) => {
+                        const active = indexFilter === idx.id;
+                        return (
+                          <button
+                            key={idx.id}
+                            type="button"
+                            onClick={() => {
+                              setIndexFilter(idx.id);
+                              setIsMobileFiltersModalOpen(false);
+                            }}
+                            className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border flex items-center justify-between gap-1 cursor-pointer ${
+                              active
+                                ? 'bg-gradient-to-r from-cyan-500 to-teal-500 text-slate-950 border-cyan-300 font-black'
+                                : 'bg-slate-900 border-slate-800 text-slate-300'
+                            }`}
+                          >
+                            <span className="truncate">{idx.icon} {idx.label}</span>
+                            <span className={`text-[10px] px-1.5 rounded-full font-black ${active ? 'bg-slate-950 text-cyan-300' : 'bg-slate-800 text-slate-400'}`}>
+                              {idx.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 💻 Desktop BIST Endeks Filtreleri (md+) */}
         {market === 'bist' && (
-          <div className="space-y-1.5 pt-2 border-t border-slate-800/80">
+          <div className="hidden md:block space-y-1.5 pt-2 border-t border-slate-800/80">
             <div className="flex items-center justify-between text-[11px]">
               <span className="font-black text-cyan-300 flex items-center gap-1.5">
                 <span>🏛️ BIST Endeks &amp; Sektör Seçici:</span>
@@ -2189,8 +2342,8 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           </div>
         )}
 
-        {/* Quant Presets + Live Counts + Sort */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+        {/* Quant Presets + Live Counts + Sort (Desktop md+) */}
+        <div className="hidden md:flex flex-col md:flex-row md:items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
           <div className="flex flex-wrap gap-1.5">
             {[
               { id: 'all', label: `Tümü (${stocks.length})` },
@@ -2268,9 +2421,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           </div>
         </div>
 
-        {/* Live Alpha Radar Quick Jumps */}
+        {/* Live Alpha Radar Quick Jumps (Desktop md+) */}
         {alphaHighlights && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-2 border-t border-slate-800/80">
+          <div className="hidden md:grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-2 border-t border-slate-800/80">
             {[
               alphaHighlights.topTavanCand && {
                 tag: bistSessionPhase.singularTitle,
