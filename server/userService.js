@@ -1485,83 +1485,166 @@ export function autoCheckAndRolloverCoupons(allMatches, force = false) {
       else if (rankGap >= 4) score += 7;
     }
 
-    const homeExp = m.homeTeam?.avgGoalsScored > 0 ? m.homeTeam.avgGoalsScored : (0.85 + (homeForm / 100) * 1.3);
-    const awayExp = m.awayTeam?.avgGoalsScored > 0 ? m.awayTeam.avgGoalsScored : (0.85 + (awayForm / 100) * 1.3);
+    const homeScored = m.homeTeam?.avgGoalsScored > 0 ? m.homeTeam.avgGoalsScored : (0.9 + (homeForm / 100) * 1.15);
+    const awayConceded = m.awayTeam?.avgGoalsConceded > 0 ? m.awayTeam.avgGoalsConceded : (1.55 - (awayForm / 100) * 0.65);
+    const awayScored = m.awayTeam?.avgGoalsScored > 0 ? m.awayTeam.avgGoalsScored : (0.8 + (awayForm / 100) * 1.1);
+    const homeConceded = m.homeTeam?.avgGoalsConceded > 0 ? m.homeTeam.avgGoalsConceded : (1.55 - (homeForm / 100) * 0.65);
+
+    const homeExp = (homeScored + awayConceded) / 2;
+    const awayExp = (awayScored + homeConceded) / 2;
     const totalExp = homeExp + awayExp;
-    if (totalExp >= 2.95) score += 10;
+    if (totalExp >= 2.85) score += 10;
 
-    if (m.odds?.ms1 && m.odds.ms1 >= 1.25 && m.odds.ms1 <= 1.85) score += 8;
-    if (m.odds?.ms2 && m.odds.ms2 >= 1.30 && m.odds.ms2 <= 1.95) score += 8;
-    if (m.odds?.over25 && m.odds.over25 >= 1.38 && m.odds.over25 <= 1.90) score += 8;
+    if (m.odds?.ms1 && m.odds.ms1 >= 1.22 && m.odds.ms1 <= 1.75) score += 10;
+    if (m.odds?.ms2 && m.odds.ms2 >= 1.25 && m.odds.ms2 <= 1.80) score += 8;
+    if (m.odds?.over15 && m.odds.over15 >= 1.18 && m.odds.over15 <= 1.48) score += 7;
+    if (m.odds?.over25 && m.odds.over25 >= 1.42 && m.odds.over25 <= 1.82) score += 7;
 
-    return { match: m, score, homeForm, awayForm, totalExp };
+    return {
+      match: m,
+      score,
+      homeForm,
+      awayForm,
+      homeRank,
+      awayRank,
+      homeExp,
+      awayExp,
+      homeConceded,
+      awayConceded,
+      totalExp
+    };
   });
 
-  scored.sort((a, b) => b.score - a.score);
-  const selectedItems = scored.slice(0, 4);
-
-  // Kupon maçlarını çoklu piyasa (MS1, MS2, 2.5 ÜST, KG VAR, 1X/X2) ile oluştur
-  let over25Count = 0;
-  const couponMatches = selectedItems.map((item, idx) => {
+  // Her maç için en yüksek olasılıklı piyasa seçimini belirle
+  const evaluateBestPick = (item) => {
     const m = item.match;
-    const { homeForm, awayForm, totalExp } = item;
+    const { homeForm, awayForm, homeRank, awayRank, homeExp, awayExp, homeConceded, awayConceded, totalExp } = item;
     const formDiff = homeForm - awayForm;
+    const rankDiff = (homeRank > 0 && awayRank > 0) ? (awayRank - homeRank) : 0; // pozitif => ev sahibi daha üstte
     const homeFStr = fmtTrForm(m.homeTeam?.form);
     const awayFStr = fmtTrForm(m.awayTeam?.form);
+    const isHeavyOneSided = Boolean((m.odds?.ms1 && m.odds.ms1 <= 1.42) || (m.odds?.ms2 && m.odds.ms2 <= 1.42));
 
     const options = [];
-    if (m.odds?.ms1 && m.odds.ms1 >= 1.25 && m.odds.ms1 <= 2.15 && formDiff >= 18) {
+
+    // 1) MS 1: Ev sahibi hem oran hem form/sıralama hem xG olarak öndeyse
+    if (m.odds?.ms1 && m.odds.ms1 >= 1.22 && m.odds.ms1 <= 1.75 && ((formDiff >= 14 || rankDiff >= 4) || m.odds.ms1 <= 1.40) && homeExp >= awayExp + 0.30) {
+      const oddsConf = m.odds.ms1 <= 1.45 ? 28 : m.odds.ms1 <= 1.62 ? 20 : 12;
       options.push({
         prediction: 'MS 1',
         odds: m.odds.ms1,
-        edge: formDiff * 0.8 + (m.odds.ms1 <= 1.70 ? 22 : 10),
-        reason: `${m.homeTeam.name} son 5 maçta (${homeFStr}) formda; ${m.awayTeam.name} (${awayFStr}) karşısında iç saha galibiyetine yakın.`
-      });
-    }
-    if (m.odds?.ms2 && m.odds.ms2 >= 1.28 && m.odds.ms2 <= 2.25 && formDiff <= -18) {
-      options.push({
-        prediction: 'MS 2',
-        odds: m.odds.ms2,
-        edge: Math.abs(formDiff) * 0.8 + (m.odds.ms2 <= 1.80 ? 22 : 10),
-        reason: `Deplasmanda ${m.awayTeam.name} çok formda (${awayFStr}); ev sahibi ${m.homeTeam.name} (${homeFStr}) karşısında net deplasman favorisi.`
-      });
-    }
-    if (m.odds?.over25 && m.odds.over25 >= 1.38 && m.odds.over25 <= 1.92) {
-      const penalty = over25Count >= 2 ? -25 : 0;
-      options.push({
-        prediction: '2.5 ÜST',
-        odds: m.odds.over25,
-        edge: (totalExp >= 2.85 ? 36 : 20) + (m.odds.over25 <= 1.72 ? 12 : 4) + penalty,
-        reason: `İki ekibin gol beklentisi (${totalExp.toFixed(2)} xG) ve son maç tempoları (${homeFStr} / ${awayFStr}) 2.5 Üst barajını destekliyor.`
-      });
-    }
-    if (m.odds?.bttsYes && m.odds.bttsYes >= 1.42 && m.odds.bttsYes <= 1.88) {
-      options.push({
-        prediction: 'KG VAR',
-        odds: m.odds.bttsYes,
-        edge: (homeForm >= 40 && awayForm >= 40 ? 32 : 18) + (m.odds.bttsYes <= 1.72 ? 10 : 4),
-        reason: `Her iki takım da gol bulma potansiyeline sahip (${homeFStr} vs ${awayFStr}); karşılıklı gol ihtimali güçlü.`
+        edge: 58 + oddsConf + Math.max(0, formDiff) * 0.35 + Math.max(0, rankDiff) * 0.8,
+        reason: `${m.homeTeam.name} (${homeFStr}) saha ve kalite avantajıyla ${m.awayTeam.name} (${awayFStr}) karşısında galibiyete yakın.`
       });
     }
 
-    options.sort((a, b) => b.edge - a.edge);
-    let chosen = options[0];
-    if (!chosen) {
-      if (formDiff <= -12 && m.odds?.ms2) {
-        chosen = {
-          prediction: 'X2 Çifte Şans',
-          odds: Math.max(1.22, Number((m.odds.ms2 * 0.72).toFixed(2))),
-          reason: `${m.awayTeam.name} (${awayFStr}) form üstünlüğüyle deplasmandan en az 1 puan çıkaracaktır.`
-        };
-      } else {
-        chosen = {
+    // 2) MS 2: Deplasman net favoriyse (oran <= 1.80)
+    if (m.odds?.ms2 && m.odds.ms2 >= 1.25 && m.odds.ms2 <= 1.80 && ((formDiff <= -16 || rankDiff <= -5) || m.odds.ms2 <= 1.42) && awayExp >= homeExp + 0.30) {
+      const oddsConf = m.odds.ms2 <= 1.50 ? 26 : 16;
+      options.push({
+        prediction: 'MS 2',
+        odds: m.odds.ms2,
+        edge: 56 + oddsConf + Math.max(0, -formDiff) * 0.35 + Math.max(0, -rankDiff) * 0.8,
+        reason: `${m.awayTeam.name} (${awayFStr}) güçlü deplasman performansıyla ${m.homeTeam.name} (${homeFStr}) karşısında net favori.`
+      });
+    }
+
+    // 3) 1.5 ÜST: Çok yüksek güvenilirlikli gol tabanı (1.20 - 1.48)
+    if (m.odds?.over15 && m.odds.over15 >= 1.20 && m.odds.over15 <= 1.48 && totalExp >= 2.55) {
+      options.push({
+        prediction: '1.5 ÜST',
+        odds: m.odds.over15,
+        edge: 64 + (totalExp >= 2.95 ? 16 : 8),
+        reason: `Maçın gol beklentisi (${totalExp.toFixed(2)} xG) yüksek; en az 2 gol çıkması oldukça olası.`
+      });
+    }
+
+    // 4) 2.5 ÜST: Gerçek hücum + savunma açığı varsa
+    if (m.odds?.over25 && m.odds.over25 >= 1.42 && m.odds.over25 <= 1.82 && totalExp >= 2.85 && homeExp >= 1.15 && awayExp >= 0.85) {
+      options.push({
+        prediction: '2.5 ÜST',
+        odds: m.odds.over25,
+        edge: 58 + (totalExp >= 3.15 ? 20 : 10) + (m.odds.over25 <= 1.65 ? 10 : 2),
+        reason: `İki ekibin hücum/savunma verileri (${totalExp.toFixed(2)} xG) 2.5 Üst barajını destekliyor.`
+      });
+    }
+
+    // 5) KG VAR: Tek taraflı ağır favori maçlarında YASAK! İki tarafın da gerçek gol/yeme verisi gerekir
+    if (!isHeavyOneSided && m.odds?.bttsYes && m.odds.bttsYes >= 1.45 && m.odds.bttsYes <= 1.80 && homeExp >= 1.15 && awayExp >= 1.05 && homeConceded >= 0.95 && awayConceded >= 0.95) {
+      options.push({
+        prediction: 'KG VAR',
+        odds: m.odds.bttsYes,
+        edge: 55 + (homeExp >= 1.35 && awayExp >= 1.20 ? 18 : 8) + (m.odds.bttsYes <= 1.68 ? 8 : 2),
+        reason: `İki takım da düzenli gol bulup kalesini kapatamıyor (${homeFStr} vs ${awayFStr}); karşılıklı gol ihtimali güçlü.`
+      });
+    }
+
+    // 6) Güvenli Çifte Şans (1X / X2)
+    if (m.odds?.ms1 && m.odds.ms1 >= 1.45 && m.odds.ms1 <= 2.10 && (formDiff >= 10 || rankDiff >= 3)) {
+      const dc1x = Math.max(1.18, Number((m.odds.ms1 * 0.75).toFixed(2)));
+      if (dc1x <= 1.48) {
+        options.push({
           prediction: '1X Çifte Şans',
-          odds: m.odds?.ms1 ? Math.max(1.22, Number((m.odds.ms1 * 0.75).toFixed(2))) : 1.32,
-          reason: `${m.homeTeam.name} (${homeFStr}) iç saha avantajıyla sahadan kaybetmeden ayrılmaya yakın.`
-        };
+          odds: dc1x,
+          edge: 66 + Math.max(0, formDiff) * 0.25,
+          reason: `${m.homeTeam.name} (${homeFStr}) iç saha ve form avantajıyla yenilmeyecektir.`
+        });
       }
     }
+    if (m.odds?.ms2 && m.odds.ms2 >= 1.45 && m.odds.ms2 <= 2.15 && (formDiff <= -12 || rankDiff <= -4)) {
+      const dcx2 = Math.max(1.18, Number((m.odds.ms2 * 0.74).toFixed(2)));
+      if (dcx2 <= 1.48) {
+        options.push({
+          prediction: 'X2 Çifte Şans',
+          odds: dcx2,
+          edge: 64 + Math.max(0, -formDiff) * 0.25,
+          reason: `${m.awayTeam.name} (${awayFStr}) deplasmanda kaybetmeden sahadan ayrılmaya yakın.`
+        });
+      }
+    }
+
+    options.sort((a, b) => b.edge - a.edge);
+    return options;
+  };
+
+  // Tüm adayları en güçlü piyasa tahminine ve lig/maç puanına göre sırala
+  const rankedCandidates = scored
+    .map((item) => {
+      const options = evaluateBestPick(item);
+      const topOpt = options[0] || null;
+      return {
+        ...item,
+        options,
+        bestEdge: (topOpt ? topOpt.edge : 30) + item.score * 0.35,
+      };
+    })
+    .filter((x) => x.options.length > 0)
+    .sort((a, b) => b.bestEdge - a.bestEdge);
+
+  const selectedItems = (rankedCandidates.length >= 4 ? rankedCandidates : scored).slice(0, 4);
+
+  // Çeşitlilik kuralları (en fazla 2 adet 2.5 ÜST, en fazla 1 adet KG VAR)
+  let over25Count = 0;
+  let kgVarCount = 0;
+  const couponMatches = selectedItems.map((item, idx) => {
+    const m = item.match;
+    const options = Array.isArray(item.options) ? item.options : evaluateBestPick(item);
+    let chosen = options.find((opt) => {
+      if (opt.prediction === '2.5 ÜST' && over25Count >= 2) return false;
+      if (opt.prediction === 'KG VAR' && kgVarCount >= 1) return false;
+      return true;
+    }) || options[0];
+
+    if (!chosen) {
+      const homeFStr = fmtTrForm(m.homeTeam?.form);
+      chosen = {
+        prediction: '1X Çifte Şans',
+        odds: m.odds?.ms1 ? Math.max(1.18, Math.min(1.48, Number((m.odds.ms1 * 0.75).toFixed(2)))) : 1.28,
+        reason: `${m.homeTeam.name} (${homeFStr}) iç saha avantajıyla kaybetmemeye yakın.`
+      };
+    }
     if (chosen.prediction === '2.5 ÜST') over25Count += 1;
+    if (chosen.prediction === 'KG VAR') kgVarCount += 1;
 
     const prediction = chosen.prediction;
     const odds = chosen.odds;
