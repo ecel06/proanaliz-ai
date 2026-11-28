@@ -258,6 +258,15 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   const [isTefasModalOpen, setIsTefasModalOpen] = useState<boolean>(false);
   const [isGoldModalOpen, setIsGoldModalOpen] = useState<boolean>(false);
   const [selectedKirilimSymbols, setSelectedKirilimSymbols] = useState<string[]>([]);
+  const isBulkRadarPreset =
+    preset === 'tavan_kirilim' ||
+    preset === 'tavan_aday' ||
+    preset === 'tavan_serisi' ||
+    preset === 'tavan';
+
+  useEffect(() => {
+    setSelectedKirilimSymbols([]);
+  }, [preset]);
 
   useEffect(() => {
     if (!externalAction) return;
@@ -2437,76 +2446,6 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                         Liste otomatik olarak <strong>Zirve Kapanışı</strong>, <strong>Kalan Tavan Alanı</strong> ve <strong>Sektör Domino Desteğine</strong> göre sıralanır.
                         Sabah hızlı açılışta kaçırmamak için <strong>Akşam (18:30–21:00) veya Sabah (09:40–09:55) Açılış Seansı Piyasa Emri</strong> önerilir.
                       </p>
-
-                      {/* 💼 Toplu Seç & Sanal Portföye Ekle Çubuğu */}
-                      {filteredStocks.length > 0 && (() => {
-                        const openSyms = new Set(portfolio.filter((p) => p.status === 'open').map((p) => p.symbol));
-                        const selectable = filteredStocks.filter((s) => !openSyms.has(s.symbol));
-                        const allSelected = selectable.length > 0 && selectable.every((s) => selectedKirilimSymbols.includes(s.symbol));
-                        const targets = selectedKirilimSymbols.length > 0
-                          ? filteredStocks.filter((s) => selectedKirilimSymbols.includes(s.symbol) && !openSyms.has(s.symbol))
-                          : selectable;
-
-                        const handleBulkAddPortfolio = () => {
-                          if (targets.length === 0) {
-                            onShowToast?.('ℹ️ Listedeki hisselerin tamamı zaten açık sanal portföyünüzde.');
-                            return;
-                          }
-                          const nowTs = Date.now();
-                          const newPositions: StockPortfolioPosition[] = targets.map((st, idx) => {
-                            const qa = analysesMap.get(st.symbol);
-                            const approxLots = st.close > 0 ? Math.max(1, Math.round(10000 / st.close)) : 100;
-                            return {
-                              id: `pos-${nowTs}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
-                              symbol: st.symbol,
-                              name: st.name,
-                              market: st.market,
-                              units: approxLots,
-                              entryPrice: st.close,
-                              currentPrice: st.close,
-                              stopLoss: qa?.tradePlan?.stopLoss || null,
-                              targetPrice: qa?.tradePlan?.tp1 || null,
-                              entryDate: new Date().toISOString(),
-                              status: 'open',
-                              notes: 'Düşen Kırılımı / Flama toplu ekleme',
-                            };
-                          });
-                          savePortfolio([...newPositions, ...portfolio]);
-                          setSelectedKirilimSymbols([]);
-                          onShowToast?.(`💼 ${newPositions.length} Kırılım/Flama hissesi Sanal Portföye eklendi!`);
-                        };
-
-                        return (
-                          <div className="flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-purple-500/25">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (allSelected) {
-                                  setSelectedKirilimSymbols([]);
-                                } else {
-                                  setSelectedKirilimSymbols(selectable.map((s) => s.symbol));
-                                }
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-purple-500/35 text-purple-200 font-bold text-[10px] cursor-pointer transition-colors"
-                            >
-                              {allSelected ? '☑ Seçimi Temizle' : `☐ Tümünü Seç (${selectable.length})`}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={handleBulkAddPortfolio}
-                              className="px-3 py-1 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-[10px] shadow-md shadow-emerald-500/20 flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
-                            >
-                              <Briefcase className="w-3.5 h-3.5" />
-                              <span>
-                                {selectedKirilimSymbols.length > 0
-                                  ? `Seçilenleri Portföye Ekle (${targets.length})`
-                                  : `Tümünü Portföye Ekle (${targets.length})`}
-                              </span>
-                            </button>
-                          </div>
-                        );
-                      })()}
                       {evaluatedBreakoutLedger && (
                         <div className="p-2 rounded-lg bg-slate-950/70 border border-purple-500/30 space-y-1.5">
                           <div className="flex items-center justify-between flex-wrap gap-1 text-[10px]">
@@ -2541,6 +2480,85 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                     </div>
                   )}
 
+                  {/* 💼 Ortak Toplu Seç & Sanal Portföye Ekle Çubuğu (Kırılım, Tavan Adayı, Tavan Serisi, Kilit Tavan) */}
+                  {isBulkRadarPreset && filteredStocks.length > 0 && (() => {
+                    const openSyms = new Set(portfolio.filter((p) => p.status === 'open').map((p) => p.symbol));
+                    const selectable = filteredStocks.filter((s) => !openSyms.has(s.symbol));
+                    const allSelected = selectable.length > 0 && selectable.every((s) => selectedKirilimSymbols.includes(s.symbol));
+                    const targets = selectedKirilimSymbols.length > 0
+                      ? filteredStocks.filter((s) => selectedKirilimSymbols.includes(s.symbol) && !openSyms.has(s.symbol))
+                      : selectable;
+
+                    const presetNote =
+                      preset === 'tavan_kirilim'
+                        ? 'Düşen Kırılımı / Flama toplu ekleme'
+                        : preset === 'tavan_aday'
+                        ? 'Tavan Adayları toplu ekleme'
+                        : preset === 'tavan_serisi'
+                        ? 'Tavan Serisi toplu ekleme'
+                        : 'Kilit Tavanlar toplu ekleme';
+
+                    const handleBulkAddPortfolio = () => {
+                      if (targets.length === 0) {
+                        onShowToast?.('ℹ️ Listedeki hisselerin tamamı zaten açık sanal portföyünüzde.');
+                        return;
+                      }
+                      const nowTs = Date.now();
+                      const newPositions: StockPortfolioPosition[] = targets.map((st, idx) => {
+                        const qa = analysesMap.get(st.symbol);
+                        const approxLots = st.close > 0 ? Math.max(1, Math.round(10000 / st.close)) : 100;
+                        return {
+                          id: `pos-${nowTs}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
+                          symbol: st.symbol,
+                          name: st.name,
+                          market: st.market,
+                          units: approxLots,
+                          entryPrice: st.close,
+                          currentPrice: st.close,
+                          stopLoss: qa?.tradePlan?.stopLoss || null,
+                          targetPrice: qa?.tradePlan?.tp1 || null,
+                          entryDate: new Date().toISOString(),
+                          status: 'open',
+                          notes: presetNote,
+                        };
+                      });
+                      savePortfolio([...newPositions, ...portfolio]);
+                      setSelectedKirilimSymbols([]);
+                      onShowToast?.(`💼 ${newPositions.length} hisse Sanal Portföye eklendi!`);
+                    };
+
+                    return (
+                      <div className="px-3 py-2 bg-slate-900/95 border-b border-emerald-500/30 flex items-center justify-between gap-2 flex-wrap shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (allSelected) {
+                              setSelectedKirilimSymbols([]);
+                            } else {
+                              setSelectedKirilimSymbols(selectable.map((s) => s.symbol));
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-slate-100 font-bold text-[10px] cursor-pointer transition-colors"
+                        >
+                          {allSelected ? '☑ Seçimi Temizle' : `☐ Tümünü Seç (${selectable.length})`}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleBulkAddPortfolio}
+                          className="px-3 py-1 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-[10px] shadow-md shadow-emerald-500/20 flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
+                        >
+                          <Briefcase className="w-3.5 h-3.5" />
+                          <span>
+                            {selectedKirilimSymbols.length > 0
+                              ? `Seçilenleri Portföye Ekle (${targets.length})`
+                              : `Tümünü Portföye Ekle (${targets.length})`}
+                          </span>
+                        </button>
+                      </div>
+                    );
+                  })()}
+
                   <div className="divide-y divide-slate-800/80 xl:overflow-y-auto flex-1 overscroll-auto touch-pan-y">
                   {filteredStocks.map((st) => {
                     const qa = analysesMap.get(st.symbol) || { signal: 'TUT' as const, score: 70, tavanPotential: undefined };
@@ -2558,7 +2576,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                             : 'hover:bg-slate-800/60 border-l-4 border-l-transparent'
                           }`}
                       >
-                        {preset === 'tavan_kirilim' && (
+                        {isBulkRadarPreset && (
                           <button
                             type="button"
                             disabled={isAlreadyInPortfolio}
