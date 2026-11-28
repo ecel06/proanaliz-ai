@@ -1285,34 +1285,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      {/* 🛡️ YASAL UYARI & SPK SORUMLULUK REDDİ (YTD) - Sayfanın En Üstünde Sabit & Belirgin */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-500/15 via-slate-900 to-amber-500/10 border-2 border-amber-400/40 p-3 sm:p-3.5 shadow-lg shadow-amber-500/10">
-        <div className="pointer-events-none absolute -right-6 -bottom-6 w-28 h-28 bg-amber-400/15 rounded-full blur-2xl animate-pulse" />
-        <div className="flex items-start sm:items-center gap-3 relative z-10">
-          <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center shrink-0 shadow-inner mt-0.5 sm:mt-0">
-            <ShieldAlert className="w-5 h-5 text-amber-300 animate-pulse" />
-          </div>
-          <div className="text-[11px] sm:text-xs leading-relaxed text-slate-200">
-            <div className="flex items-center gap-2 flex-wrap mb-1">
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider shadow">
-                SPK MEVZUATI • YASAL UYARI
-              </span>
-              <span className="font-black text-amber-300 tracking-wide text-xs">
-                Yatırım Tavsiyesi Değildir (YTD)
-              </span>
-            </div>
-            <p className="text-slate-300">
-              Bu sayfadaki tüm Quant algoritmaları, RSI/MACD sinyalleri ve yapay zeka analizleri istatistiksel simülasyondur;{' '}
-              <strong className="text-amber-300 font-black underline decoration-amber-400 underline-offset-2">
-                kesinlikle yatırım danışmanlığı veya alım-satım tavsiyesi niteliği taşımaz (YTD)
-              </strong>
-              . Yatırım kararlarınızı kendi bağımsız araştırmanıza ve risk profilinize göre vermelisiniz.
-            </p>
-          </div>
-        </div>
-      </div>
-
+    <div className="space-y-3 sm:space-y-4">
       {/* 1. MACRO INDICES & FX LIVE TICKER STRIP */}
       {macro.length > 0 && (
         <>
@@ -2491,6 +2464,32 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
         </div>
       ) : (
         <>
+          {/* 📱 Mobile Clean Stock List Launcher Button (< xl) - Primary CTA */}
+          <div className="xl:hidden mb-2.5">
+            <button
+              type="button"
+              onClick={() => setIsMobileListModalOpen(true)}
+              className="w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-cyan-950/50 border-2 border-cyan-500/45 hover:border-cyan-400 flex items-center justify-between gap-2 shadow-xl cursor-pointer active:scale-[0.99] transition-all"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 flex items-center justify-center shrink-0">
+                  <BarChart3 className="w-4 h-4" />
+                </span>
+                <div className="text-left min-w-0">
+                  <div className="text-xs sm:text-sm font-black text-white truncate">
+                    📋 Hisse Listesini Aç ({filteredStocks.length} Hisse)
+                  </div>
+                  <div className="text-[10px] text-slate-400 truncate">
+                    {market.toUpperCase()} {indexFilter !== 'ALL' ? `• ${indexFilter}` : ''} • Filtrelenmiş hisseleri görüntüle
+                  </div>
+                </div>
+              </div>
+              <span className="px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 text-[11px] font-black shrink-0 shadow-md">
+                Aç ↗
+              </span>
+            </button>
+          </div>
+
           {/* 🏆 GÜNÜN EN'LERİ — Mobilde Tek Buton + Açılır Pencere, Masaüstünde Tam Vitrin */}
           {bistTopPicks && (
             <>
@@ -2764,32 +2763,6 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               </div>
             </>
           )}
-
-          {/* 📱 Mobile Clean Stock List Launcher Button (< xl) */}
-          <div className="xl:hidden mb-3">
-            <button
-              type="button"
-              onClick={() => setIsMobileListModalOpen(true)}
-              className="w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-cyan-950/50 border-2 border-cyan-500/40 hover:border-cyan-400 flex items-center justify-between gap-2 shadow-xl cursor-pointer active:scale-[0.99] transition-all"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 flex items-center justify-center shrink-0">
-                  <BarChart3 className="w-4 h-4" />
-                </span>
-                <div className="text-left min-w-0">
-                  <div className="text-xs sm:text-sm font-black text-white truncate">
-                    📋 Hisse Listesini Aç ({filteredStocks.length} Hisse)
-                  </div>
-                  <div className="text-[10px] text-slate-400 truncate">
-                    {market.toUpperCase()} {indexFilter !== 'ALL' ? `• ${indexFilter}` : ''} • Filtrelenmiş hisseleri görüntüle
-                  </div>
-                </div>
-              </div>
-              <span className="px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 text-[11px] font-black shrink-0 shadow-md">
-                Aç ↗
-              </span>
-            </button>
-          </div>
 
           {/* 3. TWO-COLUMN PRO TERMINAL WORKSTATION */}
           <div className="flex flex-col xl:flex-row gap-4 items-start">
@@ -4568,6 +4541,24 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           </div>
         </>
       )}
+
+      {/* 🛡️ YASAL UYARI & SPK SORUMLULUK REDDİ (YTD) - Sayfanın En Altında Temiz Konum */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-500/10 via-slate-900 to-amber-500/5 border border-amber-400/30 p-2.5 sm:p-3.5 shadow-md">
+        <div className="flex items-start sm:items-center gap-2.5 relative z-10">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+            <ShieldAlert className="w-4 h-4 text-amber-300" />
+          </div>
+          <div className="text-[10px] sm:text-xs leading-relaxed text-slate-300">
+            <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase tracking-wider mr-2">
+              SPK • YTD
+            </span>
+            Bu sayfadaki tüm Quant algoritmaları, RSI/MACD sinyalleri ve yapay zeka analizleri istatistiksel simülasyondur;{' '}
+            <strong className="text-amber-300 font-bold">
+              kesinlikle yatırım tavsiyesi değildir (YTD)
+            </strong>.
+          </div>
+        </div>
+      </div>
 
       {/* 🏆 Borsa AI Başarı Karnesi Modal */}
       <StockPerformanceModal
