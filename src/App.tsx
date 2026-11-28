@@ -450,7 +450,7 @@ export const App: React.FC = () => {
   const [isBulletinModalOpen, setIsBulletinModalOpen] = useState(false);
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.168';
+  const CLIENT_BUILD_VERSION = '2026.11.20.169';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -1976,6 +1976,7 @@ export const App: React.FC = () => {
                         }`}>
                         3
                       </span>
+                      <span className="xl:hidden text-[9px] opacity-80 shrink-0">↗</span>
                     </button>
 
                     <button
@@ -1998,6 +1999,7 @@ export const App: React.FC = () => {
                         }`}>
                         {finishedFiltered.length}
                       </span>
+                      <span className="xl:hidden text-[9px] opacity-80 shrink-0">↗</span>
                     </button>
                   </div>
 
@@ -2556,25 +2558,60 @@ export const App: React.FC = () => {
                     </div>
                   )}
 
-                  {/* TAB: GÜNÜN KUPONLARI (BANKO, İDEAL, SÜRPRİZ) */}
+                  {/* TAB: GÜNÜN KUPONLARI (Mobile/Tablet Fullscreen Modal < xl, Desktop Inline xl+) */}
                   {activeTabMode === 'coupons' && (
-                    <CouponsSection
-                      coupons={curatedCoupons}
-                      allMatches={allMatches}
-                      analysesMap={matchAnalysesMap}
-                      currentTime={currentTime}
-                      user={currentUser}
-                      onOpenVIP={() => setIsVipModalOpen(true)}
-                      onSelectMatch={(m) => setSelectedMatch(m)}
-                      onViewAllMatches={() => setActiveTabMode('upcoming')}
-                      onAddCouponToBetslip={handleAddCuratedCouponToBetslip}
-                      onShareCoupon={(coupon) => setShareSlipCoupon(coupon)}
-                    />
+                    <div className="fixed inset-0 z-[91000] bg-slate-950 flex flex-col w-full h-[100dvh] xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:block xl:h-auto">
+                      <div className="xl:hidden flex items-center justify-between px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 shrink-0 gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Flame className="w-4 h-4 text-amber-400 shrink-0" />
+                          <div className="text-xs font-black text-white truncate">Günün Kuponları (Banko • İdeal • Sürpriz)</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTabMode('upcoming')}
+                          className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          <X className="w-4 h-4 text-rose-400" />
+                          <span>Kapat</span>
+                        </button>
+                      </div>
+                      <div className="flex-1 overflow-y-auto p-3 pb-24 xl:overflow-visible xl:p-0">
+                        <CouponsSection
+                          coupons={curatedCoupons}
+                          allMatches={allMatches}
+                          analysesMap={matchAnalysesMap}
+                          currentTime={currentTime}
+                          user={currentUser}
+                          onOpenVIP={() => setIsVipModalOpen(true)}
+                          onSelectMatch={(m) => setSelectedMatch(m)}
+                          onViewAllMatches={() => setActiveTabMode('upcoming')}
+                          onAddCouponToBetslip={handleAddCuratedCouponToBetslip}
+                          onShareCoupon={(coupon) => setShareSlipCoupon(coupon)}
+                        />
+                      </div>
+                    </div>
                   )}
 
-                  {/* TAB 3: HAFTANIN TAMAMLANAN MAÇLARI (+ BAŞLAMIŞ CANLI MAÇLAR EN ÜSTTE) */}
+                  {/* TAB 3: HAFTANIN TAMAMLANAN MAÇLARI (Mobile/Tablet Fullscreen Modal < xl, Desktop Inline xl+) */}
                   {activeTabMode === 'finished' && (
-                    <div className="space-y-6">
+                    <div className="fixed inset-0 z-[91000] bg-slate-950 flex flex-col w-full h-[100dvh] xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:block xl:h-auto">
+                      <div className="xl:hidden flex items-center justify-between px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 shrink-0 gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <CalendarCheck className="w-4 h-4 text-blue-400 shrink-0" />
+                          <div className="text-xs font-black text-white truncate">
+                            Biten Maçlar &amp; Canlı Skor ({finishedFiltered.length})
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTabMode('upcoming')}
+                          className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          <X className="w-4 h-4 text-rose-400" />
+                          <span>Kapat</span>
+                        </button>
+                      </div>
+                      <div className="flex-1 overflow-y-auto p-3 pb-24 xl:overflow-visible xl:p-0 space-y-6">
                       {/* Live Matches Highlight at top if any match is in progress */}
                       {liveFiltered.length > 0 && (
                         <div className="space-y-3 p-4 rounded-3xl bg-rose-950/20 border border-rose-500/30">
@@ -2651,6 +2688,7 @@ export const App: React.FC = () => {
                             </button>
                           </div>
                         )}
+                      </div>
                       </div>
                     </div>
                   )}
