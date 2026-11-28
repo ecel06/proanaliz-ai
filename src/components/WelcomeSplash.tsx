@@ -311,14 +311,13 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
 
           <div className="mt-2.5 h-[2px] w-28 sm:w-36 rounded-full bg-gradient-to-r from-transparent via-emerald-400 to-transparent animate-welcome-line" />
 
-          <p className="mt-2.5 text-xs sm:text-sm font-semibold text-slate-300/90 tracking-wide animate-welcome-subtitle">
-            {isLoggedIn && userName ? (
-              <>
-                Keyifli analizler, <span className="text-emerald-300 font-bold">{userName}</span>
-              </>
-            ) : (
-              'Futbol, At Yarışı ve Borsada Yapay Zeka Gücü'
-            )}
+          {isLoggedIn && userName && (
+            <p className="mt-2.5 text-xs sm:text-sm font-semibold text-slate-300/90 tracking-wide animate-welcome-subtitle">
+              Keyifli analizler, <span className="text-emerald-300 font-bold">{userName}</span>
+            </p>
+          )}
+          <p className="mt-1.5 text-[11px] sm:text-xs text-slate-400 max-w-md mx-auto leading-relaxed animate-welcome-subtitle">
+            Yapay zeka modelleri ve canlı verilerle donatılmış bağımsız profesyonel analiz platformu
           </p>
 
           {/* Expandable Feature Menu (Floating z-index overlay - zero layout shift) */}
