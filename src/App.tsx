@@ -445,9 +445,12 @@ export const App: React.FC = () => {
   const [serverVersion, setServerVersion] = useState<string | null>(null);
   const [isFooterInfoOpen, setIsFooterInfoOpen] = useState(false);
   const [isFootballShowcaseModalOpen, setIsFootballShowcaseModalOpen] = useState(false);
+  const [isGoalRadarModalOpen, setIsGoalRadarModalOpen] = useState(false);
+  const [isLiveMatchesModalOpen, setIsLiveMatchesModalOpen] = useState(false);
+  const [isBulletinModalOpen, setIsBulletinModalOpen] = useState(false);
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.167';
+  const CLIENT_BUILD_VERSION = '2026.11.20.168';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -1805,72 +1808,126 @@ export const App: React.FC = () => {
                 counts={counts}
               />
 
-              {/* CANLI GOL RADARI & ANLIK MOMENTUM (Displayed when there is active critical pressure) */}
+              {/* CANLI GOL RADARI & ANLIK MOMENTUM (Mobile/Tablet Modal < xl, Desktop Inline xl+) */}
               {(activeRadarAlerts.length > 0 || showRadarDemo) && (
-                <div className="my-2.5 rounded-2xl bg-gradient-to-r from-rose-950/40 via-slate-900 to-slate-950 border border-rose-500/40 p-3 sm:p-3.5 shadow-xl animate-fadeIn">
-                  <div className="flex items-center justify-between pb-2 border-b border-rose-500/20">
-                    <div className="flex items-center space-x-2">
-                      <span className="relative flex h-3 w-3">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500" />
-                      </span>
-                      <span className="text-xs sm:text-sm font-black uppercase text-white flex items-center gap-1.5">
-                        <Radio className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
-                        <span>Canlı Gol Radarı &amp; Momentum Baskısı</span>
-                      </span>
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40">
-                        {activeRadarAlerts.length} Maçta Kritik Baskı
-                      </span>
-                    </div>
-                    {showRadarDemo && (
-                      <button
-                        type="button"
-                        onClick={() => setShowRadarDemo(false)}
-                        className="text-[10px] text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800 cursor-pointer"
-                      >
-                        Kapat
-                      </button>
-                    )}
-                  </div>
-
-                  {/* ACTIVE ALERTS GRID */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-2.5">
-                    {activeRadarAlerts.map((alert) => (
-                      <div
-                        key={alert.match.id}
-                        onClick={() => setSelectedMatch(alert.match)}
-                        className="p-3 rounded-xl border border-rose-500/50 hover:border-rose-400 bg-rose-950/30 transition-all cursor-pointer hover:scale-[1.01]"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-1.5">
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-rose-500 text-slate-950">
-                              {alert.title}
-                            </span>
-                            <span className="font-mono text-xs font-bold text-rose-300">
-                              {alert.minuteText}
-                            </span>
+                <>
+                  <div className="xl:hidden my-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsGoalRadarModalOpen(true)}
+                      className="w-full px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-950/60 via-slate-900 to-slate-950 border border-rose-500/45 hover:border-rose-400 flex items-center justify-between gap-2 shadow-lg cursor-pointer active:scale-[0.99] transition-all"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="relative flex h-3 w-3 shrink-0">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500" />
+                        </span>
+                        <div className="text-left min-w-0">
+                          <div className="text-xs font-black text-white truncate">
+                            🚨 Canlı Gol Radarı &amp; Momentum
                           </div>
-                          <span className="font-mono font-black text-amber-300 text-xs bg-slate-900 px-1.5 py-0.5 rounded border border-amber-500/30">
-                            Gol Beklentisi: %{alert.goalProbability}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center justify-between mt-2 font-bold text-xs sm:text-sm text-white">
-                          <div className="truncate pr-2">
-                            {alert.match.homeTeam.name} vs {alert.match.awayTeam.name}
+                          <div className="text-[10px] text-rose-300 truncate">
+                            {activeRadarAlerts.length} Maçta Kritik Gol Baskısı
                           </div>
-                          <div className="font-mono font-black text-amber-400 shrink-0 bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800">
-                            {alert.currentScoreText}
-                          </div>
-                        </div>
-
-                        <div className="mt-1 text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
-                          {alert.reason}
                         </div>
                       </div>
-                    ))}
+                      <span className="px-2.5 py-1 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-black shrink-0">
+                        Aç ↗
+                      </span>
+                    </button>
                   </div>
-                </div>
+
+                  <div
+                    className={`${
+                      isGoalRadarModalOpen
+                        ? 'fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:backdrop-blur-none xl:block xl:p-0'
+                        : 'hidden xl:block'
+                    }`}
+                    onClick={() => {
+                      if (isGoalRadarModalOpen) setIsGoalRadarModalOpen(false);
+                    }}
+                  >
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full max-w-2xl xl:max-w-none max-h-[90dvh] xl:max-h-none overflow-y-auto xl:overflow-visible my-0 xl:my-2.5 rounded-3xl xl:rounded-2xl bg-gradient-to-r from-rose-950/90 via-slate-900 to-slate-950 xl:from-rose-950/40 xl:via-slate-900 xl:to-slate-950 border-2 xl:border border-rose-500/50 xl:border-rose-500/40 p-3.5 shadow-2xl xl:shadow-xl animate-fadeIn"
+                    >
+                      <div className="flex items-center justify-between pb-2 border-b border-rose-500/20 gap-2">
+                        <div className="flex items-center space-x-2 min-w-0">
+                          <span className="relative flex h-3 w-3 shrink-0">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                            <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500" />
+                          </span>
+                          <span className="text-xs sm:text-sm font-black uppercase text-white flex items-center gap-1.5 truncate">
+                            <Radio className="w-3.5 h-3.5 text-rose-400 animate-pulse shrink-0" />
+                            <span className="truncate">Canlı Gol Radarı &amp; Momentum</span>
+                          </span>
+                          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0">
+                            {activeRadarAlerts.length} Maç
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {showRadarDemo && (
+                            <button
+                              type="button"
+                              onClick={() => setShowRadarDemo(false)}
+                              className="text-[10px] text-slate-400 hover:text-white px-2 py-1 rounded bg-slate-800 cursor-pointer"
+                            >
+                              Demo Kapat
+                            </button>
+                          )}
+                          {isGoalRadarModalOpen && (
+                            <button
+                              type="button"
+                              onClick={() => setIsGoalRadarModalOpen(false)}
+                              className="xl:hidden px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                            >
+                              <X className="w-4 h-4 text-rose-400" />
+                              <span>Kapat</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* ACTIVE ALERTS GRID */}
+                      <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 pt-2.5">
+                        {activeRadarAlerts.map((alert) => (
+                          <div
+                            key={alert.match.id}
+                            onClick={() => setSelectedMatch(alert.match)}
+                            className="p-3 rounded-xl border border-rose-500/50 hover:border-rose-400 bg-rose-950/30 transition-all cursor-pointer hover:scale-[1.01]"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center space-x-1.5">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-rose-500 text-slate-950">
+                                  {alert.title}
+                                </span>
+                                <span className="font-mono text-xs font-bold text-rose-300">
+                                  {alert.minuteText}
+                                </span>
+                              </div>
+                              <span className="font-mono font-black text-amber-300 text-xs bg-slate-900 px-1.5 py-0.5 rounded border border-amber-500/30">
+                                Gol Beklentisi: %{alert.goalProbability}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between mt-2 font-bold text-xs sm:text-sm text-white">
+                              <div className="truncate pr-2">
+                                {alert.match.homeTeam.name} vs {alert.match.awayTeam.name}
+                              </div>
+                              <div className="font-mono font-black text-amber-400 shrink-0 bg-slate-950/80 px-2 py-0.5 rounded border border-slate-800">
+                                {alert.currentScoreText}
+                              </div>
+                            </div>
+
+                            <div className="mt-1 text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
+                              {alert.reason}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </>
               )}
 
               {/* Mode Switcher when NOT searching: "Günün Maçları", "Günün Kuponları", "Biten Maçlar" */}
@@ -2107,54 +2164,102 @@ export const App: React.FC = () => {
                   {/* TAB 1: OYNANACAK MAÇLAR */}
                   {activeTabMode === 'upcoming' && (
                     <div>
-                      {/* EN ÜSTTE BAŞLAMIŞ / CANLI MAÇLAR BÖLÜMÜ (SAAT SIRASINA GÖRE) */}
+                      {/* EN ÜSTTE BAŞLAMIŞ / CANLI MAÇLAR BÖLÜMÜ (Mobile/Tablet Modal < xl, Desktop Inline xl+) */}
                       {liveFiltered.length > 0 && (
-                        <div className="space-y-3 mb-6 p-4 rounded-2xl bg-gradient-to-r from-rose-950/40 via-slate-900/80 to-slate-950 border border-rose-500/40 shadow-xl animate-fadeIn">
-                          <div className="flex items-center justify-between pb-2 border-b border-rose-500/20">
-                            <div className="flex items-center space-x-2.5">
-                              <span className="relative flex h-2.5 w-2.5">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
-                              </span>
-                              <span className="text-xs font-black uppercase tracking-wider text-rose-300 flex items-center space-x-1.5">
-                                <Radio className="w-3.5 h-3.5 text-rose-400 animate-pulse" />
-                                <span>Başlamış / Canlı Devam Eden Karşılaşmalar ({liveFiltered.length})</span>
-                              </span>
-                            </div>
-                            <span className="text-[11px] text-slate-400 font-mono hidden sm:inline">
-                              Canlı Skor & Dakika • Başlama Saatine Göre Sıralı
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
-                            {(isAllLiveExpanded ? liveFiltered : liveFiltered.slice(0, 4)).map((match) => (
-                              <div
-                                key={match.id}
-                                onClick={() => setSelectedMatch(match)}
-                                className="cursor-pointer transform hover:scale-[1.01] transition-all"
-                              >
-                                <FinishedMatchCard
-                                  match={match}
-                                  now={currentTime}
-                                  analysis={matchAnalysesMap.get(match.id)}
-                                  onOpenLiveTV={handleOpenLiveTV}
-                                />
+                        <>
+                          <div className="xl:hidden mb-3">
+                            <button
+                              type="button"
+                              onClick={() => setIsLiveMatchesModalOpen(true)}
+                              className="w-full px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-950/60 via-slate-900 to-slate-950 border border-rose-500/45 hover:border-rose-400 flex items-center justify-between gap-2 shadow-lg cursor-pointer active:scale-[0.99] transition-all"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="relative flex h-3 w-3 shrink-0">
+                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                                  <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-500" />
+                                </span>
+                                <div className="text-left min-w-0">
+                                  <div className="text-xs font-black text-white truncate">
+                                    🔴 Başlamış / Canlı Maçlar ({liveFiltered.length})
+                                  </div>
+                                  <div className="text-[10px] text-rose-300 truncate">
+                                    Canlı skor &amp; dakika takibi için dokun
+                                  </div>
+                                </div>
                               </div>
-                            ))}
+                              <span className="px-2.5 py-1 rounded-xl bg-rose-500 text-slate-950 text-[10px] font-black shrink-0 shadow-sm">
+                                Aç ↗
+                              </span>
+                            </button>
                           </div>
 
-                          {liveFiltered.length > 4 && (
-                            <div className="pt-2 text-center border-t border-rose-500/20">
-                              <button
-                                type="button"
-                                onClick={() => setIsAllLiveExpanded(!isAllLiveExpanded)}
-                                className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-rose-300 text-xs font-black border border-rose-500/30 transition-all cursor-pointer shadow-sm"
-                              >
-                                {isAllLiveExpanded ? '▲ Daha Az Göster (İlk 4 Maç)' : `▼ Tüm Canlı Maçları Göster (+${liveFiltered.length - 4} Maç)`}
-                              </button>
+                          <div
+                            className={`${
+                              isLiveMatchesModalOpen
+                                ? 'fixed inset-0 z-[91000] bg-slate-950 flex flex-col w-full h-[100dvh] p-3 xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:block xl:h-auto xl:p-0'
+                                : 'hidden xl:block'
+                            }`}
+                          >
+                            <div className="flex-1 overflow-y-auto xl:overflow-visible space-y-3 mb-0 xl:mb-6 p-3 sm:p-4 rounded-2xl bg-gradient-to-r from-rose-950/40 via-slate-900/80 to-slate-950 border border-rose-500/40 shadow-xl animate-fadeIn">
+                              <div className="flex items-center justify-between pb-2 border-b border-rose-500/20 gap-2">
+                                <div className="flex items-center space-x-2.5 min-w-0">
+                                  <span className="relative flex h-2.5 w-2.5 shrink-0">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
+                                  </span>
+                                  <span className="text-xs font-black uppercase tracking-wider text-rose-300 flex items-center space-x-1.5 truncate">
+                                    <Radio className="w-3.5 h-3.5 text-rose-400 animate-pulse shrink-0" />
+                                    <span className="truncate">Başlamış / Canlı Maçlar ({liveFiltered.length})</span>
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="text-[11px] text-slate-400 font-mono hidden xl:inline">
+                                    Canlı Skor &amp; Dakika • Başlama Saatine Göre Sıralı
+                                  </span>
+                                  {isLiveMatchesModalOpen && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setIsLiveMatchesModalOpen(false)}
+                                      className="xl:hidden px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                                    >
+                                      <X className="w-4 h-4 text-rose-400" />
+                                      <span>Kapat</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+                                {(isLiveMatchesModalOpen || isAllLiveExpanded ? liveFiltered : liveFiltered.slice(0, 4)).map((match) => (
+                                  <div
+                                    key={match.id}
+                                    onClick={() => setSelectedMatch(match)}
+                                    className="cursor-pointer transform hover:scale-[1.01] transition-all"
+                                  >
+                                    <FinishedMatchCard
+                                      match={match}
+                                      now={currentTime}
+                                      analysis={matchAnalysesMap.get(match.id)}
+                                      onOpenLiveTV={handleOpenLiveTV}
+                                    />
+                                  </div>
+                                ))}
+                              </div>
+
+                              {liveFiltered.length > 4 && !isLiveMatchesModalOpen && (
+                                <div className="hidden xl:block pt-2 text-center border-t border-rose-500/20">
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsAllLiveExpanded(!isAllLiveExpanded)}
+                                    className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-rose-300 text-xs font-black border border-rose-500/30 transition-all cursor-pointer shadow-sm"
+                                  >
+                                    {isAllLiveExpanded ? '▲ Daha Az Göster (İlk 4 Maç)' : `▼ Tüm Canlı Maçları Göster (+${liveFiltered.length - 4} Maç)`}
+                                  </button>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
+                          </div>
+                        </>
                       )}
 
                       {/* 📱 Mobile & Tablet Showcase Launcher (< xl) + Desktop Inline (xl+) */}
@@ -2279,81 +2384,139 @@ export const App: React.FC = () => {
                         </div>
                       )}
 
-                      {/* OYNANACAK MAÇLAR LİSTESİ (BAŞLAMA SAATİNE GÖRE ERKENDEN GEÇE SIRALI) */}
-                      {upcomingFiltered.length > 0 && liveFiltered.length > 0 && (
-                        <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-800">
-                          <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
-                            <Clock className="w-4 h-4" />
-                            <span>Sıradaki Oynanacak Karşılaşmalar ({upcomingFiltered.length})</span>
-                          </div>
-                          <span className="text-[11px] text-slate-400 font-mono">Erkenden Geçe Sıralı</span>
-                        </div>
-                      )}
-
+                      {/* OYNANACAK MAÇLAR / İDDAA BÜLTENİ (Mobile/Tablet Fullscreen Modal < xl, Desktop Inline xl+) */}
                       {upcomingFiltered.length > 0 ? (
-                        viewMode === 'bulletin' ? (
-                          <React.Suspense fallback={<SectionLoadingFallback label="Geniş Bülten Tablosu Hazırlanıyor..." />}>
-                            <NesineBulletinView
-                              matches={upcomingFiltered}
-                              matchAnalysesMap={matchAnalysesMap}
-                              onSelectMatch={(m) => setSelectedMatch(m)}
-                              favorites={favorites}
-                              onToggleFavorite={toggleFavorite}
-                              betslipItems={betslipItems}
-                              onToggleBetslip={handleToggleBetslip}
-                              sortOption={sortOption}
-                              selectedCategory={selectedCategory}
-                              onOpenLiveTV={(m) => {
-                                setLiveTVTargetMatch(m);
-                                setIsLiveTVModalOpen(true);
-                              }}
-                            />
-                          </React.Suspense>
-                        ) : (
-                          <>
-                            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
-                              {displayedUpcoming.map((match) => {
-                                const analysis = matchAnalysesMap.get(match.id);
-                                if (!analysis) return null;
-                                return (
-                                  <MatchCard
-                                    key={match.id}
-                                    match={match}
-                                    analysis={analysis}
-                                    onSelect={(m) => setSelectedMatch(m)}
-                                    isFavorite={favorites.includes(match.id)}
-                                    onToggleFavorite={toggleFavorite}
-                                    onOpenLiveTV={handleOpenLiveTV}
-                                  />
-                                );
-                              })}
-                            </div>
+                        <>
+                          <div className="xl:hidden mb-3">
+                            <button
+                              type="button"
+                              onClick={() => setIsBulletinModalOpen(true)}
+                              className="w-full px-4 py-3 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/60 border-2 border-emerald-500/50 hover:border-emerald-400 flex items-center justify-between gap-2 shadow-xl cursor-pointer active:scale-[0.99] transition-all"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <span className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center shrink-0">
+                                  <LayoutList className="w-4 h-4" />
+                                </span>
+                                <div className="text-left min-w-0">
+                                  <div className="text-xs sm:text-sm font-black text-white truncate">
+                                    📋 İddaa Bülteni &amp; Maçları Aç ({upcomingFiltered.length} Maç)
+                                  </div>
+                                  <div className="text-[10px] text-emerald-300 truncate">
+                                    {viewMode === 'bulletin' ? 'Resmi Bülten Tablosu' : 'Detaylı Kart Görünümü'} • Dokun &amp; İncele
+                                  </div>
+                                </div>
+                              </div>
+                              <span className="px-3 py-1.5 rounded-xl bg-emerald-400 text-slate-950 text-[11px] font-black shrink-0 shadow-md">
+                                Aç ↗
+                              </span>
+                            </button>
+                          </div>
 
-                            {upcomingFiltered.length > displayedUpcoming.length && (
-                              <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                          <div
+                            className={`${
+                              isBulletinModalOpen
+                                ? 'fixed inset-0 z-[91000] bg-slate-950 flex flex-col w-full h-[100dvh] xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:block xl:h-auto'
+                                : 'hidden xl:block'
+                            }`}
+                          >
+                            {isBulletinModalOpen && (
+                              <div className="xl:hidden flex items-center justify-between px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 shrink-0 gap-2">
+                                <div className="min-w-0">
+                                  <div className="text-xs font-black text-white truncate">
+                                    📋 İddaa Bülteni ({upcomingFiltered.length} Maç)
+                                  </div>
+                                  <div className="text-[10px] text-emerald-400 truncate">
+                                    {viewMode === 'bulletin' ? 'Tablo Görünümü' : 'Kart Görünümü'}
+                                  </div>
+                                </div>
                                 <button
                                   type="button"
-                                  onClick={() => setVisibleMatchesCount((prev) => prev + 36)}
-                                  className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-slate-900 border border-slate-700 hover:border-emerald-500/50 hover:bg-slate-800 text-white font-black text-xs shadow-lg active:scale-95 transition-all cursor-pointer flex items-center justify-center space-x-2"
+                                  onClick={() => setIsBulletinModalOpen(false)}
+                                  className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
                                 >
-                                  <span>Daha Fazla Maç Göster (+36)</span>
-                                  <span className="text-[10px] font-mono text-emerald-400 font-bold">
-                                    ({displayedUpcoming.length} / {upcomingFiltered.length})
-                                  </span>
+                                  <X className="w-4 h-4 text-rose-400" />
+                                  <span>Kapat</span>
                                 </button>
-                                {upcomingFiltered.length > displayedUpcoming.length + 36 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setVisibleMatchesCount(upcomingFiltered.length)}
-                                    className="text-xs text-slate-400 hover:text-white underline cursor-pointer py-1"
-                                  >
-                                    Tümünü Göster ({upcomingFiltered.length})
-                                  </button>
-                                )}
                               </div>
                             )}
-                          </>
-                        )
+
+                            <div className={isBulletinModalOpen ? 'flex-1 overflow-y-auto p-3 pb-24' : ''}>
+                              {upcomingFiltered.length > 0 && liveFiltered.length > 0 && (
+                                <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-800">
+                                  <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
+                                    <Clock className="w-4 h-4" />
+                                    <span>Sıradaki Oynanacak Karşılaşmalar ({upcomingFiltered.length})</span>
+                                  </div>
+                                  <span className="text-[11px] text-slate-400 font-mono">Erkenden Geçe Sıralı</span>
+                                </div>
+                              )}
+
+                              {viewMode === 'bulletin' ? (
+                                <React.Suspense fallback={<SectionLoadingFallback label="Geniş Bülten Tablosu Hazırlanıyor..." />}>
+                                  <NesineBulletinView
+                                    matches={upcomingFiltered}
+                                    matchAnalysesMap={matchAnalysesMap}
+                                    onSelectMatch={(m) => setSelectedMatch(m)}
+                                    favorites={favorites}
+                                    onToggleFavorite={toggleFavorite}
+                                    betslipItems={betslipItems}
+                                    onToggleBetslip={handleToggleBetslip}
+                                    sortOption={sortOption}
+                                    selectedCategory={selectedCategory}
+                                    onOpenLiveTV={(m) => {
+                                      setLiveTVTargetMatch(m);
+                                      setIsLiveTVModalOpen(true);
+                                    }}
+                                  />
+                                </React.Suspense>
+                              ) : (
+                                <>
+                                  <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+                                    {displayedUpcoming.map((match) => {
+                                      const analysis = matchAnalysesMap.get(match.id);
+                                      if (!analysis) return null;
+                                      return (
+                                        <MatchCard
+                                          key={match.id}
+                                          match={match}
+                                          analysis={analysis}
+                                          onSelect={(m) => setSelectedMatch(m)}
+                                          isFavorite={favorites.includes(match.id)}
+                                          onToggleFavorite={toggleFavorite}
+                                          onOpenLiveTV={handleOpenLiveTV}
+                                        />
+                                      );
+                                    })}
+                                  </div>
+
+                                  {upcomingFiltered.length > displayedUpcoming.length && (
+                                    <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => setVisibleMatchesCount((prev) => prev + 36)}
+                                        className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-slate-900 border border-slate-700 hover:border-emerald-500/50 hover:bg-slate-800 text-white font-black text-xs shadow-lg active:scale-95 transition-all cursor-pointer flex items-center justify-center space-x-2"
+                                      >
+                                        <span>Daha Fazla Maç Göster (+36)</span>
+                                        <span className="text-[10px] font-mono text-emerald-400 font-bold">
+                                          ({displayedUpcoming.length} / {upcomingFiltered.length})
+                                        </span>
+                                      </button>
+                                      {upcomingFiltered.length > displayedUpcoming.length + 36 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setVisibleMatchesCount(upcomingFiltered.length)}
+                                          className="text-xs text-slate-400 hover:text-white underline cursor-pointer py-1"
+                                        >
+                                          Tümünü Göster ({upcomingFiltered.length})
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </>
                       ) : liveFiltered.length === 0 ? (
                         <div className="p-12 text-center rounded-3xl bg-slate-900/60 border border-slate-800 space-y-3">
                           <Trophy className="w-10 h-10 text-slate-600 mx-auto" />

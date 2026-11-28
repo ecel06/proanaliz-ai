@@ -312,7 +312,7 @@ export const MatchDetailModal: React.FC<MatchDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto bg-slate-950/85 backdrop-blur-md animate-fadeIn">
+    <div className="fixed inset-0 z-[95000] flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto bg-slate-950/85 backdrop-blur-md animate-fadeIn">
 
       {/* Backdrop click closer */}
       <div className="fixed inset-0" onClick={onClose}></div>
