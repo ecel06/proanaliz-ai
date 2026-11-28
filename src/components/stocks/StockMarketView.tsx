@@ -265,6 +265,8 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   const [isTopPicksModalOpen, setIsTopPicksModalOpen] = useState<boolean>(false);
   const [isMobileListModalOpen, setIsMobileListModalOpen] = useState<boolean>(false);
   const [isInfoModalOpen, setIsInfoModalOpen] = useState<boolean>(false);
+  const [macroModalSearch, setMacroModalSearch] = useState<string>('');
+  const [filtersModalSearch, setFiltersModalSearch] = useState<string>('');
   const isBulkRadarPreset =
     preset === 'tavan_kirilim' ||
     preset === 'tavan_aday' ||
@@ -1568,8 +1570,32 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                   </button>
                 </div>
 
+                <div className="px-3 py-2 border-b border-slate-800/80 bg-slate-900/50 shrink-0">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={macroModalSearch}
+                      onChange={(e) => setMacroModalSearch(e.target.value)}
+                      placeholder="Döviz, altın, endeks ara..."
+                      className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                    />
+                    {macroModalSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setMacroModalSearch('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
                 <div className="p-2.5 overflow-y-auto scrollbar-none grid grid-cols-2 gap-1.5">
-                  {macro.map((m) => {
+                  {macro
+                    .filter((m) => !macroModalSearch.trim() || m.label.toLowerCase().includes(macroModalSearch.toLowerCase()) || m.symbol.toLowerCase().includes(macroModalSearch.toLowerCase()))
+                    .map((m) => {
                     const isGoldItem = m.symbol.includes('ALTIN') || m.symbol === 'GC=F';
                     return (
                       <div
@@ -2310,6 +2336,28 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                 </button>
               </div>
 
+              <div className="px-3 py-2 border-b border-slate-800/80 bg-slate-900/50 shrink-0">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={filtersModalSearch}
+                    onChange={(e) => setFiltersModalSearch(e.target.value)}
+                    placeholder="Filtre veya strateji ara..."
+                    className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                  />
+                  {filtersModalSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setFiltersModalSearch('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <div className="p-3 overflow-y-auto scrollbar-none space-y-3">
                 <div>
                   <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
@@ -2328,7 +2376,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                       { id: 'rsi_dip', label: '⚡ RSI Dip' },
                       { id: 'sell', label: `⚠️ SAT (${statsSummary.sell})` },
                       { id: 'watchlist', label: `⭐ Takip (${watchlist.length})` },
-                    ].map((p) => {
+                    ]
+                      .filter((p) => !filtersModalSearch.trim() || p.label.toLowerCase().includes(filtersModalSearch.toLowerCase()))
+                      .map((p) => {
                       const active = preset === p.id;
                       return (
                         <button
@@ -2891,25 +2941,51 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                   : 'hidden xl:flex xl:flex-col'
               } xl:static xl:z-auto xl:w-[420px] shrink-0 xl:rounded-2xl xl:bg-slate-900/90 xl:border xl:border-slate-800 overflow-hidden shadow-xl scroll-mt-24 xl:sticky xl:top-[6.5rem] xl:h-[calc(100vh-7.5rem)]`}
             >
-              {/* Mobile List Modal Top Bar */}
-              <div className="xl:hidden flex items-center justify-between px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 shrink-0 gap-2">
-                <div className="min-w-0">
-                  <div className="text-xs font-black text-white truncate">
-                    📋 {market.toUpperCase()} Hisse Listesi ({filteredStocks.length})
+              {/* Mobile List Modal Top Bar + Live Search */}
+              <div className="xl:hidden bg-slate-900 border-b border-slate-800 shrink-0">
+                <div className="flex items-center justify-between px-3.5 py-2.5 gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-black text-white truncate">
+                      📋 {market.toUpperCase()} Hisse Listesi ({filteredStocks.length})
+                    </div>
+                    <div className="text-[10px] text-cyan-400 truncate">
+                      {preset === 'all' ? (indexFilter === 'ALL' ? 'Tüm Hisseler' : indexFilter) : preset === 'tavan_kirilim' ? 'Düşen Kırılımı / Flama' : preset === 'tavan_aday' ? 'Tavan Adayları' : preset === 'tavan_serisi' ? 'Tavan Serisi' : preset === 'tavan' ? 'Kilit Tavanlar' : preset === 'strong_buy' ? 'Güçlü AL' : preset === 'buy' ? 'AL' : preset === 'value' ? 'Ucuz Değer' : preset === 'rsi_dip' ? 'RSI Dip' : preset === 'sell' ? 'SAT' : 'Takip Listesi'}
+                    </div>
                   </div>
-                  <div className="text-[10px] text-cyan-400 truncate">
-                    {preset === 'all' ? (indexFilter === 'ALL' ? 'Tüm Hisseler' : indexFilter) : preset === 'tavan_kirilim' ? 'Düşen Kırılımı / Flama' : preset === 'tavan_aday' ? 'Tavan Adayları' : preset === 'tavan_serisi' ? 'Tavan Serisi' : preset === 'tavan' ? 'Kilit Tavanlar' : preset === 'strong_buy' ? 'Güçlü AL' : preset === 'buy' ? 'AL' : preset === 'value' ? 'Ucuz Değer' : preset === 'rsi_dip' ? 'RSI Dip' : preset === 'sell' ? 'SAT' : 'Takip Listesi'}
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileListModalOpen(false)}
+                    aria-label="Hisse listesini kapat"
+                    className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <X className="w-4 h-4 text-rose-400" />
+                    <span>Kapat</span>
+                  </button>
+                </div>
+                <div className="px-3 pb-2.5">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      placeholder={market === 'bist' ? 'Hisse veya sembol ara (THYAO...)' : market === 'us' ? 'Ticker ara (NVDA...)' : 'Coin ara (BTC...)'}
+                      className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                    />
+                    {searchInput && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchInput('');
+                          setActiveSearch('');
+                        }}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsMobileListModalOpen(false)}
-                  aria-label="Hisse listesini kapat"
-                  className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
-                >
-                  <X className="w-4 h-4 text-rose-400" />
-                  <span>Kapat</span>
-                </button>
               </div>
 
               <div className="hidden xl:flex px-3.5 py-2.5 bg-slate-950/70 border-b border-slate-800 items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400 shrink-0">

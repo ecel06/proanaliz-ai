@@ -63,6 +63,7 @@ const FiltersComponent: React.FC<FiltersProps> = ({
   counts
 }) => {
   const [isMobileFilterModalOpen, setIsMobileFilterModalOpen] = useState(false);
+  const [filterModalSearch, setFilterModalSearch] = useState('');
   const categories: {
     id: CategoryFilter;
     label: string;
@@ -227,11 +228,35 @@ const FiltersComponent: React.FC<FiltersProps> = ({
               </button>
             </div>
 
+            <div className="px-3.5 py-2 border-b border-slate-800/80 bg-slate-900/50 shrink-0">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={filterModalSearch}
+                  onChange={(e) => setFilterModalSearch(e.target.value)}
+                  placeholder="Kategori veya tarih ara..."
+                  className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                />
+                {filterModalSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterModalSearch('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="p-3.5 space-y-4 overflow-y-auto">
               <div className="space-y-2">
                 <div className="text-[11px] font-black text-amber-300 uppercase tracking-wider">Kategori Seçimi</div>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {categories.map((cat) => {
+                  {categories
+                    .filter((cat) => !filterModalSearch.trim() || cat.label.toLowerCase().includes(filterModalSearch.toLowerCase()))
+                    .map((cat) => {
                     const isCatActive = selectedCategory === cat.id;
                     return (
                       <button
@@ -263,7 +288,9 @@ const FiltersComponent: React.FC<FiltersProps> = ({
               <div className="space-y-2 pt-2 border-t border-slate-800">
                 <div className="text-[11px] font-black text-emerald-300 uppercase tracking-wider">Tarih Seçimi</div>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {dateOptions.map((opt) => {
+                  {dateOptions
+                    .filter((opt) => !filterModalSearch.trim() || opt.label.toLowerCase().includes(filterModalSearch.toLowerCase()))
+                    .map((opt) => {
                     const isDateActive = selectedDate === opt.id;
                     return (
                       <button

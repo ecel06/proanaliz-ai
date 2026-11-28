@@ -448,9 +448,12 @@ export const App: React.FC = () => {
   const [isGoalRadarModalOpen, setIsGoalRadarModalOpen] = useState(false);
   const [isLiveMatchesModalOpen, setIsLiveMatchesModalOpen] = useState(false);
   const [isBulletinModalOpen, setIsBulletinModalOpen] = useState(false);
+  const [radarModalSearch, setRadarModalSearch] = useState('');
+  const [liveModalSearch, setLiveModalSearch] = useState('');
+  const [finishedModalSearch, setFinishedModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.169';
+  const CLIENT_BUILD_VERSION = '2026.11.20.170';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -1888,9 +1891,39 @@ export const App: React.FC = () => {
                         </div>
                       </div>
 
+                      {isGoalRadarModalOpen && (
+                        <div className="xl:hidden pt-2.5">
+                          <div className="relative">
+                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="search"
+                              value={radarModalSearch}
+                              onChange={(e) => setRadarModalSearch(e.target.value)}
+                              placeholder="Takım ara..."
+                              className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-400"
+                            />
+                            {radarModalSearch && (
+                              <button
+                                type="button"
+                                onClick={() => setRadarModalSearch('')}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
                       {/* ACTIVE ALERTS GRID */}
                       <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 pt-2.5">
-                        {activeRadarAlerts.map((alert) => (
+                        {activeRadarAlerts
+                          .filter((alert) => {
+                            if (!isGoalRadarModalOpen || !radarModalSearch.trim()) return true;
+                            const q = radarModalSearch.toLowerCase();
+                            return alert.match.homeTeam.name.toLowerCase().includes(q) || alert.match.awayTeam.name.toLowerCase().includes(q);
+                          })
+                          .map((alert) => (
                           <div
                             key={alert.match.id}
                             onClick={() => setSelectedMatch(alert.match)}
@@ -2231,8 +2264,42 @@ export const App: React.FC = () => {
                                 </div>
                               </div>
 
+                              {isLiveMatchesModalOpen && (
+                                <div className="xl:hidden pb-1">
+                                  <div className="relative">
+                                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                    <input
+                                      type="search"
+                                      value={liveModalSearch}
+                                      onChange={(e) => setLiveModalSearch(e.target.value)}
+                                      placeholder="Canlı maç veya lig ara..."
+                                      className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-400"
+                                    />
+                                    {liveModalSearch && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setLiveModalSearch('')}
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
                               <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
-                                {(isLiveMatchesModalOpen || isAllLiveExpanded ? liveFiltered : liveFiltered.slice(0, 4)).map((match) => (
+                                {(isLiveMatchesModalOpen || isAllLiveExpanded ? liveFiltered : liveFiltered.slice(0, 4))
+                                  .filter((match) => {
+                                    if (!isLiveMatchesModalOpen || !liveModalSearch.trim()) return true;
+                                    const q = liveModalSearch.toLowerCase();
+                                    return (
+                                      match.homeTeam.name.toLowerCase().includes(q) ||
+                                      match.awayTeam.name.toLowerCase().includes(q) ||
+                                      match.league.toLowerCase().includes(q)
+                                    );
+                                  })
+                                  .map((match) => (
                                   <div
                                     key={match.id}
                                     onClick={() => setSelectedMatch(match)}
@@ -2422,23 +2489,46 @@ export const App: React.FC = () => {
                             }`}
                           >
                             {isBulletinModalOpen && (
-                              <div className="xl:hidden flex items-center justify-between px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 shrink-0 gap-2">
-                                <div className="min-w-0">
-                                  <div className="text-xs font-black text-white truncate">
-                                    📋 İddaa Bülteni ({upcomingFiltered.length} Maç)
+                              <div className="xl:hidden bg-slate-900 border-b border-slate-800 shrink-0">
+                                <div className="flex items-center justify-between px-3.5 py-2.5 gap-2">
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-black text-white truncate">
+                                      📋 İddaa Bülteni ({upcomingFiltered.length} Maç)
+                                    </div>
+                                    <div className="text-[10px] text-emerald-400 truncate">
+                                      {viewMode === 'bulletin' ? 'Tablo Görünümü' : 'Kart Görünümü'}
+                                    </div>
                                   </div>
-                                  <div className="text-[10px] text-emerald-400 truncate">
-                                    {viewMode === 'bulletin' ? 'Tablo Görünümü' : 'Kart Görünümü'}
+                                  <button
+                                    type="button"
+                                    onClick={() => setIsBulletinModalOpen(false)}
+                                    className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
+                                  >
+                                    <X className="w-4 h-4 text-rose-400" />
+                                    <span>Kapat</span>
+                                  </button>
+                                </div>
+                                <div className="px-3 pb-2.5">
+                                  <div className="relative">
+                                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                    <input
+                                      type="search"
+                                      value={searchQuery}
+                                      onChange={(e) => setSearchQuery(e.target.value)}
+                                      placeholder="Takım, lig veya ülke ara..."
+                                      className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                                    />
+                                    {searchQuery && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setSearchQuery('')}
+                                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() => setIsBulletinModalOpen(false)}
-                                  className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
-                                >
-                                  <X className="w-4 h-4 text-rose-400" />
-                                  <span>Kapat</span>
-                                </button>
                               </div>
                             )}
 
@@ -2595,21 +2685,44 @@ export const App: React.FC = () => {
                   {/* TAB 3: HAFTANIN TAMAMLANAN MAÇLARI (Mobile/Tablet Fullscreen Modal < xl, Desktop Inline xl+) */}
                   {activeTabMode === 'finished' && (
                     <div className="fixed inset-0 z-[91000] bg-slate-950 flex flex-col w-full h-[100dvh] xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:block xl:h-auto">
-                      <div className="xl:hidden flex items-center justify-between px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 shrink-0 gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <CalendarCheck className="w-4 h-4 text-blue-400 shrink-0" />
-                          <div className="text-xs font-black text-white truncate">
-                            Biten Maçlar &amp; Canlı Skor ({finishedFiltered.length})
+                      <div className="xl:hidden bg-slate-900 border-b border-slate-800 shrink-0">
+                        <div className="flex items-center justify-between px-3.5 py-2.5 gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <CalendarCheck className="w-4 h-4 text-blue-400 shrink-0" />
+                            <div className="text-xs font-black text-white truncate">
+                              Biten Maçlar &amp; Canlı Skor ({finishedFiltered.length})
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTabMode('upcoming')}
+                            className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
+                          >
+                            <X className="w-4 h-4 text-rose-400" />
+                            <span>Kapat</span>
+                          </button>
+                        </div>
+                        <div className="px-3 pb-2.5">
+                          <div className="relative">
+                            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                              type="search"
+                              value={finishedModalSearch}
+                              onChange={(e) => setFinishedModalSearch(e.target.value)}
+                              placeholder="Biten veya canlı maç ara..."
+                              className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-400"
+                            />
+                            {finishedModalSearch && (
+                              <button
+                                type="button"
+                                onClick={() => setFinishedModalSearch('')}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTabMode('upcoming')}
-                          className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
-                        >
-                          <X className="w-4 h-4 text-rose-400" />
-                          <span>Kapat</span>
-                        </button>
                       </div>
                       <div className="flex-1 overflow-y-auto p-3 pb-24 xl:overflow-visible xl:p-0 space-y-6">
                       {/* Live Matches Highlight at top if any match is in progress */}
@@ -2643,7 +2756,17 @@ export const App: React.FC = () => {
                         {finishedFiltered.length > 0 ? (
                           <>
                             <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-                              {displayedFinished.map((match) => (
+                              {(finishedModalSearch.trim() ? finishedFiltered : displayedFinished)
+                                .filter((match) => {
+                                  if (!finishedModalSearch.trim()) return true;
+                                  const q = finishedModalSearch.toLowerCase();
+                                  return (
+                                    match.homeTeam.name.toLowerCase().includes(q) ||
+                                    match.awayTeam.name.toLowerCase().includes(q) ||
+                                    match.league.toLowerCase().includes(q)
+                                  );
+                                })
+                                .map((match) => (
                                 <FinishedMatchCard
                                   key={match.id}
                                   match={match}

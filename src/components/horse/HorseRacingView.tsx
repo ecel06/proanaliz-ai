@@ -9,6 +9,7 @@ import {
   CloudSun,
   Info,
   RefreshCw,
+  Search,
   Sparkles,
   Ticket,
   Timer,
@@ -1445,6 +1446,9 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
   const [isMobileCouponDrawerOpen, setIsMobileCouponDrawerOpen] = useState<boolean>(false);
   const [isHippodromeModalOpen, setIsHippodromeModalOpen] = useState<boolean>(false);
   const [isGameTypeModalOpen, setIsGameTypeModalOpen] = useState<boolean>(false);
+  const [isDayHighlightsModalOpen, setIsDayHighlightsModalOpen] = useState<boolean>(false);
+  const [hippodromeSearch, setHippodromeSearch] = useState<string>('');
+  const [gameTypeSearch, setGameTypeSearch] = useState<string>('');
   const [livePlayerMode, setLivePlayerMode] = useState<'off' | 'mini' | 'modal'>('off');
 
   // Kupon state: programId -> { raceNo -> horseNumbers[] } (persisted across pull-to-refresh & app reloads)
@@ -2153,6 +2157,28 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
                 </button>
               </div>
 
+              <div className="px-3.5 py-2 border-b border-slate-800/80 bg-slate-900/50 shrink-0">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={hippodromeSearch}
+                    onChange={(e) => setHippodromeSearch(e.target.value)}
+                    placeholder="Hipodrom ara (İstanbul, Ankara...)"
+                    className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                  />
+                  {hippodromeSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setHippodromeSearch('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
               <div className="p-3.5 space-y-3 overflow-y-auto">
                 <div className="flex rounded-xl bg-slate-900 p-1 border border-slate-800 gap-1">
                   <button
@@ -2178,7 +2204,9 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  {(hippodromeTab === 'tr' ? trPrograms : foreignPrograms).map((p) => {
+                  {(hippodromeTab === 'tr' ? trPrograms : foreignPrograms)
+                    .filter((p) => !hippodromeSearch.trim() || p.place.toLowerCase().includes(hippodromeSearch.toLowerCase()))
+                    .map((p) => {
                     const isSel = p.id === selectedProgramId;
                     return (
                       <button
@@ -2447,8 +2475,31 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
                           <span>Kapat</span>
                         </button>
                       </div>
+                      <div className="px-3.5 py-2 border-b border-slate-800/80 bg-slate-900/50">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="search"
+                            value={gameTypeSearch}
+                            onChange={(e) => setGameTypeSearch(e.target.value)}
+                            placeholder="Oyun türü ara (6'lı, 5'li...)"
+                            className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                          />
+                          {gameTypeSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setGameTypeSearch('')}
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
                       <div className="p-3.5 grid grid-cols-2 gap-2">
-                        {availableGames.map((g) => {
+                        {availableGames
+                          .filter((g) => !gameTypeSearch.trim() || g.label.toLowerCase().includes(gameTypeSearch.toLowerCase()))
+                          .map((g) => {
                           const isAct = activeGame?.id === g.id;
                           return (
                             <button
@@ -3281,9 +3332,65 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
                   </button>
                 )}
 
-                {/* 🌟 GÜNÜN HİPODROM AI ZİRVESİ: GÜNÜN TEKİ & GÜNÜN BOMBASI */}
+                {/* 🌟 GÜNÜN HİPODROM AI ZİRVESİ: GÜNÜN TEKİ & GÜNÜN BOMBASI (Mobile/Tablet Modal < xl, Desktop Inline xl+) */}
                 {dayHighlights && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 p-3 rounded-2xl bg-gradient-to-r from-emerald-950/40 via-slate-900 to-amber-950/40 border border-emerald-500/30 shadow-xl animate-fadeIn">
+                  <>
+                    <div className="xl:hidden">
+                      <button
+                        type="button"
+                        onClick={() => setIsDayHighlightsModalOpen(true)}
+                        className="w-full px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-950/60 via-slate-900 to-amber-950/60 border border-emerald-500/40 hover:border-emerald-400 flex items-center justify-between gap-2 shadow-lg cursor-pointer active:scale-[0.99] transition-all"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400 to-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+                            <Sparkles className="w-4 h-4" />
+                          </span>
+                          <div className="text-left min-w-0">
+                            <div className="text-xs font-black text-white truncate">
+                              🌟 Günün En Sağlam Teki &amp; Bombası
+                            </div>
+                            <div className="text-[10px] text-emerald-300 truncate">
+                              {dayHighlights.banko ? `Tek: ${dayHighlights.banko.horse.name}` : ''}{dayHighlights.bomba ? ` • Bomba: ${dayHighlights.bomba.horse.name}` : ''}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-xl bg-emerald-400 text-slate-950 text-[10px] font-black shrink-0 shadow-sm">
+                          Aç ↗
+                        </span>
+                      </button>
+                    </div>
+
+                    <div
+                      className={`${
+                        isDayHighlightsModalOpen
+                          ? 'fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 xl:static xl:inset-auto xl:z-auto xl:bg-transparent xl:backdrop-blur-none xl:block xl:p-0'
+                          : 'hidden xl:block'
+                      }`}
+                      onClick={() => {
+                        if (isDayHighlightsModalOpen) setIsDayHighlightsModalOpen(false);
+                      }}
+                    >
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-2xl xl:max-w-none max-h-[90dvh] xl:max-h-none overflow-y-auto xl:overflow-visible rounded-3xl xl:rounded-2xl bg-slate-950 xl:bg-transparent border-2 xl:border-0 border-emerald-500/45 p-3.5 xl:p-0 shadow-2xl xl:shadow-none space-y-2.5"
+                      >
+                        {isDayHighlightsModalOpen && (
+                          <div className="xl:hidden flex items-center justify-between pb-2 border-b border-slate-800">
+                            <div className="flex items-center gap-2">
+                              <Sparkles className="w-4 h-4 text-emerald-400" />
+                              <h3 className="text-sm font-black text-white">Günün Teki &amp; Günün Bombası</h3>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setIsDayHighlightsModalOpen(false)}
+                              className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                            >
+                              <X className="w-4 h-4 text-rose-400" />
+                              <span>Kapat</span>
+                            </button>
+                          </div>
+                        )}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 p-3 rounded-2xl bg-gradient-to-r from-emerald-950/40 via-slate-900 to-amber-950/40 border border-emerald-500/30 shadow-xl animate-fadeIn">
                     {/* GÜNÜN TEKİ */}
                     {dayHighlights.banko && (() => {
                       const b = dayHighlights.banko;
@@ -3428,6 +3535,9 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
                       );
                     })()}
                   </div>
+                      </div>
+                    </div>
+                  </>
                 )}
 
                 {/* Race Selector Tabs (1. Koşu .. N. Koşu) - 100% Solid Responsive Grid, Zero Horizontal Cutoff */}
