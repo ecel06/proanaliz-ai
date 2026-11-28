@@ -1663,11 +1663,8 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                       </button>
                     </div>
                     <div className="p-3 grid grid-cols-2 gap-2">
-                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsViopModalOpen(true); }} className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/35 text-cyan-200 text-xs font-bold text-left flex items-center gap-2">
-                        <Zap className="w-4 h-4 text-cyan-400 shrink-0" /><span>VİOP Vadeli</span>
-                      </button>
-                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsGoldModalOpen(true); }} className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-amber-500/35 text-amber-200 text-xs font-bold text-left flex items-center gap-2">
-                        <Coins className="w-4 h-4 text-amber-400 shrink-0" /><span>Kapalıçarşı Altın</span>
+                      <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsViopModalOpen(true); }} className="col-span-2 p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/35 text-cyan-200 text-xs font-bold text-left flex items-center gap-2">
+                        <Zap className="w-4 h-4 text-cyan-400 shrink-0" /><span>VİOP Vadeli İşlem &amp; Kaldıraç Terminali</span>
                       </button>
                       <button type="button" onClick={() => { setIsMobileToolsOpen(false); setIsIpoModalOpen(true); }} className="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-indigo-500/35 text-cyan-200 text-xs font-bold text-left flex items-center gap-2">
                         <Rocket className="w-4 h-4 text-cyan-400 shrink-0" /><span>Halka Arz</span>
