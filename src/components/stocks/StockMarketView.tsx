@@ -263,6 +263,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   const [isMobileFiltersModalOpen, setIsMobileFiltersModalOpen] = useState<boolean>(false);
   const [isTopPicksModalOpen, setIsTopPicksModalOpen] = useState<boolean>(false);
   const [isMobileListModalOpen, setIsMobileListModalOpen] = useState<boolean>(false);
+  const [isInfoModalOpen, setIsInfoModalOpen] = useState<boolean>(false);
   const isBulkRadarPreset =
     preset === 'tavan_kirilim' ||
     preset === 'tavan_aday' ||
@@ -1504,11 +1505,11 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
       <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-3 sm:p-4 shadow-xl space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Market Tabs */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 w-full lg:w-auto">
             {[
-              { id: 'bist', label: '🇹🇷 BIST (Türkiye)', sub: '625+ Hisse' },
-              { id: 'us', label: '🇺🇸 ABD (NASDAQ/NYSE)', sub: 'Devler' },
-              { id: 'crypto', label: '🪙 Kripto (Binance)', sub: '7/24' },
+              { id: 'bist', shortLabel: '🇹🇷 BIST', fullLabel: '🇹🇷 BIST (Türkiye)', sub: '625+' },
+              { id: 'us', shortLabel: '🇺🇸 ABD', fullLabel: '🇺🇸 ABD (NASDAQ)', sub: 'Devler' },
+              { id: 'crypto', shortLabel: '🪙 Kripto', fullLabel: '🪙 Kripto (Binance)', sub: '7/24' },
             ].map((m) => {
               const active = market === m.id;
               return (
@@ -1520,14 +1521,15 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                     setActiveSearch('');
                     setPreset('all');
                   }}
-                  className={`px-3 py-2 rounded-xl text-xs font-black border transition-all cursor-pointer flex items-center space-x-1.5 ${active
+                  className={`px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-black border transition-all cursor-pointer flex items-center justify-center gap-1 sm:gap-1.5 min-w-0 ${active
                       ? 'bg-cyan-400 text-slate-950 border-cyan-300 shadow-lg shadow-cyan-500/20'
                       : 'bg-slate-950/70 hover:bg-slate-800 text-slate-300 border-slate-800'
                     }`}
                 >
-                  <span>{m.label}</span>
+                  <span className="sm:hidden truncate">{m.shortLabel}</span>
+                  <span className="hidden sm:inline truncate">{m.fullLabel}</span>
                   <span
-                    className={`text-[9px] px-1.5 py-0.2 rounded ${active ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
+                    className={`text-[9px] px-1 py-0.2 rounded shrink-0 ${active ? 'bg-slate-950/20 text-slate-950' : 'bg-slate-800 text-slate-400'
                       }`}
                   >
                     {m.sub}
@@ -1538,92 +1540,107 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           </div>
 
           {/* Live Search & Toolbar Actions */}
-          <div className="flex flex-wrap items-center gap-2">
-            <form
-              onSubmit={handleSearchSubmit}
-              action="."
-              className="relative flex-1 sm:w-60 min-w-[180px]"
-            >
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                enterKeyHint="go"
-                value={searchInput}
-                onChange={(e) => {
-                  setSearchInput(e.target.value);
-                  if (e.target.value.trim() && mobileViewTab === 'detail') {
-                    setMobileViewTab('list');
+          <div className="flex flex-col xl:flex-row xl:items-center gap-2 w-full lg:w-auto">
+            <div className="flex items-center gap-2 w-full xl:w-auto">
+              <form
+                onSubmit={handleSearchSubmit}
+                action="."
+                className="relative flex-1 xl:w-56 min-w-0"
+              >
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  enterKeyHint="go"
+                  value={searchInput}
+                  onChange={(e) => {
+                    setSearchInput(e.target.value);
+                    if (e.target.value.trim() && mobileViewTab === 'detail') {
+                      setMobileViewTab('list');
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSearchSubmit();
+                    }
+                  }}
+                  placeholder={
+                    market === 'bist'
+                      ? 'Hisse ara (THYAO, ASELS...)'
+                      : market === 'us'
+                        ? 'Ticker ara (NVDA, AAPL...)'
+                        : 'Coin ara (BTC, SOL...)'
                   }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleSearchSubmit();
-                  }
-                }}
-                placeholder={
-                  market === 'bist'
-                    ? 'Hisse ara (THYAO, ASELS...)'
-                    : market === 'us'
-                      ? 'Ticker ara (NVDA, AAPL...)'
-                      : 'Coin ara (BTC, SOL...)'
-                }
-                className="w-full pl-8 pr-16 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
-              />
-              {searchInput.trim() && (
-                <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchInput('');
-                      setActiveSearch('');
-                    }}
-                    className="p-1 text-slate-400 hover:text-white rounded-md transition-colors cursor-pointer"
-                    title="Temizle"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-2 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-[10px] flex items-center gap-0.5 transition-all shadow cursor-pointer active:scale-95"
-                    title="Hisseyi Aç"
-                  >
-                    <span>Git</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
-            </form>
+                  className="w-full pl-8 pr-16 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
+                />
+                {searchInput.trim() && (
+                  <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchInput('');
+                        setActiveSearch('');
+                      }}
+                      className="p-1 text-slate-400 hover:text-white rounded-md transition-colors cursor-pointer"
+                      title="Temizle"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-2 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-[10px] flex items-center gap-0.5 transition-all shadow cursor-pointer active:scale-95"
+                      title="Hisseyi Aç"
+                    >
+                      <span>Git</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
+              </form>
 
-            {/* 📱 Mobile Compact Tools Bar (< xl) */}
-            <div className="xl:hidden relative w-full flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  loadMarketData(market, activeSearch, true);
+                  onShowToast?.('Borsa fiyatları & indikatörler canlı yenilendi');
+                }}
+                aria-label="Verileri Yenile"
+                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 text-xs font-bold cursor-pointer flex items-center gap-1.5 shrink-0 active:scale-95"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">Yenile</span>
+              </button>
+            </div>
+
+            {/* 📱 Mobile & Compact Tools Bar (< xl) */}
+            <div className="xl:hidden relative w-full grid grid-cols-4 gap-1.5">
               <button
                 type="button"
                 onClick={() => setIsPortfolioModalOpen(true)}
-                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-black flex items-center gap-1 cursor-pointer active:scale-95"
+                className="px-1.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] sm:text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer active:scale-95 min-w-0"
               >
-                <Briefcase className="w-3.5 h-3.5" />
-                <span>Portföy ({portfolio.filter((p) => p.status === 'open').length})</span>
+                <Briefcase className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Portföy ({portfolio.filter((p) => p.status === 'open').length})</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsWatchlistModalOpen(true)}
-                className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-black flex items-center gap-1 cursor-pointer active:scale-95"
+                className="px-1.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] sm:text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer active:scale-95 min-w-0"
               >
-                <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                <span>Takip ({watchlist.length})</span>
+                <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
+                <span className="truncate">Takip ({watchlist.length})</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsAlertsModalOpen(true)}
-                className="px-2.5 py-1.5 rounded-xl bg-slate-800 border border-amber-500/30 text-amber-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer active:scale-95"
+                className="px-1.5 py-2 rounded-xl bg-slate-800 border border-amber-500/30 text-amber-300 text-[10px] sm:text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer active:scale-95 min-w-0"
               >
-                <Bell className="w-3.5 h-3.5 text-amber-400" />
-                <span>Alarmlar</span>
+                <Bell className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">Alarmlar</span>
                 {activeAlertsCount > 0 && (
-                  <span className="px-1.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">
+                  <span className="px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black shrink-0">
                     {activeAlertsCount}
                   </span>
                 )}
@@ -1632,10 +1649,10 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMobileToolsOpen((prev) => !prev)}
-                className="ml-auto px-2.5 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-[11px] font-black flex items-center gap-1 cursor-pointer active:scale-95"
+                className="px-1.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-[10px] sm:text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer active:scale-95 min-w-0"
               >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Araçlar {isMobileToolsOpen ? '▲' : '▾'}</span>
+                <Layers className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Araçlar</span>
               </button>
 
               {isMobileToolsOpen && (
@@ -1907,21 +1924,10 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               <span className="hidden sm:inline">Alarmı Test Et</span>
             </button>
             </div>
-
-            <button
-              onClick={() => {
-                loadMarketData(market, activeSearch, true);
-                onShowToast?.('Borsa fiyatları & indikatörler canlı yenilendi');
-              }}
-              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 text-xs font-bold cursor-pointer flex items-center space-x-1"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Yenile</span>
-            </button>
           </div>
         </div>
 
-        {/* Live Session Status & Feed Transparency Strip */}
+        {/* ✨ Kocaman Parlayan Bilgilendirme Butonu & Modal */}
         {(() => {
           const trNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Istanbul' }));
           const day = trNow.getDay();
@@ -1945,18 +1951,101 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
               ? '15 dk BIST yasal akış • 45sn otomatik tarama'
               : 'Anlık fiyat • 45sn otomatik tarama';
           return (
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-950/75 border border-slate-800/80 text-[10px]">
-              <div className="flex items-center space-x-2">
-                <span
-                  className={`w-2 h-2 rounded-full ${isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
-                    }`}
-                />
-                <span className={isOpen ? 'font-bold text-emerald-300' : 'font-bold text-amber-300'}>
-                  {label}
+            <>
+              <button
+                type="button"
+                onClick={() => setIsInfoModalOpen(true)}
+                className="w-full px-4 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-cyan-500/15 to-amber-500/20 hover:from-amber-500/30 hover:via-cyan-500/25 hover:to-amber-500/30 border-2 border-amber-400/55 hover:border-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.25)] hover:shadow-[0_0_30px_rgba(245,158,11,0.4)] transition-all cursor-pointer flex items-center justify-between gap-2 group active:scale-[0.99]"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center shrink-0 shadow-inner">
+                    <ShieldAlert className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 animate-pulse" />
+                  </div>
+                  <div className="text-left min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs sm:text-sm font-black tracking-wide text-amber-200 group-hover:text-white transition-colors">
+                        BİLGİLENDİRME
+                      </span>
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400 animate-pulse'
+                        }`}
+                      />
+                    </div>
+                    <div className="text-[10px] sm:text-[11px] text-slate-300 truncate">
+                      Seans Durumu • Veri Akışı • SPK &amp; YTD Uyarıları
+                    </div>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 text-[10px] sm:text-xs font-black shrink-0 shadow-md group-hover:scale-105 transition-transform">
+                  Oku ↗
                 </span>
-              </div>
-              <span className="text-slate-400 font-mono">{latencyNote}</span>
-            </div>
+              </button>
+
+              {isInfoModalOpen && (
+                <div
+                  className="fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 animate-fadeIn"
+                  onClick={() => setIsInfoModalOpen(false)}
+                >
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-lg rounded-3xl bg-slate-950 border-2 border-amber-400/50 shadow-2xl overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/90">
+                      <div className="flex items-center gap-2">
+                        <ShieldAlert className="w-5 h-5 text-amber-400" />
+                        <h3 className="text-sm font-black text-white">Borsa Bilgilendirme &amp; Yasal Uyarı</h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsInfoModalOpen(false)}
+                        aria-label="Bilgilendirme penceresini kapat"
+                        className="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 cursor-pointer"
+                      >
+                        <X className="w-4 h-4 text-rose-400" />
+                        <span>Kapat</span>
+                      </button>
+                    </div>
+
+                    <div className="p-4 space-y-3">
+                      {/* Seans & Veri Akışı */}
+                      <div className="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-1.5">
+                        <div className="text-[10px] font-black uppercase tracking-wider text-cyan-400">
+                          Canlı Seans &amp; Veri Akışı
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                              isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+                            }`}
+                          />
+                          <span className={`text-xs font-bold ${isOpen ? 'text-emerald-300' : 'text-amber-300'}`}>
+                            {label}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 font-mono">{latencyNote}</div>
+                      </div>
+
+                      {/* SPK & YTD Uyarısı */}
+                      <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/35 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase tracking-wider">
+                            SPK • YTD
+                          </span>
+                          <span className="text-xs font-black text-amber-300">Yasal Sorumluluk Reddi</span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-slate-300">
+                          Bu sayfadaki tüm Quant algoritmaları, RSI/MACD sinyalleri ve yapay zeka analizleri istatistiksel simülasyondur;{' '}
+                          <strong className="text-amber-300 font-bold">
+                            kesinlikle yatırım tavsiyesi değildir (YTD)
+                          </strong>.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
           );
         })()}
 
@@ -4538,24 +4627,6 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           </div>
         </>
       )}
-
-      {/* 🛡️ YASAL UYARI & SPK SORUMLULUK REDDİ (YTD) - Sayfanın En Altında Temiz Konum */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-500/10 via-slate-900 to-amber-500/5 border border-amber-400/30 p-2.5 sm:p-3.5 shadow-md">
-        <div className="flex items-start sm:items-center gap-2.5 relative z-10">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-400/15 border border-amber-400/35 flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
-            <ShieldAlert className="w-4 h-4 text-amber-300" />
-          </div>
-          <div className="text-[10px] sm:text-xs leading-relaxed text-slate-300">
-            <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black uppercase tracking-wider mr-2">
-              SPK • YTD
-            </span>
-            Bu sayfadaki tüm Quant algoritmaları, RSI/MACD sinyalleri ve yapay zeka analizleri istatistiksel simülasyondur;{' '}
-            <strong className="text-amber-300 font-bold">
-              kesinlikle yatırım tavsiyesi değildir (YTD)
-            </strong>.
-          </div>
-        </div>
-      </div>
 
       {/* 🏆 Borsa AI Başarı Karnesi Modal */}
       <StockPerformanceModal
