@@ -429,9 +429,14 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
               <button
                 type="button"
                 onClick={() => setShowRadarDetails((prev) => !prev)}
-                className="text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-slate-800 transition-colors"
+                className={`text-[10px] font-bold px-2.5 py-0.5 rounded-lg border transition-colors flex items-center gap-1 cursor-pointer shrink-0 ${
+                  showRadarDetails
+                    ? 'bg-slate-800/85 hover:bg-slate-800 text-slate-200 border-slate-700/80'
+                    : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border-amber-400/50'
+                }`}
               >
-                {showRadarDetails ? 'Gizle' : 'Göster'}
+                <span>{showRadarDetails ? 'Gizle' : 'Göster'}</span>
+                <ChevronDown className={`w-3 h-3 transition-transform ${showRadarDetails ? 'rotate-180' : ''}`} />
               </button>
             </div>
           </div>
