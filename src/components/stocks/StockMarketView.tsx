@@ -261,6 +261,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   const [isMobileToolsOpen, setIsMobileToolsOpen] = useState<boolean>(false);
   const [isMacroModalOpen, setIsMacroModalOpen] = useState<boolean>(false);
   const [isMobileFiltersModalOpen, setIsMobileFiltersModalOpen] = useState<boolean>(false);
+  const [isTopPicksModalOpen, setIsTopPicksModalOpen] = useState<boolean>(false);
   const isBulkRadarPreset =
     preset === 'tavan_kirilim' ||
     preset === 'tavan_aday' ||
@@ -471,6 +472,10 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
     }
     setSelectedSymbol(sym);
     setMobileViewTab('detail');
+    setIsTopPicksModalOpen(false);
+    setIsMacroModalOpen(false);
+    setIsMobileFiltersModalOpen(false);
+    setIsMobileToolsOpen(false);
     try {
       window.history.pushState({ section: 'stocks', view: 'detail', symbol: sym }, '', '');
     } catch { }
@@ -2483,35 +2488,90 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
         </div>
       ) : (
         <>
-          {/* 🏆 GÜNÜN BİST AI ZİRVESİ: SÜPER 3'LÜ VİTRİNİ (10/10 PRESTİJ KARTI) */}
+          {/* 🏆 GÜNÜN EN'LERİ — Mobilde Tek Buton + Açılır Pencere, Masaüstünde Tam Vitrin */}
           {bistTopPicks && (
-            <div className="mb-4 rounded-3xl bg-gradient-to-r from-cyan-950/40 via-slate-900 to-indigo-950/40 border-2 border-cyan-500/30 p-3.5 sm:p-4.5 shadow-2xl overflow-hidden animate-fadeIn">
-              {/* Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-cyan-500/20">
-                <div className="flex items-center space-x-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 to-teal-600 text-slate-950 flex items-center justify-center font-black shadow-md shadow-cyan-500/20 shrink-0">
-                    <Sparkles className="w-4 h-4 text-slate-950 animate-pulse" />
-                  </span>
-                  <div>
-                    <div className="flex items-center space-x-2">
-                      <h3 className="text-sm sm:text-base font-black text-white tracking-wide">
-                        Günün BIST AI Zirvesi: Süper 3'lü Vitrini
-                      </h3>
-                      <span className="px-2 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-400/30 text-cyan-300 text-[10px] font-black uppercase tracking-wider">
-                        BIST Quant
-                      </span>
+            <>
+              {/* 📱 Mobile Button Trigger */}
+              <div className="md:hidden mb-3">
+                <button
+                  type="button"
+                  onClick={() => setIsTopPicksModalOpen(true)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-cyan-950/70 via-slate-900 to-indigo-950/70 border border-cyan-500/40 hover:border-cyan-400 flex items-center justify-between gap-2 shadow-lg cursor-pointer active:scale-[0.99] transition-all"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-7 h-7 rounded-xl bg-gradient-to-br from-cyan-400 to-teal-500 text-slate-950 flex items-center justify-center shrink-0">
+                      <Sparkles className="w-3.5 h-3.5" />
+                    </span>
+                    <div className="text-left min-w-0">
+                      <div className="text-xs font-black text-white truncate">
+                        🏆 Günün En&apos;leri (Süper 3&apos;lü)
+                      </div>
+                      <div className="text-[10px] text-cyan-300 font-mono font-bold truncate">
+                        {bistTopPicks.technical.stock.symbol} • {bistTopPicks.fundamental.stock.symbol} • {bistTopPicks.moneyFlow.stock.symbol}
+                      </div>
                     </div>
-                    <p className="text-[11px] text-slate-300 mt-0.5">
-                      Kantitatif skor, çarpan iskontosu ve işlem hacmine göre günün en güçlü 3 hissesi.
-                    </p>
                   </div>
-                </div>
-
-                <div className="flex items-center space-x-2 text-xs font-bold text-slate-400 self-end sm:self-auto">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-[11px] text-emerald-400 font-mono font-bold">BIST 100 Canlı Taraması</span>
-                </div>
+                  <span className="px-2.5 py-1 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-[10px] font-black shrink-0">
+                    Aç ↗
+                  </span>
+                </button>
               </div>
+
+              {/* 💻 Desktop + Mobile Modal Wrapper */}
+              <div
+                className={`${
+                  isTopPicksModalOpen
+                    ? 'fixed inset-0 z-[93000] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 overflow-y-auto md:static md:inset-auto md:z-auto md:bg-transparent md:backdrop-blur-none md:block md:p-0'
+                    : 'hidden md:block'
+                }`}
+                onClick={() => {
+                  if (isTopPicksModalOpen) setIsTopPicksModalOpen(false);
+                }}
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-lg md:max-w-none max-h-[88dvh] md:max-h-none overflow-y-auto md:overflow-hidden mb-0 md:mb-4 rounded-3xl bg-gradient-to-r from-cyan-950/90 via-slate-900 to-indigo-950/90 md:from-cyan-950/40 md:via-slate-900 md:to-indigo-950/40 border-2 border-cyan-500/40 md:border-cyan-500/30 p-3.5 sm:p-4.5 shadow-2xl animate-fadeIn"
+                >
+                  {/* Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-cyan-500/20">
+                    <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+                      <div className="flex items-center space-x-2.5">
+                        <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan-400 to-teal-600 text-slate-950 flex items-center justify-center font-black shadow-md shadow-cyan-500/20 shrink-0">
+                          <Sparkles className="w-4 h-4 text-slate-950 animate-pulse" />
+                        </span>
+                        <div>
+                          <div className="flex items-center space-x-2">
+                            <h3 className="text-sm sm:text-base font-black text-white tracking-wide">
+                              Günün En&apos;leri • Süper 3&apos;lü Vitrini
+                            </h3>
+                            <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-cyan-400/20 border border-cyan-400/30 text-cyan-300 text-[10px] font-black uppercase tracking-wider">
+                              BIST Quant
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-300 mt-0.5">
+                            Kantitatif skor, çarpan iskontosu ve işlem hacmine göre günün en güçlü 3 hissesi.
+                          </p>
+                        </div>
+                      </div>
+
+                      {isTopPicksModalOpen && (
+                        <button
+                          type="button"
+                          onClick={() => setIsTopPicksModalOpen(false)}
+                          aria-label="Günün Enleri penceresini kapat"
+                          className="md:hidden px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-black flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          <X className="w-4 h-4 text-rose-400" />
+                          <span>Kapat</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="hidden md:flex items-center space-x-2 text-xs font-bold text-slate-400 self-end sm:self-auto">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <span className="text-[11px] text-emerald-400 font-mono font-bold">BIST 100 Canlı Taraması</span>
+                    </div>
+                  </div>
 
               {/* 3 Picks Grid */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-3">
@@ -2697,7 +2757,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                   );
                 })()}
               </div>
-            </div>
+                </div>
+              </div>
+            </>
           )}
 
           {/* 3. TWO-COLUMN PRO TERMINAL WORKSTATION */}
