@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Match, MatchAnalysis, UserBetslipItem } from '../types';
 import { BettingPickOption, resolveMarketOdd } from '../utils/oddsHelper';
 import { getMatchParsedDate, TURKISH_MONTHS } from '../utils/dateHelper';
@@ -173,6 +173,17 @@ export const NesineBulletinView: React.FC<NesineBulletinViewProps> = ({
   // If user selected 'time', group chronologically by league (traditional Nesine style).
   const isRankedSort = Boolean(sortOption && sortOption !== 'time');
 
+  const [visibleCount, setVisibleCount] = useState(80);
+
+  useEffect(() => {
+    setVisibleCount(80);
+  }, [matches.length, sortOption, selectedCategory]);
+
+  const visibleMatches = useMemo(
+    () => (matches.length > visibleCount ? matches.slice(0, visibleCount) : matches),
+    [matches, visibleCount]
+  );
+
   const groupedMatches = useMemo(() => {
     if (isRankedSort) {
       let title = '🏆 En Yüksek Güven Skoru Sıralaması';
@@ -190,7 +201,7 @@ export const NesineBulletinView: React.FC<NesineBulletinViewProps> = ({
           league: title,
           subtitle,
           isRanked: true,
-          matches // strictly in sorted order from App.tsx!
+          matches: visibleMatches // strictly in sorted order from App.tsx!
         }
       ];
     }
@@ -198,7 +209,7 @@ export const NesineBulletinView: React.FC<NesineBulletinViewProps> = ({
     const groups: { league: string; subtitle?: string; isRanked?: boolean; matches: Match[] }[] = [];
     const leagueMap = new Map<string, Match[]>();
 
-    matches.forEach((m) => {
+    visibleMatches.forEach((m) => {
       const lg = m.league || 'Diğer Ligler';
       if (!leagueMap.has(lg)) {
         leagueMap.set(lg, []);
@@ -219,7 +230,7 @@ export const NesineBulletinView: React.FC<NesineBulletinViewProps> = ({
     });
 
     return groups;
-  }, [matches, sortOption, isRankedSort]);
+  }, [visibleMatches, sortOption, isRankedSort]);
 
   if (matches.length === 0) {
     return (
@@ -240,7 +251,7 @@ export const NesineBulletinView: React.FC<NesineBulletinViewProps> = ({
       {groupedMatches.map((group) => (
         <div
           key={group.league}
-          className="rounded-2xl bg-slate-900/90 border border-slate-800/90 shadow-xl overflow-hidden backdrop-blur-md"
+          className="rounded-2xl bg-slate-900/95 border border-slate-800/90 shadow-xl overflow-hidden"
         >
           {/* League Header Strip (Nesine Style) or Ranked Leaderboard Strip */}
           <div className="bg-slate-950/80 px-3.5 sm:px-5 py-2.5 border-b border-slate-800 flex items-center justify-between">
@@ -868,6 +879,30 @@ export const NesineBulletinView: React.FC<NesineBulletinViewProps> = ({
           </div>
         </div>
       ))}
+
+      {matches.length > visibleCount && (
+        <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + 80)}
+            className="w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-slate-900 border border-slate-700 hover:border-emerald-500/50 hover:bg-slate-800 text-white font-black text-xs shadow-lg active:scale-95 transition-all cursor-pointer flex items-center justify-center space-x-2"
+          >
+            <span>Daha Fazla Maç Göster (+80)</span>
+            <span className="text-[10px] font-mono text-emerald-400 font-bold">
+              ({visibleMatches.length} / {matches.length})
+            </span>
+          </button>
+          {matches.length > visibleCount + 80 && (
+            <button
+              type="button"
+              onClick={() => setVisibleCount(matches.length)}
+              className="text-xs text-slate-400 hover:text-white underline cursor-pointer py-1"
+            >
+              Tümünü Göster ({matches.length})
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };

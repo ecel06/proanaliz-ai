@@ -267,6 +267,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   const [isInfoModalOpen, setIsInfoModalOpen] = useState<boolean>(false);
   const [macroModalSearch, setMacroModalSearch] = useState<string>('');
   const [filtersModalSearch, setFiltersModalSearch] = useState<string>('');
+  const [visibleStockCount, setVisibleStockCount] = useState<number>(80);
   const isBulkRadarPreset =
     preset === 'tavan_kirilim' ||
     preset === 'tavan_aday' ||
@@ -316,6 +317,11 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
       return [];
     }
   });
+
+  const openPortfolioSymbols = useMemo(
+    () => new Set(portfolio.filter((p) => p.status === 'open').map((p) => p.symbol)),
+    [portfolio]
+  );
 
   const saveAlerts = (next: StockAlertItem[], syncCloud = true) => {
     setAlerts(next);
@@ -3169,13 +3175,13 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                   })()}
 
                   <div className="divide-y divide-slate-800/80 overflow-y-auto flex-1 overscroll-auto touch-pan-y">
-                  {filteredStocks.map((st) => {
+                  {filteredStocks.slice(0, visibleStockCount).map((st) => {
                     const qa = analysesMap.get(st.symbol) || { signal: 'TUT' as const, score: 70, tavanPotential: undefined };
                     const isSel = selectedStock?.symbol === st.symbol;
                     const isFav = watchlist.includes(st.symbol);
                     const tp = qa?.tavanPotential;
                     const isCheckedKirilim = selectedKirilimSymbols.includes(st.symbol);
-                    const isAlreadyInPortfolio = portfolio.some((p) => p.symbol === st.symbol && p.status === 'open');
+                    const isAlreadyInPortfolio = openPortfolioSymbols.has(st.symbol);
                     return (
                       <div
                         key={st.symbol}
@@ -3346,6 +3352,26 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                       </div>
                     );
                   })}
+                  {filteredStocks.length > visibleStockCount && (
+                    <div className="p-3 text-center space-y-1.5 bg-slate-950/60">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleStockCount((prev) => prev + 80)}
+                        className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/35 text-cyan-300 text-xs font-black cursor-pointer transition-all"
+                      >
+                        Daha Fazla Hisse Göster ({Math.min(visibleStockCount, filteredStocks.length)} / {filteredStocks.length})
+                      </button>
+                      {filteredStocks.length > visibleStockCount + 80 && (
+                        <button
+                          type="button"
+                          onClick={() => setVisibleStockCount(filteredStocks.length)}
+                          className="text-[11px] text-slate-400 hover:text-white underline cursor-pointer"
+                        >
+                          Tümünü Göster ({filteredStocks.length})
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </>
               )}
