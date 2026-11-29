@@ -359,7 +359,7 @@ function resolveBestCandidateForTier(
 
   // surpriz: High odd value picks (>= 2.30 odd with solid chance)
   const surprizMatches = enriched
-    .filter(c => c.odd >= 2.30 && c.prob >= 28)
+    .filter(c => c.odd >= 2.30 && c.prob >= 85)
     .sort((a, b) => (b.prob * b.odd) - (a.prob * a.odd));
   const pick = surprizMatches[0] || enriched.sort((a, b) => b.odd - a.odd)[0];
   if (!pick) return null;
