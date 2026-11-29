@@ -455,6 +455,7 @@ export const MIN_CONFIDENCE = 0.75;
 export const MIN_ODD = 1.5;
 export const MAX_ODD_BANKO_IDEAL = 3.5;
 export const MAX_ODD_SURPRIZ = 8;
+export const MIN_CONFIDENCE_SURPRIZ = 0.80;
 
 export function generateCuratedCoupons(
   allMatches: Match[],
@@ -517,7 +518,7 @@ export function generateCuratedCoupons(
   // Apply confidence and odd filters to improve quality
   const filteredBanko = bankoRaw.filter(p => p.confidence >= MIN_CONFIDENCE && p.odd >= MIN_ODD && p.odd <= MAX_ODD_BANKO_IDEAL);
   const filteredIdeal = idealRaw.filter(p => p.confidence >= MIN_CONFIDENCE && p.odd >= MIN_ODD);
-  const filteredSurpriz = surprizRaw.filter(p => p.confidence >= MIN_CONFIDENCE && p.odd >= MIN_ODD && p.odd <= MAX_ODD_SURPRIZ);
+  const filteredSurpriz = surprizRaw.filter(p => p.confidence >= MIN_CONFIDENCE_SURPRIZ && p.odd >= MIN_ODD && p.odd <= MAX_ODD_SURPRIZ);
 
   const finalBanko = filteredBanko.length > 0 ? filteredBanko : bankoRaw;
   const finalIdeal = filteredIdeal.length > 0 ? filteredIdeal : idealRaw;
