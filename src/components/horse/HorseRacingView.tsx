@@ -1908,14 +1908,30 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
   }, [legRaceNumbers, currentSelections]);
 
   useEffect(() => {
-    fetchUserFullAppSyncApi().then((res) => {
-      if (res.success && res.appData && Array.isArray(res.appData.hrCoupons) && res.appData.hrCoupons.length > 0) {
-        setSavedCoupons(res.appData.hrCoupons);
-        try {
-          localStorage.setItem('proanaliz_hr_coupons', JSON.stringify(res.appData.hrCoupons));
-        } catch {}
-      }
-    });
+    const syncHrFromCloud = () => {
+      fetchUserFullAppSyncApi().then((res) => {
+        if (res.success && res.appData && Array.isArray(res.appData.hrCoupons) && res.appData.updatedAt) {
+          setSavedCoupons(res.appData.hrCoupons);
+          try {
+            localStorage.setItem('proanaliz_hr_coupons', JSON.stringify(res.appData.hrCoupons));
+          } catch {}
+        }
+      });
+    };
+    syncHrFromCloud();
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') syncHrFromCloud();
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') syncHrFromCloud();
+    }, 20000);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      clearInterval(intervalId);
+    };
   }, []);
 
   const handleSaveCoupon = () => {

@@ -1087,8 +1087,35 @@ export function updateUserPreference(userId, preferredInterest) {
   return { success: true, user: sanitizeUser(user) };
 }
 
-export function getUserStockSync(userId) {
-  const user = usersMap.get(userId);
+function resolveSyncUser(userId, userPayload = null) {
+  let user = usersMap.get(userId);
+  if (!user && userPayload?.email) {
+    const targetEmail = String(userPayload.email).toLowerCase().trim();
+    for (const u of usersMap.values()) {
+      if (u.email && String(u.email).toLowerCase().trim() === targetEmail) {
+        user = u;
+        break;
+      }
+    }
+    if (!user) {
+      // Auto-rehydrate minimal sync record if container restarted while client holds valid signed JWT
+      user = {
+        id: userId,
+        email: targetEmail,
+        name: userPayload.name || targetEmail.split('@')[0],
+        role: userPayload.role || 'member',
+        isVip: Boolean(userPayload.isVip),
+        createdAt: Date.now(),
+      };
+      usersMap.set(userId, user);
+      saveUsers();
+    }
+  }
+  return user;
+}
+
+export function getUserStockSync(userId, userPayload = null) {
+  const user = resolveSyncUser(userId, userPayload);
   if (!user) return { success: false, error: 'Kullanıcı bulunamadı.' };
   return {
     success: true,
@@ -1102,8 +1129,8 @@ export function getUserStockSync(userId) {
   };
 }
 
-export function saveUserStockSync(userId, payload = {}) {
-  const user = usersMap.get(userId);
+export function saveUserStockSync(userId, payload = {}, userPayload = null) {
+  const user = resolveSyncUser(userId, userPayload);
   if (!user) return { success: false, error: 'Kullanıcı bulunamadı.' };
   const current = user.stockData || {
     portfolio: [],
@@ -1123,8 +1150,8 @@ export function saveUserStockSync(userId, payload = {}) {
   return { success: true, stockData: user.stockData };
 }
 
-export function getUserFullAppSync(userId) {
-  const user = usersMap.get(userId);
+export function getUserFullAppSync(userId, userPayload = null) {
+  const user = resolveSyncUser(userId, userPayload);
   if (!user) return { success: false, error: 'Kullanıcı bulunamadı.' };
   return {
     success: true,
@@ -1141,8 +1168,8 @@ export function getUserFullAppSync(userId) {
   };
 }
 
-export function saveUserFullAppSync(userId, payload = {}) {
-  const user = usersMap.get(userId);
+export function saveUserFullAppSync(userId, payload = {}, userPayload = null) {
+  const user = resolveSyncUser(userId, userPayload);
   if (!user) return { success: false, error: 'Kullanıcı bulunamadı.' };
   const current = user.appSyncData || {
     betslipItems: [],

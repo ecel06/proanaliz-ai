@@ -398,55 +398,73 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   };
 
   // ☁️ Bulut Hesap Senkronizasyonu (PC <-> Mobil Portföy, Alarm, Takip Listesi)
+  const lastSyncedStockAtRef = React.useRef<number>(0);
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id) {
+      lastSyncedStockAtRef.current = 0;
+      return;
+    }
     let mounted = true;
-    fetchUserStockSyncApi().then((res) => {
-      if (!mounted || !res.success || !res.stockData) return;
-      const sd = res.stockData;
-      const cloudPort = Array.isArray(sd.portfolio) ? sd.portfolio : [];
-      const cloudAlerts = Array.isArray(sd.alerts) ? sd.alerts : [];
-      const cloudWatch = Array.isArray(sd.watchlist) ? sd.watchlist : [];
+    const syncStocksFromCloud = (isInitial: boolean) => {
+      fetchUserStockSyncApi().then((res) => {
+        if (!mounted || !res.success || !res.stockData) return;
+        const sd = res.stockData;
+        const cloudUpdatedAt = typeof sd.updatedAt === 'number' ? sd.updatedAt : 0;
 
-      const localPortRaw = localStorage.getItem('proanaliz_stock_portfolio_v1');
-      const localPort: StockPortfolioPosition[] = localPortRaw ? JSON.parse(localPortRaw) : [];
-      const localAlertsRaw = localStorage.getItem('proanaliz_stock_alerts_v1');
-      const localAlerts: StockAlertItem[] = localAlertsRaw ? JSON.parse(localAlertsRaw) : [];
-      const localWatchRaw = localStorage.getItem('proanaliz_stock_watchlist');
-      const localWatch: string[] = localWatchRaw ? JSON.parse(localWatchRaw) : [];
+        if (cloudUpdatedAt === 0 && isInitial) {
+          const localPortRaw = localStorage.getItem('proanaliz_stock_portfolio_v1');
+          const localPort: StockPortfolioPosition[] = localPortRaw ? JSON.parse(localPortRaw) : [];
+          const localAlertsRaw = localStorage.getItem('proanaliz_stock_alerts_v1');
+          const localAlerts: StockAlertItem[] = localAlertsRaw ? JSON.parse(localAlertsRaw) : [];
+          const localWatchRaw = localStorage.getItem('proanaliz_stock_watchlist');
+          const localWatch: string[] = localWatchRaw ? JSON.parse(localWatchRaw) : [];
 
-      let needsPush = false;
-      const pushPayload: { portfolio?: any[]; alerts?: any[]; watchlist?: string[] } = {};
+          let needsPush = false;
+          const pushPayload: { portfolio?: any[]; alerts?: any[]; watchlist?: string[] } = {};
+          if (localPort.length > 0) { pushPayload.portfolio = localPort; needsPush = true; }
+          if (localAlerts.length > 0) { pushPayload.alerts = localAlerts; needsPush = true; }
+          if (localWatch.length > 0) { pushPayload.watchlist = localWatch; needsPush = true; }
+          if (needsPush) {
+            lastSyncedStockAtRef.current = Date.now();
+            saveUserStockSyncApi(pushPayload);
+          }
+          return;
+        }
 
-      if (cloudPort.length > 0) {
-        setPortfolio(cloudPort);
-        try { localStorage.setItem('proanaliz_stock_portfolio_v1', JSON.stringify(cloudPort)); } catch {}
-      } else if (localPort.length > 0) {
-        pushPayload.portfolio = localPort;
-        needsPush = true;
-      }
+        if (cloudUpdatedAt > lastSyncedStockAtRef.current) {
+          lastSyncedStockAtRef.current = cloudUpdatedAt;
+          if (Array.isArray(sd.portfolio)) {
+            setPortfolio(sd.portfolio);
+            try { localStorage.setItem('proanaliz_stock_portfolio_v1', JSON.stringify(sd.portfolio)); } catch {}
+          }
+          if (Array.isArray(sd.alerts)) {
+            setAlerts(sd.alerts);
+            try { localStorage.setItem('proanaliz_stock_alerts_v1', JSON.stringify(sd.alerts)); } catch {}
+          }
+          if (Array.isArray(sd.watchlist)) {
+            setWatchlist(sd.watchlist);
+            try { localStorage.setItem('proanaliz_stock_watchlist', JSON.stringify(sd.watchlist)); } catch {}
+          }
+        }
+      });
+    };
 
-      if (cloudAlerts.length > 0) {
-        setAlerts(cloudAlerts);
-        try { localStorage.setItem('proanaliz_stock_alerts_v1', JSON.stringify(cloudAlerts)); } catch {}
-      } else if (localAlerts.length > 0) {
-        pushPayload.alerts = localAlerts;
-        needsPush = true;
-      }
+    syncStocksFromCloud(true);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') syncStocksFromCloud(false);
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') syncStocksFromCloud(false);
+    }, 20000);
 
-      if (cloudWatch.length > 0) {
-        setWatchlist(cloudWatch);
-        try { localStorage.setItem('proanaliz_stock_watchlist', JSON.stringify(cloudWatch)); } catch {}
-      } else if (localWatch.length > 0) {
-        pushPayload.watchlist = localWatch;
-        needsPush = true;
-      }
-
-      if (needsPush) {
-        saveUserStockSyncApi(pushPayload);
-      }
-    });
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      clearInterval(intervalId);
+    };
   }, [user?.id]);
 
   // Debounce live backend search

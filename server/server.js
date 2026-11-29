@@ -778,19 +778,19 @@ app.post('/api/user/preference', authMiddleware, (req, res) => {
 });
 
 app.get('/api/user/stocks-sync', authMiddleware, (req, res) => {
-  res.json(getUserStockSync(req.userId));
+  res.json(getUserStockSync(req.userId, req.userPayload));
 });
 
 app.post('/api/user/stocks-sync', authMiddleware, (req, res) => {
-  res.json(saveUserStockSync(req.userId, req.body));
+  res.json(saveUserStockSync(req.userId, req.body, req.userPayload));
 });
 
 app.get('/api/user/app-sync', authMiddleware, (req, res) => {
-  res.json(getUserFullAppSync(req.userId));
+  res.json(getUserFullAppSync(req.userId, req.userPayload));
 });
 
 app.post('/api/user/app-sync', authMiddleware, (req, res) => {
-  res.json(saveUserFullAppSync(req.userId, req.body));
+  res.json(saveUserFullAppSync(req.userId, req.body, req.userPayload));
 });
 
 // Update own profile (name, phone, password)
@@ -1661,7 +1661,7 @@ TEMEL İLKE (ÇOK ÖNEMLİ):
 });
 
 // 5. Mobil ve Yerel Ağ Bağlantı Bilgisi (PWA Kurulumu için)
-const APP_VERSION = '2026.11.20.175';
+const APP_VERSION = '2026.11.20.176';
 
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

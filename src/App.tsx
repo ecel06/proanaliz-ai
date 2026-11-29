@@ -354,6 +354,10 @@ export const App: React.FC = () => {
     if (activeSection === 'football') {
       applyThemeToDOM(theme);
     }
+    if (currentUser?.id) {
+      lastSyncedAppAtRef.current = Date.now();
+      saveUserFullAppSyncApi({ activeTheme: theme });
+    }
   };
 
   // User Authentication & VIP Subscription State
@@ -454,7 +458,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.175';
+  const CLIENT_BUILD_VERSION = '2026.11.20.176';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -680,91 +684,101 @@ export const App: React.FC = () => {
 
   // ☁️ Tüm Uygulama Bulut Senkronizasyonu (Betslip, Favoriler, Kasa, At Yarışı Kuponları, Kırılım Karnesi, Tema)
   const hasHydratedAppSyncRef = useRef<boolean>(false);
+  const lastSyncedAppAtRef = useRef<number>(0);
+  const isApplyingCloudAppSyncRef = useRef<boolean>(false);
   useEffect(() => {
     if (!currentUser?.id) {
       hasHydratedAppSyncRef.current = false;
+      lastSyncedAppAtRef.current = 0;
       return;
     }
     let mounted = true;
-    fetchUserFullAppSyncApi().then((res) => {
-      if (!mounted || !res.success || !res.appData) return;
-      const d = res.appData;
-      const pushPayload: Record<string, any> = {};
-      let needsPush = false;
+    const syncFromCloud = (isInitial: boolean) => {
+      fetchUserFullAppSyncApi().then((res) => {
+        if (!mounted || !res.success || !res.appData) return;
+        const d = res.appData;
+        const cloudUpdatedAt = typeof d.updatedAt === 'number' ? d.updatedAt : 0;
 
-      if (Array.isArray(d.betslipItems) && d.betslipItems.length > 0) {
-        setBetslipItems(d.betslipItems);
-        try { localStorage.setItem('proanaliz_betslip_items', JSON.stringify(d.betslipItems)); } catch {}
-      } else if (betslipItems.length > 0) {
-        pushPayload.betslipItems = betslipItems;
-        needsPush = true;
-      }
-
-      if (Array.isArray(d.favorites) && d.favorites.length > 0) {
-        setFavorites(d.favorites);
-        try { localStorage.setItem('proanaliz_favorites', JSON.stringify(d.favorites)); } catch {}
-      } else if (favorites.length > 0) {
-        pushPayload.favorites = favorites;
-        needsPush = true;
-      }
-
-      try {
-        const localSlipsRaw = localStorage.getItem('proanaliz_saved_slips');
-        const localSlips = localSlipsRaw ? JSON.parse(localSlipsRaw) : [];
-        if (Array.isArray(d.savedSlips) && d.savedSlips.length > 0) {
-          localStorage.setItem('proanaliz_saved_slips', JSON.stringify(d.savedSlips));
-        } else if (Array.isArray(localSlips) && localSlips.length > 0) {
-          pushPayload.savedSlips = localSlips;
-          needsPush = true;
+        // İlk açılışta bulut boşsa yerel veriyi buluta yükle; değilse bulutu esas al
+        if (cloudUpdatedAt === 0 && isInitial) {
+          const pushPayload: Record<string, any> = {};
+          let needsPush = false;
+          if (betslipItems.length > 0) { pushPayload.betslipItems = betslipItems; needsPush = true; }
+          if (favorites.length > 0) { pushPayload.favorites = favorites; needsPush = true; }
+          try {
+            const localSlipsRaw = localStorage.getItem('proanaliz_saved_slips');
+            const localSlips = localSlipsRaw ? JSON.parse(localSlipsRaw) : [];
+            if (Array.isArray(localSlips) && localSlips.length > 0) { pushPayload.savedSlips = localSlips; needsPush = true; }
+            const localInitRaw = localStorage.getItem('proanaliz_initial_bankroll');
+            const localInit = localInitRaw ? Number(localInitRaw) : null;
+            if (localInit && localInit > 0) { pushPayload.initialBankroll = localInit; needsPush = true; }
+            const localHrRaw = localStorage.getItem('proanaliz_hr_coupons');
+            const localHr = localHrRaw ? JSON.parse(localHrRaw) : [];
+            if (Array.isArray(localHr) && localHr.length > 0) { pushPayload.hrCoupons = localHr; needsPush = true; }
+            const localLedgerRaw = localStorage.getItem('proanaliz_breakout_ledger_v1');
+            const localLedger = localLedgerRaw ? JSON.parse(localLedgerRaw) : [];
+            if (Array.isArray(localLedger) && localLedger.length > 0) { pushPayload.breakoutLedger = localLedger; needsPush = true; }
+            const localThemeRaw = localStorage.getItem('proanaliz_active_team_theme');
+            if (localThemeRaw) { pushPayload.activeTheme = JSON.parse(localThemeRaw); needsPush = true; }
+          } catch {}
+          if (needsPush) {
+            lastSyncedAppAtRef.current = Date.now();
+            saveUserFullAppSyncApi(pushPayload);
+          }
+          hasHydratedAppSyncRef.current = true;
+          return;
         }
 
-        const localInitRaw = localStorage.getItem('proanaliz_initial_bankroll');
-        const localInit = localInitRaw ? Number(localInitRaw) : null;
-        if (typeof d.initialBankroll === 'number' && d.initialBankroll > 0) {
-          localStorage.setItem('proanaliz_initial_bankroll', String(d.initialBankroll));
-        } else if (localInit && localInit > 0) {
-          pushPayload.initialBankroll = localInit;
-          needsPush = true;
+        if (cloudUpdatedAt > lastSyncedAppAtRef.current) {
+          lastSyncedAppAtRef.current = cloudUpdatedAt;
+          isApplyingCloudAppSyncRef.current = true;
+          if (Array.isArray(d.betslipItems)) {
+            setBetslipItems(d.betslipItems);
+            try { localStorage.setItem('proanaliz_betslip_items', JSON.stringify(d.betslipItems)); } catch {}
+          }
+          if (Array.isArray(d.favorites)) {
+            setFavorites(d.favorites);
+            try { localStorage.setItem('proanaliz_favorites', JSON.stringify(d.favorites)); } catch {}
+          }
+          try {
+            if (Array.isArray(d.savedSlips)) localStorage.setItem('proanaliz_saved_slips', JSON.stringify(d.savedSlips));
+            if (typeof d.initialBankroll === 'number' && d.initialBankroll > 0) localStorage.setItem('proanaliz_initial_bankroll', String(d.initialBankroll));
+            if (Array.isArray(d.hrCoupons)) localStorage.setItem('proanaliz_hr_coupons', JSON.stringify(d.hrCoupons));
+            if (Array.isArray(d.breakoutLedger)) localStorage.setItem('proanaliz_breakout_ledger_v1', JSON.stringify(d.breakoutLedger));
+            if (d.activeTheme) {
+              setActiveTheme(d.activeTheme);
+              saveStoredTheme(d.activeTheme);
+              if (activeSection === 'football') applyThemeToDOM(d.activeTheme);
+            }
+          } catch {}
+          setTimeout(() => { isApplyingCloudAppSyncRef.current = false; }, 0);
         }
+        hasHydratedAppSyncRef.current = true;
+      });
+    };
 
-        const localHrRaw = localStorage.getItem('proanaliz_hr_coupons');
-        const localHr = localHrRaw ? JSON.parse(localHrRaw) : [];
-        if (Array.isArray(d.hrCoupons) && d.hrCoupons.length > 0) {
-          localStorage.setItem('proanaliz_hr_coupons', JSON.stringify(d.hrCoupons));
-        } else if (Array.isArray(localHr) && localHr.length > 0) {
-          pushPayload.hrCoupons = localHr;
-          needsPush = true;
-        }
+    syncFromCloud(true);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') syncFromCloud(false);
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') syncFromCloud(false);
+    }, 20000);
 
-        const localLedgerRaw = localStorage.getItem('proanaliz_breakout_ledger_v1');
-        const localLedger = localLedgerRaw ? JSON.parse(localLedgerRaw) : [];
-        if (Array.isArray(d.breakoutLedger) && d.breakoutLedger.length > 0) {
-          localStorage.setItem('proanaliz_breakout_ledger_v1', JSON.stringify(d.breakoutLedger));
-        } else if (Array.isArray(localLedger) && localLedger.length > 0) {
-          pushPayload.breakoutLedger = localLedger;
-          needsPush = true;
-        }
-
-        const localThemeRaw = localStorage.getItem('proanaliz_active_team_theme');
-        if (d.activeTheme) {
-          localStorage.setItem('proanaliz_active_team_theme', JSON.stringify(d.activeTheme));
-        } else if (localThemeRaw) {
-          pushPayload.activeTheme = JSON.parse(localThemeRaw);
-          needsPush = true;
-        }
-      } catch {}
-
-      if (needsPush) {
-        saveUserFullAppSyncApi(pushPayload);
-      }
-      hasHydratedAppSyncRef.current = true;
-    });
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      clearInterval(intervalId);
+    };
   }, [currentUser?.id]);
 
   // Sync betslip & favorites changes to cloud after hydration
   useEffect(() => {
-    if (!currentUser?.id || !hasHydratedAppSyncRef.current) return;
+    if (!currentUser?.id || !hasHydratedAppSyncRef.current || isApplyingCloudAppSyncRef.current) return;
+    lastSyncedAppAtRef.current = Date.now();
     saveUserFullAppSyncApi({ betslipItems, favorites });
   }, [betslipItems, favorites, currentUser?.id]);
 
