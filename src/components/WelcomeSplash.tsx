@@ -107,9 +107,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
   const [fadingOut, setFadingOut] = useState(false);
   const [menuOpen, setMenuOpen] = useState(defaultMenuOpen);
   const [selectedCategory, setSelectedCategory] = useState<FeatureCategory | null>(null);
-  const [showRadarDetails, setShowRadarDetails] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
-  );
+  const [showRadarDetails, setShowRadarDetails] = useState<boolean>(false);
 
   const [bestHorse, setBestHorse] = useState<{
     title: string;
@@ -137,7 +135,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       setFadingOut(false);
       setMenuOpen(defaultMenuOpen);
       setSelectedCategory(null);
-      setShowRadarDetails(typeof window !== 'undefined' ? window.innerWidth >= 768 : true);
+      setShowRadarDetails(false);
     }
   }, [isOpen, defaultMenuOpen]);
 
