@@ -345,8 +345,8 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* ROW 2: Primary 4 Core Categories Bar - DEDICATED FULL ROW ON ALL SCREENS (Zero Overflow) */}
-        {onSelectSection && (
+        {/* ROW 2: Primary 4 Core Categories Bar - Hidden on HomeHub since HomeHub already displays the 3 section cards */}
+        {onSelectSection && activeSection !== 'home' && (
           <nav
             aria-label="Ana Spor Kategorisi Menüsü"
             className="w-full pb-2 pt-0.5"
@@ -354,11 +354,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5 p-1 rounded-xl bg-slate-900/90 border border-slate-800 shadow-inner w-full sm:max-w-2xl sm:mx-auto">
               <button
                 onClick={() => onSelectSection('home')}
-                className={`flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-lg font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 ${
-                  activeSection === 'home'
-                    ? 'bg-slate-800 text-white shadow-sm ring-1 ring-slate-700'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
-                }`}
+                className="flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-lg font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 text-slate-400 hover:text-white hover:bg-slate-800/50"
                 title="Ana Sayfaya Dön"
               >
                 <Home className="w-3.5 h-3.5 shrink-0" />
