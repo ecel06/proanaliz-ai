@@ -357,16 +357,15 @@ function resolveBestCandidateForTier(
     };
   }
 
-  // surpriz: High-confidence value picks — model probability >= 72 to push avgConfidence ≥ 80
+  // surpriz: High-confidence value picks — EV-based sorting, broad prob filter with tiered fallback
   const surprizMatches = enriched
-    .filter(c => c.prob >= 72)
+    .filter(c => c.prob >= 65)
     .sort((a, b) => {
       const evA = (a.prob / 100) * a.odd;
       const evB = (b.prob / 100) * b.odd;
       return (b.prob * 1.5 + evB * 15 + (b.isOfficial ? 6 : 0)) - (a.prob * 1.5 + evA * 15 + (a.isOfficial ? 6 : 0));
     });
   const fallbackSurpriz = enriched
-    .filter(c => c.prob >= 68)
     .sort((a, b) => (b.prob + (b.isOfficial ? 5 : 0)) - (a.prob + (a.isOfficial ? 5 : 0)));
   const pick = surprizMatches[0] || fallbackSurpriz[0];
   if (!pick) return null;
@@ -462,7 +461,7 @@ export const MIN_CONFIDENCE = 75;
 export const MIN_ODD = 1.5;
 export const MAX_ODD_BANKO_IDEAL = 3.5;
 export const MAX_ODD_SURPRIZ = 8;
-export const MIN_CONFIDENCE_SURPRIZ = 72;
+export const MIN_CONFIDENCE_SURPRIZ = 65;
 
 export function generateCuratedCoupons(
   allMatches: Match[],
@@ -529,7 +528,7 @@ export function generateCuratedCoupons(
 
   const finalBanko = filteredBanko.length > 0 ? filteredBanko : bankoRaw;
   const finalIdeal = filteredIdeal.length > 0 ? filteredIdeal : idealRaw;
-  const finalSurpriz = filteredSurpriz;
+  const finalSurpriz = filteredSurpriz.length > 0 ? filteredSurpriz : surprizRaw;
 
   const dayTitleSuffix = selectedDay === 'today' ? ' (Bugün)' : selectedDay === 'yesterday' ? ' (Dün)' : '';
 
