@@ -3453,9 +3453,11 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedRaceNo(b.race.number);
+                                toggleHorsePick(b.race.number, b.horse.number);
                                 if (!isSelected) {
-                                  toggleHorsePick(b.race.number, b.horse.number);
                                   onShowToast?.(`🏇 ${b.horse.name} (${b.race.number}. Koşu) Tek Banko olarak kupona eklendi!`, 'success');
+                                } else {
+                                  onShowToast?.(`❌ ${b.horse.name} kupondan çıkarıldı`, 'info');
                                 }
                               }}
                               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black shrink-0 transition-all cursor-pointer flex items-center space-x-1 ${
@@ -3525,9 +3527,11 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedRaceNo(bm.race.number);
+                                toggleHorsePick(bm.race.number, bm.horse.number);
                                 if (!isSelected) {
-                                  toggleHorsePick(bm.race.number, bm.horse.number);
                                   onShowToast?.(`💣 ${bm.horse.name} (${bm.race.number}. Koşu) Sürpriz olarak kupona eklendi!`, 'success');
+                                } else {
+                                  onShowToast?.(`❌ ${bm.horse.name} kupondan çıkarıldı`, 'info');
                                 }
                               }}
                               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black shrink-0 transition-all cursor-pointer flex items-center space-x-1 ${
