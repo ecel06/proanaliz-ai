@@ -352,13 +352,16 @@ export function applyThemeToDOM(theme: TeamTheme): void {
       color: ${theme.primaryColor} !important;
     }
     
-    /* Primary Action Buttons & Solid Badges (Form rozetleri KESİNLİKLE HARİÇ) */
+    /* Primary Action Buttons & Solid Badges (Form rozetleri ve saydam /15-/20 kartlar HARİÇ) */
     .bg-emerald-500:not(.form-badge-btn), 
     .bg-emerald-400:not(.form-badge-btn), 
     .bg-emerald-600:not(.form-badge-btn),
-    button:not(.form-badge-btn)[class*="from-emerald"],
-    button:not(.form-badge-btn)[class*="to-emerald"],
-    button:not(.form-badge-btn)[class*="bg-emerald-500"] {
+    button:not(.form-badge-btn).from-emerald-500,
+    button:not(.form-badge-btn).from-emerald-400,
+    button:not(.form-badge-btn).from-emerald-600,
+    button:not(.form-badge-btn).to-emerald-500,
+    button:not(.form-badge-btn).to-emerald-400,
+    button:not(.form-badge-btn).to-emerald-600 {
       ${theme.id === 'galatasaray' ? `
         background: linear-gradient(180deg, #D4000A 0%, #A80008 100%) !important;
         color: #FFD200 !important;
@@ -376,8 +379,13 @@ export function applyThemeToDOM(theme: TeamTheme): void {
     /* Force text & icons inside primary action buttons to be 100% contrast-safe */
     .bg-emerald-500:not(.form-badge-btn) *,
     .bg-emerald-400:not(.form-badge-btn) *,
-    button:not(.form-badge-btn)[class*="from-emerald"] *,
-    button:not(.form-badge-btn)[class*="to-emerald"] * {
+    .bg-emerald-600:not(.form-badge-btn) *,
+    button:not(.form-badge-btn).from-emerald-500 *,
+    button:not(.form-badge-btn).from-emerald-400 *,
+    button:not(.form-badge-btn).from-emerald-600 *,
+    button:not(.form-badge-btn).to-emerald-500 *,
+    button:not(.form-badge-btn).to-emerald-400 *,
+    button:not(.form-badge-btn).to-emerald-600 * {
       color: ${theme.id === 'galatasaray' ? '#FFD200' : buttonTextColor} !important;
       stroke: ${theme.id === 'galatasaray' ? '#FFD200' : buttonTextColor} !important;
       ${theme.id === 'galatasaray' ? 'text-shadow: 0 1px 2px rgba(0,0,0,0.85) !important;' : ''}
