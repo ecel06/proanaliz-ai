@@ -451,7 +451,7 @@ function finalizeCoupon(
 /**
  * Curates 3 live AI coupons dynamically from active bulletin matches + Poisson analyses + official İddaa odds.
  */
-export const MIN_CONFIDENCE = 0.65;
+export const MIN_CONFIDENCE = 0.45;
 export const MIN_ODD = 1.5;
 
 export function generateCuratedCoupons(
@@ -553,7 +553,7 @@ export function generateCuratedCoupons(
       'text-amber-300',
       'shadow-amber-950/40',
       'i',
-      idealRaw,
+      finalIdeal,
       now
     ),
     finalizeCoupon(
@@ -569,7 +569,7 @@ export function generateCuratedCoupons(
       'text-purple-300',
       'shadow-purple-950/40',
       's',
-      surprizRaw,
+      finalSurpriz,
       now
     )
   ];
