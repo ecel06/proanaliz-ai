@@ -357,16 +357,17 @@ function resolveBestCandidateForTier(
     };
   }
 
-  // surpriz: High-confidence value picks — EV-based sorting, broad prob filter with tiered fallback
+  // surpriz: Yüksek oran öncelikli — oran Banko'dan kesinlikle yüksek, EV (beklenen değer) bazlı sıralama
   const surprizMatches = enriched
-    .filter(c => c.prob >= 65)
+    .filter(c => c.odd >= 1.75 && c.prob >= 55)
     .sort((a, b) => {
       const evA = (a.prob / 100) * a.odd;
       const evB = (b.prob / 100) * b.odd;
-      return (b.prob * 1.5 + evB * 15 + (b.isOfficial ? 6 : 0)) - (a.prob * 1.5 + evA * 15 + (a.isOfficial ? 6 : 0));
+      return (evB * 25 + b.odd * 8 + (b.isOfficial ? 6 : 0)) - (evA * 25 + a.odd * 8 + (a.isOfficial ? 6 : 0));
     });
   const fallbackSurpriz = enriched
-    .sort((a, b) => (b.prob + (b.isOfficial ? 5 : 0)) - (a.prob + (a.isOfficial ? 5 : 0)));
+    .filter(c => c.odd >= 1.50 && c.prob >= 58)
+    .sort((a, b) => (b.odd + (b.isOfficial ? 0.3 : 0)) - (a.odd + (a.isOfficial ? 0.3 : 0)));
   const pick = surprizMatches[0] || fallbackSurpriz[0];
   if (!pick) return null;
   return {
@@ -461,7 +462,7 @@ export const MIN_CONFIDENCE = 75;
 export const MIN_ODD = 1.5;
 export const MAX_ODD_BANKO_IDEAL = 3.5;
 export const MAX_ODD_SURPRIZ = 8;
-export const MIN_CONFIDENCE_SURPRIZ = 65;
+export const MIN_CONFIDENCE_SURPRIZ = 55;
 
 export function generateCuratedCoupons(
   allMatches: Match[],
