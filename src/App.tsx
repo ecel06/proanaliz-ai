@@ -451,9 +451,10 @@ export const App: React.FC = () => {
   const [radarModalSearch, setRadarModalSearch] = useState('');
   const [liveModalSearch, setLiveModalSearch] = useState('');
   const [finishedModalSearch, setFinishedModalSearch] = useState('');
+  const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.174';
+  const CLIENT_BUILD_VERSION = '2026.11.20.175';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -2513,15 +2514,15 @@ export const App: React.FC = () => {
                                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                                     <input
                                       type="search"
-                                      value={searchQuery}
-                                      onChange={(e) => setSearchQuery(e.target.value)}
+                                      value={bulletinModalSearch}
+                                      onChange={(e) => setBulletinModalSearch(e.target.value)}
                                       placeholder="Takım, lig veya ülke ara..."
                                       className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
                                     />
-                                    {searchQuery && (
+                                    {bulletinModalSearch && (
                                       <button
                                         type="button"
-                                        onClick={() => setSearchQuery('')}
+                                        onClick={() => setBulletinModalSearch('')}
                                         className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
                                       >
                                         <X className="w-3.5 h-3.5" />
@@ -2546,7 +2547,18 @@ export const App: React.FC = () => {
                               {viewMode === 'bulletin' ? (
                                 <React.Suspense fallback={<SectionLoadingFallback label="Geniş Bülten Tablosu Hazırlanıyor..." />}>
                                   <NesineBulletinView
-                                    matches={upcomingFiltered}
+                                    matches={
+                                      isBulletinModalOpen && bulletinModalSearch.trim()
+                                        ? upcomingFiltered.filter((m) => {
+                                            const q = bulletinModalSearch.toLowerCase();
+                                            return (
+                                              m.homeTeam.name.toLowerCase().includes(q) ||
+                                              m.awayTeam.name.toLowerCase().includes(q) ||
+                                              m.league.toLowerCase().includes(q)
+                                            );
+                                          })
+                                        : upcomingFiltered
+                                    }
                                     matchAnalysesMap={matchAnalysesMap}
                                     onSelectMatch={(m) => setSelectedMatch(m)}
                                     favorites={favorites}
@@ -2564,7 +2576,17 @@ export const App: React.FC = () => {
                               ) : (
                                 <>
                                   <div className="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
-                                    {displayedUpcoming.map((match) => {
+                                    {(isBulletinModalOpen && bulletinModalSearch.trim()
+                                      ? upcomingFiltered.filter((m) => {
+                                          const q = bulletinModalSearch.toLowerCase();
+                                          return (
+                                            m.homeTeam.name.toLowerCase().includes(q) ||
+                                            m.awayTeam.name.toLowerCase().includes(q) ||
+                                            m.league.toLowerCase().includes(q)
+                                          );
+                                        })
+                                      : displayedUpcoming
+                                    ).map((match) => {
                                       const analysis = matchAnalysesMap.get(match.id);
                                       if (!analysis) return null;
                                       return (

@@ -267,6 +267,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   const [isInfoModalOpen, setIsInfoModalOpen] = useState<boolean>(false);
   const [macroModalSearch, setMacroModalSearch] = useState<string>('');
   const [filtersModalSearch, setFiltersModalSearch] = useState<string>('');
+  const [listModalSearch, setListModalSearch] = useState<string>('');
   const [visibleStockCount, setVisibleStockCount] = useState<number>(80);
   const isBulkRadarPreset =
     preset === 'tavan_kirilim' ||
@@ -2973,18 +2974,15 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="search"
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
+                      value={listModalSearch}
+                      onChange={(e) => setListModalSearch(e.target.value)}
                       placeholder={market === 'bist' ? 'Hisse veya sembol ara (THYAO...)' : market === 'us' ? 'Ticker ara (NVDA...)' : 'Coin ara (BTC...)'}
                       className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
                     />
-                    {searchInput && (
+                    {listModalSearch && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setSearchInput('');
-                          setActiveSearch('');
-                        }}
+                        onClick={() => setListModalSearch('')}
                         className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -3175,7 +3173,13 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                   })()}
 
                   <div className="divide-y divide-slate-800/80 overflow-y-auto flex-1 overscroll-auto touch-pan-y">
-                  {filteredStocks.slice(0, visibleStockCount).map((st) => {
+                  {(isMobileListModalOpen && listModalSearch.trim()
+                    ? filteredStocks.filter((st) => {
+                        const q = listModalSearch.trim().toLowerCase();
+                        return st.symbol.toLowerCase().includes(q) || st.name.toLowerCase().includes(q);
+                      })
+                    : filteredStocks.slice(0, visibleStockCount)
+                  ).map((st) => {
                     const qa = analysesMap.get(st.symbol) || { signal: 'TUT' as const, score: 70, tavanPotential: undefined };
                     const isSel = selectedStock?.symbol === st.symbol;
                     const isFav = watchlist.includes(st.symbol);
