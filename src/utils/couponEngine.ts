@@ -357,11 +357,14 @@ function resolveBestCandidateForTier(
     };
   }
 
-  // surpriz: High odd value picks (>= 2.30 odd with solid chance)
+  // surpriz: High-probability value picks (solid chance + good odds, no low-prob longshot fallback)
   const surprizMatches = enriched
-    .filter(c => c.odd >= 2.30 && c.prob >= 85)
-    .sort((a, b) => (b.prob * b.odd) - (a.prob * a.odd));
-  const pick = surprizMatches[0] || enriched.sort((a, b) => b.odd - a.odd)[0];
+    .filter(c => c.odd >= 1.80 && c.prob >= 68)
+    .sort((a, b) => (b.prob * 1.2 + b.odd * 10 + (b.isOfficial ? 6 : 0)) - (a.prob * 1.2 + a.odd * 10 + (a.isOfficial ? 6 : 0)));
+  const fallbackSurpriz = enriched
+    .filter(c => c.odd >= 1.60 && c.prob >= 72)
+    .sort((a, b) => (b.prob + (b.isOfficial ? 5 : 0)) - (a.prob + (a.isOfficial ? 5 : 0)));
+  const pick = surprizMatches[0] || fallbackSurpriz[0];
   if (!pick) return null;
   return {
     match,
@@ -451,11 +454,11 @@ function finalizeCoupon(
 /**
  * Curates 3 live AI coupons dynamically from active bulletin matches + Poisson analyses + official İddaa odds.
  */
-export const MIN_CONFIDENCE = 0.75;
+export const MIN_CONFIDENCE = 75;
 export const MIN_ODD = 1.5;
 export const MAX_ODD_BANKO_IDEAL = 3.5;
 export const MAX_ODD_SURPRIZ = 8;
-export const MIN_CONFIDENCE_SURPRIZ = 0.80;
+export const MIN_CONFIDENCE_SURPRIZ = 68;
 
 export function generateCuratedCoupons(
   allMatches: Match[],
