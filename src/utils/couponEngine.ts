@@ -451,6 +451,9 @@ function finalizeCoupon(
 /**
  * Curates 3 live AI coupons dynamically from active bulletin matches + Poisson analyses + official İddaa odds.
  */
+export const MIN_CONFIDENCE = 0.65;
+export const MIN_ODD = 1.5;
+
 export function generateCuratedCoupons(
   allMatches: Match[],
   analysesMap: Map<string, MatchAnalysis>,
@@ -509,6 +512,15 @@ export function generateCuratedCoupons(
   const idealRaw = pickTierMatches('ideal', 3);
   const surprizRaw = pickTierMatches('surpriz', 4);
 
+  // Apply confidence and odd filters to improve quality
+  const filteredBanko = bankoRaw.filter(p => p.confidence >= MIN_CONFIDENCE && p.odd >= MIN_ODD);
+  const filteredIdeal = idealRaw.filter(p => p.confidence >= MIN_CONFIDENCE && p.odd >= MIN_ODD);
+  const filteredSurpriz = surprizRaw.filter(p => p.confidence >= MIN_CONFIDENCE && p.odd >= MIN_ODD);
+
+  const finalBanko = filteredBanko.length > 0 ? filteredBanko : bankoRaw;
+  const finalIdeal = filteredIdeal.length > 0 ? filteredIdeal : idealRaw;
+  const finalSurpriz = filteredSurpriz.length > 0 ? filteredSurpriz : surprizRaw;
+
   const dayTitleSuffix = selectedDay === 'today' ? ' (Bugün)' : selectedDay === 'yesterday' ? ' (Dün)' : '';
 
   return [
@@ -525,7 +537,7 @@ export function generateCuratedCoupons(
       'text-emerald-300',
       'shadow-emerald-950/40',
       'b',
-      bankoRaw,
+      finalBanko,
       now
     ),
     finalizeCoupon(
