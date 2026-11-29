@@ -702,11 +702,11 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               <button
                 onClick={onOpenWelcome}
                 className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 font-black text-xs cursor-pointer active:scale-95 transition-all shadow-lg shadow-emerald-500/30 border border-emerald-200/80"
-                title="Karşılama Ekranını & Tüm Özellikleri Aç"
+                title="Başlangıç & Tanıtım Ekranına Git"
               >
                 <Sparkles className="w-3.5 h-3.5 text-slate-950 shrink-0" />
-                <span className="sm:hidden">Karşılama</span>
-                <span className="hidden sm:inline">Karşılama &amp; Özellikler</span>
+                <span className="sm:hidden">Başlangıç ↗</span>
+                <span className="hidden sm:inline">Başlangıç Ekranı ↗</span>
               </button>
             )}
             {user?.role === 'admin' && onOpenAdmin && (

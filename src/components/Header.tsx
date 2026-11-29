@@ -158,11 +158,11 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={onOpenWelcome}
               className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-400 hover:from-emerald-400 hover:to-cyan-300 text-slate-950 font-black text-[10px] sm:text-[11px] shrink-0 cursor-pointer transition-all active:scale-95 shadow-md shadow-emerald-950/40 border border-emerald-200/70"
-              title="Karşılama Ekranını & Tüm Özellikleri Aç"
+              title="Başlangıç & Tanıtım Ekranına Git"
             >
               <Sparkles className="w-3 h-3 text-slate-950 shrink-0" />
-              <span className="sm:hidden">Karşılama</span>
-              <span className="hidden sm:inline">Karşılama &amp; Özellikler</span>
+              <span className="sm:hidden">Başlangıç ↗</span>
+              <span className="hidden sm:inline">Başlangıç Ekranı ↗</span>
             </button>
           )}
           {onOpenFeedback && (
