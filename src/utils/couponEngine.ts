@@ -357,12 +357,16 @@ function resolveBestCandidateForTier(
     };
   }
 
-  // surpriz: High-probability value picks (solid chance + good odds, no low-prob longshot fallback)
+  // surpriz: High-confidence value picks — model probability >= 72 to push avgConfidence ≥ 80
   const surprizMatches = enriched
-    .filter(c => c.odd >= 1.80 && c.prob >= 68)
-    .sort((a, b) => (b.prob * 1.2 + b.odd * 10 + (b.isOfficial ? 6 : 0)) - (a.prob * 1.2 + a.odd * 10 + (a.isOfficial ? 6 : 0)));
+    .filter(c => c.prob >= 72)
+    .sort((a, b) => {
+      const evA = (a.prob / 100) * a.odd;
+      const evB = (b.prob / 100) * b.odd;
+      return (b.prob * 1.5 + evB * 15 + (b.isOfficial ? 6 : 0)) - (a.prob * 1.5 + evA * 15 + (a.isOfficial ? 6 : 0));
+    });
   const fallbackSurpriz = enriched
-    .filter(c => c.odd >= 1.60 && c.prob >= 72)
+    .filter(c => c.prob >= 68)
     .sort((a, b) => (b.prob + (b.isOfficial ? 5 : 0)) - (a.prob + (a.isOfficial ? 5 : 0)));
   const pick = surprizMatches[0] || fallbackSurpriz[0];
   if (!pick) return null;
@@ -458,7 +462,7 @@ export const MIN_CONFIDENCE = 75;
 export const MIN_ODD = 1.5;
 export const MAX_ODD_BANKO_IDEAL = 3.5;
 export const MAX_ODD_SURPRIZ = 8;
-export const MIN_CONFIDENCE_SURPRIZ = 68;
+export const MIN_CONFIDENCE_SURPRIZ = 72;
 
 export function generateCuratedCoupons(
   allMatches: Match[],
