@@ -31,7 +31,7 @@ interface WelcomeSplashProps {
   } | null;
   aiPerformanceReport?: OverallPerformanceReport;
   onOpenAIPerformance?: () => void;
-  onJumpToSection?: (section: 'football' | 'horseRacing' | 'stocks') => void;
+  onJumpToSection?: (section: 'home' | 'football' | 'horseRacing' | 'stocks') => void;
 }
 
 interface FeatureCategory {
@@ -578,7 +578,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
 
               <button
                 type="button"
-                onClick={() => dismiss()}
+                onClick={() => dismiss(() => onJumpToSection?.('home'))}
                 className="w-full py-2 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors"
               >
                 Üyeliksiz Göz At →
@@ -587,7 +587,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
           ) : (
             <button
               type="button"
-              onClick={() => dismiss()}
+              onClick={() => dismiss(() => onJumpToSection?.('home'))}
               className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:via-teal-400 hover:to-cyan-400 text-slate-950 font-black text-xs sm:text-sm tracking-wide shadow-[0_0_28px_rgba(16,185,129,0.35)] hover:shadow-[0_0_36px_rgba(16,185,129,0.5)] active:scale-[0.99] transition-all flex items-center justify-center gap-2"
             >
               <span>Analize Başla</span>
