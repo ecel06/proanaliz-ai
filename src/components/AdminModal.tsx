@@ -102,6 +102,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   // Announcement CMS state
   const [announcementText, setAnnouncementText] = useState('');
   const [announcementEnabled, setAnnouncementEnabled] = useState(false);
+  const [announcementMode, setAnnouncementMode] = useState<'auto' | 'manual'>('auto');
   const [announcementVariant, setAnnouncementVariant] = useState<'gold' | 'emerald' | 'rose' | 'blue'>('gold');
   const [announcementLink, setAnnouncementLink] = useState('');
   const [savingAnnouncement, setSavingAnnouncement] = useState(false);
@@ -178,7 +179,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       if (healthRes.success && healthRes.health) setServicesHealth(healthRes.health);
       if (ticketsRes?.success && Array.isArray(ticketsRes.tickets)) setTickets(ticketsRes.tickets);
       if (annRes?.success && annRes.announcement) {
-        setAnnouncementText(annRes.announcement.text || '');
+        setAnnouncementMode(annRes.announcement.mode || 'auto');
+        setAnnouncementText(annRes.announcement.mode === 'manual' ? (annRes.announcement.text || '') : '');
         setAnnouncementEnabled(!!annRes.announcement.enabled);
         setAnnouncementVariant(annRes.announcement.variant || 'gold');
         setAnnouncementLink(annRes.announcement.link || '');
@@ -206,9 +208,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const handleSaveAnnouncement = async () => {
     setSavingAnnouncement(true);
     try {
+      const effectiveMode: 'auto' | 'manual' =
+        announcementMode === 'manual' && announcementText.trim().length > 0 ? 'manual' : 'auto';
       const res = await saveAnnouncementApi({
         enabled: announcementEnabled,
-        text: announcementText,
+        mode: effectiveMode,
+        text: effectiveMode === 'manual' ? announcementText : '',
         variant: announcementVariant,
         link: announcementLink
       });
@@ -1765,6 +1770,38 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 </label>
               </div>
 
+              {/* Mode Selection: Auto Dynamic vs Manual */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAnnouncementMode('auto')}
+                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    announcementMode === 'auto'
+                      ? 'bg-emerald-500/15 border-emerald-400 text-emerald-200 ring-1 ring-emerald-400'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <div className="font-black text-xs">🤖 Otomatik Dinamik Duyuru</div>
+                  <div className="text-[10px] opacity-80 mt-0.5">
+                    Canlı maçlar, günlük Banko/İdeal/Sürpriz oranları ve Yönetici kuponlarına göre otomatik güncellenir.
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAnnouncementMode('manual')}
+                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    announcementMode === 'manual'
+                      ? 'bg-amber-400/15 border-amber-400 text-amber-200 ring-1 ring-amber-400'
+                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <div className="font-black text-xs">✍️ Manuel Sabit Duyuru</div>
+                  <div className="text-[10px] opacity-80 mt-0.5">
+                    Aşağıya yazdığınız özel metni tüm kullanıcılara sabit gösterir.
+                  </div>
+                </button>
+              </div>
+
               {/* Theme color variant selection */}
               <div>
                 <label className="text-[10px] text-slate-400 font-bold block mb-1.5">Duyuru Tema Rengi</label>
@@ -1856,7 +1893,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-white/20 text-white shrink-0">
                       DUYURU
                     </span>
-                    <span className="truncate">{announcementText || 'Duyuru metni buraya gelecek...'}</span>
+                    <span className="truncate">
+                      {announcementMode === 'auto'
+                        ? '🤖 Otomatik Canlı Duyuru: Canlı maçlar, günlük kupon oranları ve Yönetici kuponlarına göre otomatik döner.'
+                        : (announcementText || 'Duyuru metni buraya gelecek...')}
+                    </span>
                   </div>
                   {announcementLink && (
                     <span className="text-[10px] underline font-black shrink-0">İncele →</span>

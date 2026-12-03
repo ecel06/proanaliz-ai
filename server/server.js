@@ -847,7 +847,7 @@ app.get('/api/user/support-tickets', authMiddleware, (req, res) => {
 
 // Site-Wide Announcement (Public)
 app.get('/api/announcement', (req, res) => {
-  res.json({ success: true, announcement: getAnnouncement() });
+  res.json({ success: true, announcement: getAnnouncement(cachedBulletin) });
 });
 
 // Public / User Editor Curated Coupons
@@ -1661,7 +1661,7 @@ TEMEL İLKE (ÇOK ÖNEMLİ):
 });
 
 // 5. Mobil ve Yerel Ağ Bağlantı Bilgisi (PWA Kurulumu için)
-const APP_VERSION = '2026.11.20.191';
+const APP_VERSION = '2026.11.20.192';
 
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

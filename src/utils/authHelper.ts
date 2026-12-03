@@ -599,11 +599,20 @@ export async function updateOwnProfileApi(data: { name?: string; phone?: string;
 }
 
 // --- Site-Wide Announcement API ---
+export interface DynamicAnnouncementItem {
+  text: string;
+  variant?: 'gold' | 'emerald' | 'rose' | 'blue';
+  actionSection?: 'football' | 'horseRacing' | 'stocks';
+  actionTab?: string;
+}
+
 export interface SiteAnnouncement {
   enabled: boolean;
+  mode?: 'auto' | 'manual';
   text: string;
   variant: 'gold' | 'emerald' | 'rose' | 'blue';
   link?: string;
+  items?: DynamicAnnouncementItem[];
   updatedAt?: number;
 }
 

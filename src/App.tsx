@@ -414,11 +414,16 @@ export const App: React.FC = () => {
     fetchCurrentUser().then((u) => {
       if (u) setCurrentUser(u);
     });
-    fetchAnnouncementApi().then((res) => {
-      if (res?.success && res.announcement) {
-        setSiteAnnouncement(res.announcement);
-      }
-    });
+    const loadAnnouncement = () => {
+      fetchAnnouncementApi().then((res) => {
+        if (res?.success && res.announcement) {
+          setSiteAnnouncement(res.announcement);
+        }
+      });
+    };
+    loadAnnouncement();
+    const annTimer = setInterval(loadAnnouncement, 60000);
+    return () => clearInterval(annTimer);
   }, []);
 
   const handleLogout = () => {
@@ -475,7 +480,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.191';
+  const CLIENT_BUILD_VERSION = '2026.11.20.192';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -1108,6 +1113,196 @@ export const App: React.FC = () => {
     return generateCuratedCoupons(allMatches, matchAnalysesMap, currentTime);
   }, [allMatches, matchAnalysesMap, currentTime]);
 
+  const yesterdayCoupons = useMemo(() => {
+    return generateCuratedCoupons(allMatches, matchAnalysesMap, currentTime, 'yesterday');
+  }, [allMatches, matchAnalysesMap, currentTime]);
+
+  // Dynamic rotating site-wide announcement ticker (live matches, coupons, real results)
+  const [announcementIndex, setAnnouncementIndex] = useState(0);
+
+  const dynamicTickerItems = useMemo(() => {
+    if (siteAnnouncement && !siteAnnouncement.enabled) return [];
+    if (siteAnnouncement?.mode === 'manual' && siteAnnouncement.text) {
+      return [{
+        text: siteAnnouncement.text,
+        variant: siteAnnouncement.variant || 'gold',
+        link: siteAnnouncement.link || ''
+      }];
+    }
+
+    const items: Array<{
+      text: string;
+      variant: 'gold' | 'emerald' | 'rose' | 'blue';
+      actionSection?: 'football' | 'horseRacing' | 'stocks';
+      actionTab?: string;
+      link?: string;
+    }> = [];
+
+    // 1. Backend dynamic items (active/won non-seed editor coupons & live bulletin)
+    if (Array.isArray(siteAnnouncement?.items)) {
+      siteAnnouncement.items.forEach((it) => {
+        if (it?.text) {
+          items.push({
+            text: it.text,
+            variant: it.variant || 'gold',
+            actionSection: it.actionSection || 'football',
+            actionTab: it.actionTab || 'coupons',
+            link: siteAnnouncement.link || ''
+          });
+        }
+      });
+    }
+
+    // 2. Live matches right now
+    const liveMatches = allMatches.filter((m) => getMatchLiveState(m, currentTime).isLive);
+    if (liveMatches.length > 0) {
+      const top = liveMatches[0];
+      const st = getMatchLiveState(top, currentTime);
+      const liveText = `🔴 CANLI (${liveMatches.length} Maç): ${top.homeTeam.name} ${st.displayScore.home} - ${st.displayScore.away} ${top.awayTeam.name} (${st.liveMinute || 'Canlı'})`;
+      if (!items.some((x) => x.variant === 'rose')) {
+        items.unshift({
+          text: liveText,
+          variant: 'rose',
+          actionSection: 'football',
+          actionTab: 'live'
+        });
+      }
+    }
+
+    // 3. Today's curated coupons (Banko, İdeal, Sürpriz) with live odds & confidence
+    const banko = curatedCoupons.find((c) => c.id === 'banko');
+    if (banko && banko.items.length > 0) {
+      items.push({
+        text: banko.status === 'won'
+          ? `🏆 BUGÜNÜN BANKO KUPONU ${banko.totalOdds.toFixed(2)} ORANLA KAZANDI! (%${banko.avgConfidence} Güven)`
+          : `🛡️ GÜNÜN BANKO KUPONU: ${banko.items.length} Maç • ${banko.totalOdds.toFixed(2)} Oran (%${banko.avgConfidence} Güven)`,
+        variant: 'emerald',
+        actionSection: 'football',
+        actionTab: 'coupons'
+      });
+    }
+
+    const surpriz = curatedCoupons.find((c) => c.id === 'surpriz');
+    if (surpriz && surpriz.items.length > 0) {
+      items.push({
+        text: surpriz.status === 'won'
+          ? `🔥 BUGÜNÜN SÜRPRİZ KUPONU ${surpriz.totalOdds.toFixed(2)} ORANLA TUTTU!`
+          : `🔥 GÜNÜN SÜRPRİZ KUPONU: ${surpriz.items.length} Maç • ${surpriz.totalOdds.toFixed(2)} Yüksek Oran (%${surpriz.avgConfidence} Güven)`,
+        variant: 'gold',
+        actionSection: 'football',
+        actionTab: 'coupons'
+      });
+    }
+
+    // 4. Genuine won coupon from yesterday (only if actually won!)
+    const wonYesterday = yesterdayCoupons.find((c) => c.status === 'won' && c.items.length > 0);
+    if (wonYesterday) {
+      items.push({
+        text: `🎉 DÜNÜN ${wonYesterday.shortTitle.toUpperCase()} ${wonYesterday.totalOdds.toFixed(2)} ORANLA KAZANDIRDI!`,
+        variant: 'emerald',
+        actionSection: 'football',
+        actionTab: 'coupons'
+      });
+    }
+
+    // 5. Active bulletin & value bet count
+    if (counts.all > 0) {
+      items.push({
+        text: `📊 CANLI BÜLTEN: ${counts.all} Aktif Maç Analiz Edildi${counts.value > 0 ? ` • ${counts.value} Değer Bahis Fırsatı` : ''}!`,
+        variant: 'blue',
+        actionSection: 'football',
+        actionTab: counts.value > 0 ? 'value' : 'upcoming'
+      });
+    }
+
+    if (items.length === 0 && siteAnnouncement?.text) {
+      items.push({
+        text: siteAnnouncement.text,
+        variant: siteAnnouncement.variant || 'gold',
+        link: siteAnnouncement.link || ''
+      });
+    }
+
+    return items;
+  }, [siteAnnouncement, allMatches, currentTime, curatedCoupons, yesterdayCoupons, counts.all, counts.value]);
+
+  useEffect(() => {
+    if (dynamicTickerItems.length <= 1) {
+      setAnnouncementIndex(0);
+      return;
+    }
+    const timer = setInterval(() => {
+      setAnnouncementIndex((prev) => (prev + 1) % dynamicTickerItems.length);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [dynamicTickerItems.length]);
+
+  const activeAnnouncement = dynamicTickerItems.length > 0
+    ? dynamicTickerItems[announcementIndex % dynamicTickerItems.length]
+    : null;
+
+  const renderAnnouncementBanner = (compact: boolean) => {
+    if (!activeAnnouncement || !activeAnnouncement.text) return null;
+    const variantClass =
+      activeAnnouncement.variant === 'emerald'
+        ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40'
+        : activeAnnouncement.variant === 'rose'
+        ? 'bg-rose-500/20 text-rose-200 border-rose-500/40'
+        : activeAnnouncement.variant === 'blue'
+        ? 'bg-blue-500/20 text-blue-200 border-blue-500/40'
+        : 'bg-gradient-to-r from-amber-500/25 via-amber-400/20 to-amber-500/25 text-amber-200 border-amber-400/40';
+
+    const handleBannerAction = () => {
+      if (activeAnnouncement.link) return;
+      const targetSec = activeAnnouncement.actionSection || 'football';
+      handleNavigateSection(targetSec);
+      if (targetSec === 'football') {
+        if (activeAnnouncement.actionTab === 'coupons') {
+          setActiveTabMode('coupons');
+        } else {
+          setActiveTabMode('upcoming');
+          if (activeAnnouncement.actionTab === 'value') {
+            setSelectedCategory('value');
+          }
+        }
+      }
+    };
+
+    return (
+      <div
+        onClick={!activeAnnouncement.link ? handleBannerAction : undefined}
+        className={`w-full ${compact ? 'py-1.5 shrink-0' : 'py-2'} px-3 text-center text-xs font-black flex items-center justify-center gap-2 border-b z-40 transition-colors ${!activeAnnouncement.link ? 'cursor-pointer hover:brightness-110' : ''} ${variantClass}`}
+        title={!activeAnnouncement.link ? 'İlgili bölüme gitmek için tıklayın' : undefined}
+      >
+        <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-white/20 text-white shrink-0">
+          {activeAnnouncement.variant === 'rose' ? 'CANLI' : 'DUYURU'}
+        </span>
+        <div className="flex-1 sm:flex-initial min-w-0 overflow-hidden">
+          <span className="sm:hidden animate-announcement-marquee whitespace-nowrap">
+            <span className="pr-10">{activeAnnouncement.text}</span>
+            <span className="pr-10" aria-hidden="true">{activeAnnouncement.text}</span>
+          </span>
+          <span className="hidden sm:inline truncate">{activeAnnouncement.text}</span>
+        </div>
+        {dynamicTickerItems.length > 1 && (
+          <span className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-black/25 text-[9px] font-mono opacity-80 shrink-0">
+            {(announcementIndex % dynamicTickerItems.length) + 1}/{dynamicTickerItems.length}
+          </span>
+        )}
+        {activeAnnouncement.link && (
+          <a
+            href={activeAnnouncement.link}
+            target={activeAnnouncement.link.startsWith('http') ? '_blank' : '_self'}
+            rel="noopener noreferrer"
+            className="text-[11px] underline font-black hover:text-white shrink-0 ml-1"
+          >
+            İncele →
+          </a>
+        )}
+      </div>
+    );
+  };
+
   // Reset selectedDate if current selected date is not present in active date options
   useEffect(() => {
     if (selectedDate !== 'all') {
@@ -1448,28 +1643,7 @@ export const App: React.FC = () => {
         )}
 
         {/* Site-Wide Announcement Bar (Home Hub - Compact) */}
-        {siteAnnouncement?.enabled && siteAnnouncement.text && (
-          <div className={`w-full py-1.5 px-3 shrink-0 text-center text-xs font-black flex items-center justify-center gap-2 border-b z-40 transition-colors ${siteAnnouncement.variant === 'emerald' ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40' :
-            siteAnnouncement.variant === 'rose' ? 'bg-rose-500/20 text-rose-200 border-rose-500/40' :
-              siteAnnouncement.variant === 'blue' ? 'bg-blue-500/20 text-blue-200 border-blue-500/40' :
-                'bg-gradient-to-r from-amber-500/25 via-amber-400/20 to-amber-500/25 text-amber-200 border-amber-400/40'
-            }`}>
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-white/20 text-white shrink-0">
-              DUYURU
-            </span>
-            <div className="flex-1 sm:flex-initial min-w-0 overflow-hidden"><span className="sm:hidden animate-announcement-marquee whitespace-nowrap"><span className="pr-10">{siteAnnouncement.text}</span><span className="pr-10" aria-hidden="true">{siteAnnouncement.text}</span></span><span className="hidden sm:inline truncate">{siteAnnouncement.text}</span></div>
-            {siteAnnouncement.link && (
-              <a
-                href={siteAnnouncement.link}
-                target={siteAnnouncement.link.startsWith('http') ? '_blank' : '_self'}
-                rel="noopener noreferrer"
-                className="text-[11px] underline font-black hover:text-white shrink-0 ml-1"
-              >
-                İncele →
-              </a>
-            )}
-          </div>
-        )}
+        {renderAnnouncementBanner(true)}
 
         <HomeHub
           onSelectFootball={(match) => {
@@ -1662,28 +1836,7 @@ export const App: React.FC = () => {
       )}
 
       {/* Site-Wide Announcement Bar */}
-      {siteAnnouncement?.enabled && siteAnnouncement.text && (
-        <div className={`w-full py-2 px-3 text-center text-xs font-black flex items-center justify-center gap-2 border-b z-40 transition-colors ${siteAnnouncement.variant === 'emerald' ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40' :
-          siteAnnouncement.variant === 'rose' ? 'bg-rose-500/20 text-rose-200 border-rose-500/40' :
-            siteAnnouncement.variant === 'blue' ? 'bg-blue-500/20 text-blue-200 border-blue-500/40' :
-              'bg-gradient-to-r from-amber-500/25 via-amber-400/20 to-amber-500/25 text-amber-200 border-amber-400/40'
-          }`}>
-          <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-white/20 text-white shrink-0">
-            DUYURU
-          </span>
-          <div className="flex-1 sm:flex-initial min-w-0 overflow-hidden"><span className="sm:hidden animate-announcement-marquee whitespace-nowrap"><span className="pr-10">{siteAnnouncement.text}</span><span className="pr-10" aria-hidden="true">{siteAnnouncement.text}</span></span><span className="hidden sm:inline truncate">{siteAnnouncement.text}</span></div>
-          {siteAnnouncement.link && (
-            <a
-              href={siteAnnouncement.link}
-              target={siteAnnouncement.link.startsWith('http') ? '_blank' : '_self'}
-              rel="noopener noreferrer"
-              className="text-[11px] underline font-black hover:text-white shrink-0 ml-1"
-            >
-              İncele →
-            </a>
-          )}
-        </div>
-      )}
+      {renderAnnouncementBanner(false)}
 
       {/* Top Header with Live Refresh Trigger & Mobile Install */}
       <Header

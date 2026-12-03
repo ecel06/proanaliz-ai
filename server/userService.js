@@ -43,10 +43,13 @@ let editorCouponsMap = new Map();
 let supportTicketsMap = new Map();
 const otpCacheMap = new Map();
 
+const LEGACY_STATIC_ANNOUNCEMENT = '👑 DÜNKÜ YÖNETİCİ KUPONUMUZ 4.85 ORANLA KAZANDIRDI! BUGÜNÜN YENİ BANKO KUPONLARI YAYINDA!';
+
 // Site-Wide Announcement Banner
 let currentAnnouncement = {
   enabled: true,
-  text: '👑 DÜNKÜ YÖNETİCİ KUPONUMUZ 4.85 ORANLA KAZANDIRDI! BUGÜNÜN YENİ BANKO KUPONLARI YAYINDA!',
+  mode: 'auto', // 'auto' (live dynamic) | 'manual' (admin override)
+  text: '',
   variant: 'gold', // 'gold' | 'emerald' | 'rose' | 'blue'
   link: '',
   updatedAt: Date.now()
@@ -56,7 +59,13 @@ function loadAnnouncement() {
   try {
     if (fs.existsSync(ANNOUNCEMENT_FILE)) {
       const raw = fs.readFileSync(ANNOUNCEMENT_FILE, 'utf-8');
-      currentAnnouncement = JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      const isLegacyStatic = parsed.text === LEGACY_STATIC_ANNOUNCEMENT && !parsed.mode;
+      currentAnnouncement = {
+        ...currentAnnouncement,
+        ...parsed,
+        mode: isLegacyStatic ? 'auto' : (parsed.mode || (parsed.text ? 'manual' : 'auto'))
+      };
     }
   } catch (e) {
     console.warn('[UserService] Could not load announcement:', e);
@@ -1220,14 +1229,106 @@ export function updateOwnProfile(userId, { name, phone, currentPassword, newPass
   return { success: true, user: sanitizeUser(user), message: 'Profil başarıyla güncellendi.' };
 }
 
-// --- Site-Wide Announcements (Admin CMS) ---
-export function getAnnouncement() {
-  return currentAnnouncement;
+// --- Site-Wide Announcements (Dynamic Auto + Admin CMS) ---
+function buildDynamicAnnouncement(liveBulletin = null) {
+  const items = [];
+  const coupons = Array.from(editorCouponsMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  // 1. Live active Editor / Kasa coupon
+  const activeEd = coupons.find((c) => c.status === 'pending' && Array.isArray(c.matches) && c.matches.length > 0);
+  if (activeEd) {
+    const cleanTitle = String(activeEd.title || 'GÜNÜN YÖNETİCİ KUPONU').replace(/^[\p{Emoji}\s]+/u, '').trim() || 'GÜNÜN YÖNETİCİ KUPONU';
+    items.push({
+      text: `👑 ${cleanTitle}: ${activeEd.matches.length} Maç • ${Number(activeEd.totalOdds || 1).toFixed(2)} Oran (%${activeEd.confidence || 90} Güven) YAYINDA!`,
+      variant: 'gold',
+      actionSection: 'football',
+      actionTab: 'coupons'
+    });
+  }
+
+  // 2. Real recently won Editor coupon (skip static seed archive unless no other data exists)
+  const realWonEd = coupons.find((c) => c.status === 'won' && c.id !== 'ed_cp_yesterday' && Array.isArray(c.matches) && c.matches.length > 0);
+  if (realWonEd) {
+    const cleanTitle = String(realWonEd.title || 'YÖNETİCİ KUPONU').replace(/^[\p{Emoji}\s]+/u, '').trim();
+    items.push({
+      text: `🏆 ${cleanTitle} ${Number(realWonEd.totalOdds || 1).toFixed(2)} ORANLA KAZANDIRDI!`,
+      variant: 'emerald',
+      actionSection: 'football',
+      actionTab: 'coupons'
+    });
+  }
+
+  // 3. Live bulletin matches & active count
+  const bulletinMatches = Array.isArray(liveBulletin?.matches) ? liveBulletin.matches : [];
+  if (bulletinMatches.length > 0) {
+    const liveList = bulletinMatches.filter((m) => m.status === 'live');
+    const upcomingCount = bulletinMatches.filter((m) => m.status === 'upcoming').length;
+
+    if (liveList.length > 0) {
+      const top = liveList[0];
+      const h = top.currentScore?.home ?? 0;
+      const a = top.currentScore?.away ?? 0;
+      const min = top.liveMinute ? `${top.liveMinute}` : 'Canlı';
+      items.push({
+        text: `🔴 ŞU AN ${liveList.length} MAÇ CANLI! ${top.homeTeam?.name || ''} ${h}-${a} ${top.awayTeam?.name || ''} (${min})`,
+        variant: 'rose',
+        actionSection: 'football',
+        actionTab: 'live'
+      });
+    }
+
+    if (upcomingCount > 0) {
+      items.push({
+        text: `⚡ CANLI BÜLTENDE ${upcomingCount} GÜNCEL MAÇ POISSON & RESMİ ORANLARLA ANALİZ EDİLDİ! BANKO • İDEAL • SÜRPRİZ KUPONLAR HAZIR.`,
+        variant: 'emerald',
+        actionSection: 'football',
+        actionTab: 'coupons'
+      });
+    }
+  }
+
+  if (items.length === 0) {
+    items.push({
+      text: '⚡ PROANALİZ AI CANLI BÜLTENİ, BANKO • İDEAL • SÜRPRİZ KUPONLAR VE SANAL KASA TAKİBİ YAYINDA!',
+      variant: 'gold',
+      actionSection: 'football',
+      actionTab: 'coupons'
+    });
+  }
+
+  const primary = items[0];
+  return {
+    enabled: currentAnnouncement.enabled !== false,
+    mode: 'auto',
+    text: primary.text,
+    variant: primary.variant || 'gold',
+    link: currentAnnouncement.link || '',
+    items,
+    updatedAt: Date.now()
+  };
+}
+
+export function getAnnouncement(liveBulletin = null) {
+  if (!currentAnnouncement.enabled) {
+    return {
+      ...currentAnnouncement,
+      mode: currentAnnouncement.mode || 'auto'
+    };
+  }
+  if (currentAnnouncement.mode === 'manual' && currentAnnouncement.text) {
+    return {
+      ...currentAnnouncement,
+      mode: 'manual'
+    };
+  }
+  return buildDynamicAnnouncement(liveBulletin);
 }
 
 export function setAnnouncement(data) {
+  const mode = data.mode === 'auto' ? 'auto' : 'manual';
   currentAnnouncement = {
     enabled: Boolean(data.enabled),
+    mode,
     text: String(data.text || '').trim(),
     variant: data.variant || 'gold',
     link: String(data.link || '').trim(),
@@ -1238,8 +1339,8 @@ export function setAnnouncement(data) {
   } catch (e) {
     console.warn('Could not save announcement:', e);
   }
-  logActivity('announcement_updated', `Site duyurusu güncellendi: "${currentAnnouncement.text.slice(0, 35)}..."`);
-  return { success: true, announcement: currentAnnouncement };
+  logActivity('announcement_updated', `Site duyurusu güncellendi (${mode}): "${currentAnnouncement.text.slice(0, 35)}..."`);
+  return { success: true, announcement: getAnnouncement() };
 }
 
 // --- Editor / Admin Curated Coupons ---
