@@ -60,106 +60,246 @@ const TV_COLUMNS = [
 ];
 
 const BIST_UNIVERSE = [
-  { symbol: 'THYAO', name: 'Türk Hava Yolları', sector: 'Havacılık & Ulaştırma' },
-  { symbol: 'ASELS', name: 'Aselsan Elektronik', sector: 'Savunma & Teknoloji' },
-  { symbol: 'GARAN', name: 'Garanti BBVA', sector: 'Bankacılık' },
-  { symbol: 'AKBNK', name: 'Akbank', sector: 'Bankacılık' },
-  { symbol: 'YKBNK', name: 'Yapı Kredi Bankası', sector: 'Bankacılık' },
-  { symbol: 'ISCTR', name: 'İş Bankası (C)', sector: 'Bankacılık' },
-  { symbol: 'KCHOL', name: 'Koç Holding', sector: 'Holding & Yatırım' },
-  { symbol: 'SAHOL', name: 'Sabancı Holding', sector: 'Holding & Yatırım' },
-  { symbol: 'TUPRS', name: 'Tüpraş', sector: 'Enerji & Rafineri' },
-  { symbol: 'EREGL', name: 'Ereğli Demir Çelik', sector: 'Demir Çelik' },
-  { symbol: 'BIMAS', name: 'BİM Birleşik Mağazalar', sector: 'Perakende' },
-  { symbol: 'FROTO', name: 'Ford Otosan', sector: 'Otomotiv' },
-  { symbol: 'TOASO', name: 'Tofaş Oto Fabrika', sector: 'Otomotiv' },
-  { symbol: 'TCELL', name: 'Turkcell İletişim', sector: 'Telekomünikasyon' },
-  { symbol: 'TTKOM', name: 'Türk Telekom', sector: 'Telekomünikasyon' },
-  { symbol: 'SISE', name: 'Şişecam', sector: 'Cam & Sanayi' },
-  { symbol: 'PGSUS', name: 'Pegasus Hava Taşımacılığı', sector: 'Havacılık & Ulaştırma' },
-  { symbol: 'ASTOR', name: 'Astor Enerji', sector: 'Enerji Ekipmanları' },
-  { symbol: 'ARCLK', name: 'Arçelik', sector: 'Dayanıklı Tüketim' },
-  { symbol: 'MGROS', name: 'Migros Ticaret', sector: 'Perakende' },
-  { symbol: 'TAVHL', name: 'TAV Havalimanları', sector: 'Havacılık & Ulaştırma' },
-  { symbol: 'ENKAI', name: 'Enka İnşaat', sector: 'İnşaat & Enerji' },
-  { symbol: 'PETKM', name: 'Petkim Petrokimya', sector: 'Petrokimya' },
-  { symbol: 'SASA', name: 'Sasa Polyester', sector: 'Kimya & Tekstil' },
-  { symbol: 'HEKTS', name: 'Hektaş Ticaret', sector: 'Tarım & Kimya' },
-  { symbol: 'GUBRF', name: 'Gübre Fabrikaları', sector: 'Tarım & Kimya' },
-  { symbol: 'KOZAL', name: 'Koza Altın İşletmeleri', sector: 'Madencilik' },
-  { symbol: 'DOAS', name: 'Doğuş Otomotiv', sector: 'Otomotiv' },
-  { symbol: 'ALARK', name: 'Alarko Holding', sector: 'Holding & Enerji' },
-  { symbol: 'KONTR', name: 'Kontrolmatik Teknoloji', sector: 'Teknoloji & Enerji' },
-  { symbol: 'EKGYO', name: 'Emlak Konut GYO', sector: 'Gayrimenkul GYO' },
-  { symbol: 'AEFES', name: 'Anadolu Efes', sector: 'Gıda & İçecek' },
-  { symbol: 'CCOLA', name: 'Coca-Cola İçecek', sector: 'Gıda & İçecek' },
-  { symbol: 'ULKER', name: 'Ülker Bisküvi', sector: 'Gıda & İçecek' },
-  { symbol: 'SOKM', name: 'Şok Marketler', sector: 'Perakende' },
-  { symbol: 'HALKB', name: 'Halkbank', sector: 'Bankacılık' },
-  { symbol: 'VAKBN', name: 'VakıfBank', sector: 'Bankacılık' },
-  { symbol: 'KRDMD', name: 'Kardemir (D)', sector: 'Demir Çelik' },
-  { symbol: 'ODAS', name: 'Odaş Elektrik', sector: 'Elektrik & Enerji' },
-  { symbol: 'VESTL', name: 'Vestel Elektronik', sector: 'Dayanıklı Tüketim' },
-  { symbol: 'AGHOL', name: 'Anadolu Grubu Holding', sector: 'Holding & Yatırım' },
-  { symbol: 'AKFYE', name: 'Akfen Yenilenebilir Enerji', sector: 'Yenilenebilir Enerji' },
-  { symbol: 'AKSA', name: 'Aksa Akrilik', sector: 'Kimya & Elyaf' },
-  { symbol: 'AKSEN', name: 'Aksa Enerji', sector: 'Elektrik & Enerji' },
-  { symbol: 'ALBRK', name: 'Albaraka Türk', sector: 'Katılım Bankacılığı' },
-  { symbol: 'ALGYO', name: 'Alarko GYO', sector: 'Gayrimenkul GYO' },
-  { symbol: 'ANSGR', name: 'Anadolu Sigorta', sector: 'Sigortacılık' },
-  { symbol: 'AYGAZ', name: 'Aygaz', sector: 'LPG & Enerji' },
-  { symbol: 'BERA', name: 'Bera Holding', sector: 'Holding & Yatırım' },
-  { symbol: 'BIOEN', name: 'Biotrend Çevre ve Enerji', sector: 'Biyoenerji' },
-  { symbol: 'BRSAN', name: 'Borusan Boru Sanayi', sector: 'Çelik Boru & Sanayi' },
-  { symbol: 'BUCIM', name: 'Bursa Çimento', sector: 'Çimento & Yapı' },
-  { symbol: 'CANTE', name: 'Çan2 Termik', sector: 'Elektrik & Enerji' },
-  { symbol: 'CIMSA', name: 'Çimsa Çimento', sector: 'Çimento & Yapı' },
-  { symbol: 'CMENT', name: 'Çimentaş', sector: 'Çimento & Yapı' },
-  { symbol: 'CWENE', name: 'CW Enerji', sector: 'Güneş Enerjisi' },
-  { symbol: 'DOHOL', name: 'Doğan Holding', sector: 'Holding & Yatırım' },
-  { symbol: 'ECILC', name: 'Eczacıbaşı İlaç', sector: 'İlaç & Sağlık' },
-  { symbol: 'EGEEN', name: 'Ege Endüstri', sector: 'Otomotiv Yan Sanayi' },
-  { symbol: 'ENJSA', name: 'Enerjisa Enerji', sector: 'Elektrik Dağıtım' },
-  { symbol: 'EUPWR', name: 'Europower Enerji', sector: 'Elektrik Ekipmanları' },
-  { symbol: 'GENIL', name: 'Gen İlaç', sector: 'İlaç & Biyoteknoloji' },
-  { symbol: 'GESAN', name: 'Girişim Elektrik', sector: 'Elektrik Mühendislik' },
-  { symbol: 'GOLTS', name: 'Göltaş Çimento', sector: 'Çimento & Yapı' },
-  { symbol: 'GWIND', name: 'Galata Wind Enerji', sector: 'Rüzgar & Güneş' },
-  { symbol: 'IPEKE', name: 'İpek Doğal Enerji', sector: 'Petrol & Gaz' },
-  { symbol: 'ISGYO', name: 'İş GYO', sector: 'Gayrimenkul GYO' },
-  { symbol: 'ISMEN', name: 'İş Yatırım Menkul', sector: 'Aracı Kurum & Finans' },
-  { symbol: 'KARSN', name: 'Karsan Otomotiv', sector: 'Otomotiv & Toplu Taşıma' },
-  { symbol: 'KAYSE', name: 'Kayseri Şeker', sector: 'Gıda & Şeker' },
-  { symbol: 'KCAER', name: 'Kocaer Çelik', sector: 'Demir Çelik Profil' },
-  { symbol: 'KORDS', name: 'Kordsa Teknik Tekstil', sector: 'Teknik Tekstil & Kompozit' },
-  { symbol: 'KOZAA', name: 'Koza Madencilik', sector: 'Madencilik' },
-  { symbol: 'KMPUR', name: 'Kimteks Poliüretan', sector: 'Poliüretan & Kimya' },
-  { symbol: 'KOTON', name: 'Koton Mağazacılık', sector: 'Tekstil & Mağazacılık' },
-  { symbol: 'LKMNH', name: 'Lokman Hekim Sağlık', sector: 'Sağlık Hizmetleri' },
-  { symbol: 'LOGO', name: 'Logo Yazılım', sector: 'Yazılım & Bilişim' },
-  { symbol: 'MAVI', name: 'Mavi Giyim', sector: 'Tekstil & Hazır Giyim' },
-  { symbol: 'MIATK', name: 'Mia Teknoloji', sector: 'Bilişim & Yazılım' },
-  { symbol: 'MPARK', name: 'MLP Sağlık (Medical Park)', sector: 'Sağlık Hizmetleri' },
-  { symbol: 'MTRKS', name: 'Matriks Bilgi Dağıtım', sector: 'Finansal Veri & Bilişim' },
-  { symbol: 'OTKAR', name: 'Otokar', sector: 'Savunma Sanayi & Otomotiv' },
-  { symbol: 'OYAKC', name: 'Oyak Çimento', sector: 'Çimento & Yapı' },
-  { symbol: 'PENTA', name: 'Penta Teknoloji', sector: 'Teknoloji Dağıtım' },
-  { symbol: 'QUAGR', name: 'Qua Granite', sector: 'Seramik & Yapı' },
-  { symbol: 'REEDR', name: 'Reeder Teknoloji', sector: 'Elektronik & Akıllı Cihaz' },
-  { symbol: 'SKBNK', name: 'Şekerbank', sector: 'Bankacılık' },
-  { symbol: 'SMRTG', name: 'Smart Güneş Enerjisi', sector: 'Güneş Enerjisi' },
-  { symbol: 'TABGD', name: 'TAB Gıda (Burger King vb.)', sector: 'Hızlı Servis Restoran' },
-  { symbol: 'TATEN', name: 'Tatlıpınar Enerji', sector: 'Yenilenebilir Enerji' },
-  { symbol: 'TMSN', name: 'Tümosan Motor', sector: 'Traktör & Dizel Motor' },
-  { symbol: 'TRGYO', name: 'Torunlar GYO', sector: 'Gayrimenkul GYO' },
-  { symbol: 'TSKB', name: 'TSKB Sınai Kalkınma Bankası', sector: 'Kalkınma Bankacılığı' },
-  { symbol: 'TUKAS', name: 'Tukaş Gıda', sector: 'Konserve & Gıda' },
-  { symbol: 'TURSG', name: 'Türkiye Sigorta', sector: 'Sigortacılık' },
-  { symbol: 'VAKKO', name: 'Vakko Tekstil', sector: 'Lüks Hazır Giyim' },
-  { symbol: 'VESBE', name: 'Vestel Beyaz Eşya', sector: 'Beyaz Eşya & İhracat' },
-  { symbol: 'YYLGD', name: 'Yayla Gıda', sector: 'Gıda & Bakliyat' },
-  { symbol: 'KARTN', name: 'Kartonsan', sector: 'Ambalaj & Kağıt' },
-  { symbol: 'ZOREN', name: 'Zorlu Enerji', sector: 'Elektrik & Jeotermal' },
+  {"symbol":"ASELS","name":"ASELSAN ELEKTRONİK SANAYİ VE TİCARET A.Ş.","sector":"Electronic Technology"},
+  {"symbol":"AKBNK","name":"AKBANK T.A.Ş.","sector":"Finance"},
+  {"symbol":"TUPRS","name":"TÜPRAŞ-TÜRKİYE PETROL RAFİNERİLERİ A.Ş.","sector":"Energy Minerals"},
+  {"symbol":"ASTOR","name":"ASTOR ENERJİ A.Ş.","sector":"Producer Manufacturing"},
+  {"symbol":"THYAO","name":"TÜRK HAVA YOLLARI A.O.","sector":"Transportation"},
+  {"symbol":"YKBNK","name":"YAPI VE KREDİ BANKASI A.Ş.","sector":"Finance"},
+  {"symbol":"BIMAS","name":"BİM BİRLEŞİK MAĞAZALAR A.Ş.","sector":"Retail Trade"},
+  {"symbol":"TRALT","name":"Turk Altin Isletmeleri A.S.","sector":"Non-Energy Minerals"},
+  {"symbol":"ISCTR","name":"TÜRKİYE İŞ BANKASI A.Ş.","sector":"Finance"},
+  {"symbol":"KCHOL","name":"KOÇ HOLDİNG A.Ş.","sector":"Energy Minerals"},
+  {"symbol":"EREGL","name":"EREĞLİ DEMİR VE ÇELİK FABRİKALARI T.A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"GARAN","name":"TÜRKİYE GARANTİ BANKASI A.Ş.","sector":"Finance"},
+  {"symbol":"HEDEF","name":"HEDEF HOLDİNG A.Ş.","sector":"Finance"},
+  {"symbol":"KTLEV","name":"KATILIMEVIM TASARRUF FINANSMAN A.S.","sector":"Finance"},
+  {"symbol":"SAHOL","name":"HACI ÖMER SABANCI HOLDİNG A.Ş.","sector":"Finance"},
+  {"symbol":"EKGYO","name":"EMLAK KONUT GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"TTKOM","name":"TÜRK TELEKOMÜNİKASYON A.Ş.","sector":"Communications"},
+  {"symbol":"TAVHL","name":"TAV HAVALİMANLARI HOLDİNG A.Ş.","sector":"Transportation"},
+  {"symbol":"TCELL","name":"TURKCELL İLETİŞİM HİZMETLERİ A.Ş.","sector":"Communications"},
+  {"symbol":"MGROS","name":"MİGROS TİCARET A.Ş.","sector":"Retail Trade"},
+  {"symbol":"PGSUS","name":"PEGASUS HAVA TAŞIMACILIĞI A.Ş.","sector":"Transportation"},
+  {"symbol":"TOASO","name":"TOFAŞ TÜRK OTOMOBİL FABRİKASI A.Ş.","sector":"Consumer Durables"},
+  {"symbol":"SASA","name":"SASA POLYESTER SANAYİ A.Ş.","sector":"Process Industries"},
+  {"symbol":"ALTIN","name":"DARPHANE ALTIN SERTİFİKASI","sector":"BIST Hisse"},
+  {"symbol":"FROTO","name":"FORD OTOMOTİV SANAYİ A.Ş.","sector":"Consumer Durables"},
+  {"symbol":"BRSAN","name":"BORUSAN MANNESMANN BORU SANAYİ VE TİCARET A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"SISE","name":"TÜRKİYE ŞİŞE VE CAM FABRİKALARI A.Ş.","sector":"Consumer Durables"},
+  {"symbol":"PETKM","name":"PETKİM PETROKİMYA HOLDİNG A.Ş.","sector":"Process Industries"},
+  {"symbol":"VAKBN","name":"TÜRKİYE VAKIFLAR BANKASI T.A.O.","sector":"Finance"},
+  {"symbol":"KRDMD","name":"KARDEMİR KARABÜK DEMİR ÇELİK SANAYİ VE TİCARET A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"PASEU","name":"Pasifik Eurasia Lojistik dis Ticaret AS","sector":"Transportation"},
+  {"symbol":"GUBRF","name":"GÜBRE FABRİKALARI T.A.Ş.","sector":"Process Industries"},
+  {"symbol":"SARAE","name":"SA-RA Enerji Insaat Ticaret ve Sanayi A.S.","sector":"Producer Manufacturing"},
+  {"symbol":"ODINE","name":"Odine Solutions Teknoloji Ticaret ve Sanayi AS","sector":"Technology Services"},
+  {"symbol":"KARCL","name":"Kardemir Celik Sanayi AS","sector":"Non-Energy Minerals"},
+  {"symbol":"TRMET","name":"TR Anadolu Metal Madencilik Isletmeleri Anonim Sirketi","sector":"Non-Energy Minerals"},
+  {"symbol":"CITAS","name":"Citlekci Magazacilik Gida AS","sector":"Retail Trade"},
+  {"symbol":"ENKAI","name":"ENKA İNŞAAT VE SANAYİ A.Ş.","sector":"Industrial Services"},
+  {"symbol":"QUAGR","name":"QUA GRANITE HAYAL YAPI VE ÜRNLERİ SANAYİ TİCARET A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"HALKB","name":"TÜRKİYE HALK BANKASI A.Ş.","sector":"Finance"},
+  {"symbol":"SELEC","name":"SELÇUK ECZA DEPOSU TİCARET VE SANAYİ A.Ş.","sector":"Distribution Services"},
+  {"symbol":"EFOR","name":"Efor Yatirim Sanayi Ticaret A.S.","sector":"Consumer Non-Durables"},
+  {"symbol":"EUPWR","name":"EUROPOWER ENERJİ VE OTOMASYON TEKNOLOJİLERİ SANAYİ TİCARET A.Ş.","sector":"Producer Manufacturing"},
+  {"symbol":"CWENE","name":"CW ENERJİ MÜHENDİSLİK TİCARET VE SANAYİ A.Ş.","sector":"Electronic Technology"},
+  {"symbol":"AEFES","name":"ANADOLU EFES BİRACILIK VE MALT SANAYİİ A.Ş.","sector":"Consumer Non-Durables"},
+  {"symbol":"CVKMD","name":"CVK MADEN İŞLETMELERİ SANAYİ VE TİCARET A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"TKFEN","name":"TEKFEN HOLDİNG A.Ş.","sector":"Industrial Services"},
+  {"symbol":"TCKRC","name":"Kirac Galvaniz Telekominikasyon Metal Makine Insaat Elektrik Sanayi Ve Ticaret AS","sector":"Producer Manufacturing"},
+  {"symbol":"KGYO","name":"KORAY GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"ISVEA","name":"Isvea Seramik ve Banyo Urunleri Sanayi A.S.","sector":"Producer Manufacturing"},
+  {"symbol":"IEYHO","name":"IŞIKLAR ENERJİ VE YAPI HOLDİNG A.Ş.","sector":"Process Industries"},
+  {"symbol":"BLUME","name":"Blume Metal Kimya Anonim Sirketi","sector":"Consumer Services"},
+  {"symbol":"ENERY","name":"Enerya Enerji A.S.","sector":"Utilities"},
+  {"symbol":"AYGAZ","name":"AYGAZ A.Ş.","sector":"Utilities"},
+  {"symbol":"BAHKM","name":"Bahadir Kimya Sanayi Ve Ticaret Anonim Sirketi","sector":"Process Industries"},
+  {"symbol":"BTCIM","name":"BATIÇİM BATI ANADOLU ÇİMENTO SANAYİİ A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"INFO","name":"İNFO YATIRIM MENKUL DEĞERLER A.Ş.","sector":"Finance"},
+  {"symbol":"GZNMI","name":"GEZİNOMİ SEYAHAT TURİZM TİCARET A.Ş.","sector":"Consumer Services"},
+  {"symbol":"AKSEN","name":"AKSA ENERJİ ÜRETİM A.Ş.","sector":"Utilities"},
+  {"symbol":"ALARK","name":"ALARKO HOLDİNG A.Ş.","sector":"Finance"},
+  {"symbol":"HDFGS","name":"HEDEF GİRİŞİM SERMAYESİ YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"HRKET","name":"Hareket Proje Tasimaciligi ve Yuk Muhendisligi AS","sector":"Transportation"},
+  {"symbol":"BETAE","name":"Beta Enerji ve Teknoloji AS","sector":"Producer Manufacturing"},
+  {"symbol":"CCOLA","name":"COCA-COLA İÇECEK A.Ş.","sector":"Consumer Non-Durables"},
+  {"symbol":"YEOTK","name":"YEO TEKNOLOJİ ENERJİ VE ENDÜSTRİ A.Ş.","sector":"Utilities"},
+  {"symbol":"SOKM","name":"ŞOK MARKETLER TİCARET A.Ş.","sector":"Retail Trade"},
+  {"symbol":"ENJSA","name":"ENERJİSA ENERJİ A.Ş.","sector":"Utilities"},
+  {"symbol":"DSTKF","name":"DESTEK FAKTORİNG A.Ş.","sector":"Finance"},
+  {"symbol":"TURSG","name":"TÜRKİYE SİGORTA A.Ş.","sector":"Finance"},
+  {"symbol":"GESAN","name":"GİRİŞİM ELEKTRİK SANAYİ TAAHHÜT VE TİCARET A.Ş.","sector":"Electronic Technology"},
+  {"symbol":"KUYAS","name":"KUYAŞ YATIRIM A.Ş.","sector":"Finance"},
+  {"symbol":"BSOKE","name":"BATISÖKE SÖKE ÇİMENTO SANAYİİ T.A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"SMART","name":"SMARTİKS YAZILIM A.Ş.","sector":"Technology Services"},
+  {"symbol":"HEKTS","name":"HEKTAŞ TİCARET T.A.Ş.","sector":"Process Industries"},
+  {"symbol":"SDTTR","name":"SDT UZAY VE SAVUNMA TEKNOLOJİLERİ A.Ş.","sector":"Electronic Technology"},
+  {"symbol":"TKNKA","name":"Teknika Plast Teknik Kalip Plastik Sanayi Ve Ticaret Anonim Sirketi","sector":"Producer Manufacturing"},
+  {"symbol":"AYDEM","name":"AYDEM YENİLENEBİLİR ENERJİ A.Ş.","sector":"Utilities"},
+  {"symbol":"ALTNY","name":"Altinay Savunma Teknolojileri A.S.","sector":"Electronic Technology"},
+  {"symbol":"GLRMK","name":"Gulermak Agir Sanayi Insaat Ve Taahhut A.S.","sector":"Industrial Services"},
+  {"symbol":"ANELE","name":"ANEL ELEKTRİK PROJE TAAHHÜT VE TİCARET A.Ş.","sector":"Industrial Services"},
+  {"symbol":"MAGEN","name":"MARGÜN ENERJİ ÜRETİM SANAYİ VE TİCARET A.Ş.","sector":"Utilities"},
+  {"symbol":"DOHOL","name":"DOĞAN ŞİRKETLER GRUBU HOLDİNG A.Ş.","sector":"Retail Trade"},
+  {"symbol":"BIENY","name":"BİEN YAPI ÜRÜNLERİ SANAYİ TURİZM VE TİCARET A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"MIATK","name":"MİA TEKNOLOJİ A.Ş.","sector":"Technology Services"},
+  {"symbol":"BINHO","name":"1000 Yatirimlar Holding AS","sector":"Technology Services"},
+  {"symbol":"NETCD","name":"Netcad Yazilim A.S.","sector":"Technology Services"},
+  {"symbol":"ARDYZ","name":"ARD GRUP BİLİŞİM TEKNOLOJİLERİ A.Ş.","sector":"Technology Services"},
+  {"symbol":"ULKER","name":"ÜLKER BİSKÜVİ SANAYİ A.Ş.","sector":"Consumer Non-Durables"},
+  {"symbol":"AKFIS","name":"Akfen insaat Turizm ve Ticaret AS","sector":"Industrial Services"},
+  {"symbol":"HUNER","name":"HUN YENİLENEBİLİR ENERJİ ÜRETİM A.Ş.","sector":"Utilities"},
+  {"symbol":"OYAKC","name":"OYAK ÇİMENTO FABRİKALARI A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"CIMSA","name":"ÇİMSA ÇİMENTO SANAYİ VE TİCARET A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"TMPOL","name":"TEMAPOL POLİMER PLASTİK VE İNŞAAT SANAYİ TİCARET A.Ş.","sector":"Process Industries"},
+  {"symbol":"MPARK","name":"MLP SAĞLIK HİZMETLERİ A.Ş.","sector":"Health Services"},
+  {"symbol":"LIDER","name":"LDR TURİZM A.Ş.","sector":"Finance"},
+  {"symbol":"KLRHO","name":"KİLER HOLDİNG A.Ş.","sector":"Consumer Non-Durables"},
+  {"symbol":"MCARD","name":"Metropal Kurumsal Hizmetler A.S.","sector":"Commercial Services"},
+  {"symbol":"DOAS","name":"DOĞUŞ OTOMOTİV SERVİS VE TİCARET A.Ş.","sector":"Retail Trade"},
+  {"symbol":"MAVI","name":"MAVİ GİYİM SANAYİ VE TİCARET A.Ş.","sector":"Consumer Non-Durables"},
+  {"symbol":"OZATD","name":"OZATA DENIZCILIK SANAYI VE TICARET AS","sector":"Producer Manufacturing"},
+  {"symbol":"AKSA","name":"AKSA AKRİLİK KİMYA SANAYİİ A.Ş.","sector":"Process Industries"},
+  {"symbol":"CEMZY","name":"CEM ZEYTIN ANONIM SIRKETI","sector":"Consumer Non-Durables"},
+  {"symbol":"GENIL","name":"GEN İLAÇ VE SAĞLIK ÜRÜNLERİ SANAYİ VE TİCARET A.Ş.","sector":"Health Technology"},
+  {"symbol":"BULGS","name":"Bulls Girisim Sermayesi Yatirim Ortakligi Anonim Sirketi","sector":"Finance"},
+  {"symbol":"FZLGY","name":"FUZUL GAYRIMENKUL YATIRIM ORTAKLIGI A.S.","sector":"Consumer Durables"},
+  {"symbol":"AHGAZ","name":"AHLATCI DOĞAL GAZ DAĞITIM ENERJİ VE YATIRIM A.Ş.","sector":"Utilities"},
+  {"symbol":"SEGMN","name":"Segmen Kardesler Gida Uretim ve Ambalaj Sanayi AS","sector":"Consumer Non-Durables"},
+  {"symbol":"PRDGS","name":"PARDUS GİRİŞİM SERMAYESİ YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"CRFSA","name":"CARREFOURSA CARREFOUR SABANCI TİCARET MERKEZİ A.Ş.","sector":"Retail Trade"},
+  {"symbol":"SKBNK","name":"ŞEKERBANK T.A.Ş.","sector":"Finance"},
+  {"symbol":"RYSAS","name":"REYSAŞ TAŞIMACILIK VE LOJİSTİK TİCARET A.Ş.","sector":"Transportation"},
+  {"symbol":"GRTHO","name":"Grainturk Holding A.S.","sector":"Distribution Services"},
+  {"symbol":"PATEK","name":"Pasifik Teknoloji AS","sector":"Technology Services"},
+  {"symbol":"EGGUB","name":"EGE GÜBRE SANAYİİ A.Ş.","sector":"Process Industries"},
+  {"symbol":"DOFRB","name":"DOF Robotik Sanayi Anonim Sirketi","sector":"Producer Manufacturing"},
+  {"symbol":"TEHOL","name":"Tera Yatirim Teknoloji Holding A.S.","sector":"Finance"},
+  {"symbol":"ASUZU","name":"ANADOLU ISUZU OTOMOTİV SANAYİ VE TİCARET A.Ş.","sector":"Consumer Durables"},
+  {"symbol":"DMRGD","name":"DMR Unlu Mamuller Uretim Gida Toptan Perakende Ihracat A.S.","sector":"Consumer Non-Durables"},
+  {"symbol":"RGYAS","name":"RÖNESANS GAYRİMENKUL YATIRIM A.Ş.","sector":"Finance"},
+  {"symbol":"ETILR","name":"ETİLER GIDA VE TİCARİ YATIRIMLAR SANAYİ VE TİCARET A.Ş.","sector":"Consumer Services"},
+  {"symbol":"KNFRT","name":"KONFRUT GIDA SANAYİ VE TİCARET A.Ş.","sector":"Consumer Non-Durables"},
+  {"symbol":"GEREL","name":"GERSAN ELEKTRİK TİCARET VE SANAYİ A.Ş.","sector":"Producer Manufacturing"},
+  {"symbol":"AKENR","name":"AKENERJİ ELEKTRİK ÜRETİM A.Ş.","sector":"Utilities"},
+  {"symbol":"KRDMB","name":"KARDEMİR KARABÜK DEMİR ÇELİK SANAYİ VE TİCARET A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"ALBRK","name":"ALBARAKA TÜRK KATILIM BANKASI A.Ş.","sector":"Finance"},
+  {"symbol":"LYDHO","name":"Lydia Holding A.S.","sector":"Utilities"},
+  {"symbol":"KCAER","name":"KOCAER ÇELİK SANAYİ VE TİCARET A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"TUKAS","name":"TUKAŞ GIDA SANAYİ VE TİCARET A.Ş.","sector":"Consumer Non-Durables"},
+  {"symbol":"BIGTK","name":"Big Medya Teknoloji A.S.","sector":"Consumer Services"},
+  {"symbol":"NETGL","name":"Net Global Endustriyel Yatirimlar A.S.","sector":"Producer Manufacturing"},
+  {"symbol":"TSKB","name":"TÜRKİYE SINAİ KALKINMA BANKASI A.Ş.","sector":"Finance"},
+  {"symbol":"BINBN","name":"Bin Ulasim Ve Akilli Sehir Teknolojileri AS","sector":"Commercial Services"},
+  {"symbol":"KATMR","name":"KATMERCİLER ARAÇ ÜSTÜ EKİPMAN SANAYİ VE TİCARET A.Ş.","sector":"Producer Manufacturing"},
+  {"symbol":"METRO","name":"METRO TİCARİ VE MALİ YATIRIMLAR HOLDİNG A.Ş.","sector":"Consumer Non-Durables"},
+  {"symbol":"MOPAS","name":"Mopas Marketcilik Gida Sanayi Ve Ticaret A.S.","sector":"Retail Trade"},
+  {"symbol":"KBORU","name":"Kuzey Boru A.S.","sector":"Producer Manufacturing"},
+  {"symbol":"MARTI","name":"MARTI OTEL İŞLETMELERİ A.Ş.","sector":"Consumer Services"},
+  {"symbol":"ORGE","name":"ORGE ENERJİ ELEKTRİK TAAHHÜT A.Ş.","sector":"Industrial Services"},
+  {"symbol":"ARMGD","name":"Armada Gida Ticaret ve Sanayi Anonim Sirketi","sector":"Consumer Non-Durables"},
+  {"symbol":"SSAAT","name":"Saat ve Saat Sanayi ve Ticaret A.S.","sector":"Consumer Durables"},
+  {"symbol":"MEGMT","name":"Mega Metal Sanayi Ve Ticaret A.S.","sector":"Non-Energy Minerals"},
+  {"symbol":"USHOL","name":"US Yatirim Holding A.S.","sector":"Distribution Services"},
+  {"symbol":"VEYAS","name":"Turker Vangolu Enerji Yatirim A.S.","sector":"Utilities"},
+  {"symbol":"ARCLK","name":"ARÇELİK A.Ş.","sector":"Consumer Durables"},
+  {"symbol":"LYDYE","name":"Lydia Yesil Enerji kaynaklari A.S.","sector":"Consumer Non-Durables"},
+  {"symbol":"ECILC","name":"EİS ECZACIBAŞI İLAÇ SINAİ VE FİNANSAL YATIRIMLAR SANAYİ VE TİCARET A.Ş.","sector":"Health Technology"},
+  {"symbol":"ISMEN","name":"İŞ YATIRIM MENKUL DEĞERLER A.Ş.","sector":"Finance"},
+  {"symbol":"KPEKS","name":"Kapeks Kimya Sanayi AS","sector":"Process Industries"},
+  {"symbol":"AKFYE","name":"AKFEN YENİLENEBİLİR ENERJİ A.Ş.","sector":"Utilities"},
+  {"symbol":"KRGYO","name":"KÖRFEZ GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"DAPGM","name":"DAP GAYRİMENKUL GELİŞTİRME A.Ş.","sector":"Finance"},
+  {"symbol":"ISKPL","name":"IŞIK PLASTİK SANAYİ VE DIŞ TİCARET PAZARLAMA A.Ş.","sector":"Producer Manufacturing"},
+  {"symbol":"TRENJ","name":"TR Dogal Enerji Kaynaklari Arastirma ve Uretim Anonim Sirketi","sector":"Energy Minerals"},
+  {"symbol":"IHLGM","name":"İHLAS GAYRİMENKUL PROJE GELİŞTİRME VE TİCARET A.Ş.","sector":"Finance"},
+  {"symbol":"EKIM","name":"EKİM TURİZM TİCARET VE SANAYİ A.Ş.","sector":"Finance"},
+  {"symbol":"EMPAE","name":"Empa Elektronik Sanayi ve Ticaret A.S.","sector":"Electronic Technology"},
+  {"symbol":"INTET","name":"Intetra Teknoloji ve Bilisim Hizmetleri AS","sector":"Electronic Technology"},
+  {"symbol":"TRCAS","name":"TURCAS PETROL A.Ş.","sector":"Utilities"},
+  {"symbol":"HKTM","name":"HİDROPAR HAREKET KONTROL TEKNOLOJİLERİ MERKEZİ SANAYİ VE TİCARET A.Ş.","sector":"Producer Manufacturing"},
+  {"symbol":"DZGYO","name":"DENİZ GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"KARTN","name":"KARTONSAN KARTON SANAYİ VE TİCARET A.Ş.","sector":"Process Industries"},
+  {"symbol":"AKHAN","name":"Akhan Un Fabrikasi Ve Tarim Urunleri Gida Sanayi Ticaret Anonim Sirketi","sector":"Process Industries"},
+  {"symbol":"METEN","name":"METGUN Enerji Yatirimlari A.S.","sector":"Utilities"},
+  {"symbol":"PSGYO","name":"PASİFİK GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"EGEEN","name":"EGE ENDÜSTRİ VE TİCARET A.Ş.","sector":"Producer Manufacturing"},
+  {"symbol":"ODAS","name":"ODAŞ ELEKTRİK ÜRETİM SANAYİ TİCARET A.Ş.","sector":"Utilities"},
+  {"symbol":"KFEIN","name":"KAFEİN YAZILIM HİZMETLERİ TİCARET A.Ş.","sector":"Technology Services"},
+  {"symbol":"GMTAS","name":"GİMAT MAĞAZACILIK SANAYİ VE TİCARET A.Ş.","sector":"Retail Trade"},
+  {"symbol":"ORZAX","name":"Orzaks Ilac ve Kimya Sanayi Ticaret A.S.","sector":"Health Technology"},
+  {"symbol":"SOHOE","name":"Soho Giyim ve Enerji A.S.","sector":"Utilities"},
+  {"symbol":"ANSGR","name":"ANADOLU ANONİM TÜRK SİGORTA ŞİRKETİ","sector":"Finance"},
+  {"symbol":"PKENT","name":"PETROKENT TURİZM A.Ş.","sector":"Consumer Services"},
+  {"symbol":"ANHYT","name":"ANADOLU HAYAT EMEKLİLİK A.Ş.","sector":"Finance"},
+  {"symbol":"SVGYO","name":"Savur Gayrimenkul Yatirim Ortakligi A.S","sector":"Finance"},
+  {"symbol":"ZERGY","name":"Zeray Gayrimenkul Yatirim Ortakligi AS","sector":"Finance"},
+  {"symbol":"RYGYO","name":"REYSAŞ GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"BALSU","name":"Balsu Gida Sanayi ve Ticaret Anonim Sirketi","sector":"Consumer Non-Durables"},
+  {"symbol":"ATATP","name":"ATP YAZILIM VE TEKNOLOJİ A.Ş.","sector":"Technology Services"},
+  {"symbol":"VESTL","name":"VESTEL ELEKTRONİK SANAYİ VE TİCARET A.Ş.","sector":"Consumer Durables"},
+  {"symbol":"BURCE","name":"BURÇELİK BURSA ÇELİK DÖKÜM SANAYİİ A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"IZFAS","name":"İZMİR FIRÇA SANAYİ VE TİCARET A.Ş.","sector":"Producer Manufacturing"},
+  {"symbol":"FENER","name":"FENERBAHÇE FUTBOL A.Ş.","sector":"Consumer Services"},
+  {"symbol":"A1CAP","name":"A1 Capital Yatitim Menkul Degerler A.S.","sector":"Finance"},
+  {"symbol":"GLYHO","name":"GLOBAL YATIRIM HOLDİNG A.Ş.","sector":"Finance"},
+  {"symbol":"ZGYO","name":"Z Gayrimenkul Yatirim Ortakligi A.S.","sector":"Finance"},
+  {"symbol":"ONCSM","name":"ONCOSEM ONKOLOJİK SİSTEMLER SANAYİ VE TİCARET A.Ş.","sector":"Health Technology"},
+  {"symbol":"BJKAS","name":"BEŞİKTAŞ FUTBOL YATIRIMLARI SANAYİ VE TİCARET A.Ş.","sector":"Consumer Services"},
+  {"symbol":"GRSEL","name":"GÜR-SEL TURİZM TAŞIMACILIK VE SERVİS TİCARET A.Ş.","sector":"Consumer Services"},
+  {"symbol":"CGCAM","name":"Cagdas Cam Sanayi ve Ticaret AS","sector":"Consumer Durables"},
+  {"symbol":"BESTE","name":"Best Brands Grup Enerji Yatirim as","sector":"Utilities"},
+  {"symbol":"EGEGY","name":"Egeyapi Avrupa Gayrimenkul Yatirim Ortakligi A.S.","sector":"Finance"},
+  {"symbol":"OTKAR","name":"OTOKAR OTOMOTİV VE SAVUNMA SANAYİ A.Ş.","sector":"Consumer Durables"},
+  {"symbol":"BRYAT","name":"BORUSAN YATIRIM VE PAZARLAMA A.Ş.","sector":"Miscellaneous"},
+  {"symbol":"TRGYO","name":"TORUNLAR GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"UFUK","name":"UFUK YATIRIM YÖNETİM VE GAYRİMENKUL A.Ş.","sector":"Finance"},
+  {"symbol":"ENTRA","name":"IC Enterra Yenilenebilir Enerji AS","sector":"Utilities"},
+  {"symbol":"MOGAN","name":"Mogan Enerji Yatirim Holding","sector":"Utilities"},
+  {"symbol":"IHLAS","name":"İHLAS HOLDİNG A.Ş.","sector":"Finance"},
+  {"symbol":"TABGD","name":"TAB Gida Sanayi ve Ticaret A.S.","sector":"Consumer Services"},
+  {"symbol":"AGHOL","name":"AG ANADOLU GRUBU HOLDİNG A.Ş.","sector":"Consumer Non-Durables"},
+  {"symbol":"PAPIL","name":"PAPİLON SAVUNMA TEKNOLOJİ VE TİCARET A.Ş.","sector":"Electronic Technology"},
+  {"symbol":"GOLDA","name":"Golda Gida Sanayi ve Ticaret A.S.","sector":"Consumer Non-Durables"},
+  {"symbol":"ARSAN","name":"ARSAN TEKSTİL TİCARET VE SANAYİ A.Ş.","sector":"Process Industries"},
+  {"symbol":"RTALB","name":"RTA LABORATUVARLARI BİYOLOJİK ÜRÜNLER İLAÇ VE MAKİNE SANAYİ TİCARET A.Ş.","sector":"Health Technology"},
+  {"symbol":"BIGEN","name":"Birlesim Grup Enerji Yatirimlari AS","sector":"Utilities"},
+  {"symbol":"BERA","name":"BERA HOLDİNG A.Ş.","sector":"Producer Manufacturing"},
+  {"symbol":"FRIGO","name":"FRİGO-PAK GIDA MADDELERİ SANAYİ VE TİCARET A.Ş.","sector":"Consumer Non-Durables"},
+  {"symbol":"CELHA","name":"ÇELİK HALAT VE TEL SANAYİİ A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"GIPTA","name":"Gipta Ofis Kirtasiye ve Promosyon Urunleri Imalat Sanayi A.S.","sector":"Producer Manufacturing"},
+  {"symbol":"CANTE","name":"ÇAN2 TERMİK A.Ş.","sector":"Utilities"},
+  {"symbol":"KRDMA","name":"KARDEMİR KARABÜK DEMİR ÇELİK SANAYİ VE TİCARET A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"EDATA","name":"E-DATA TEKNOLOJİ PAZARLAMA A.Ş.","sector":"Commercial Services"},
+  {"symbol":"AGESA","name":"AGESA HAYAT VE EMEKLİLİK A.Ş.","sector":"Finance"},
+  {"symbol":"FONET","name":"FONET BİLGİ TEKNOLOJİLERİ A.Ş.","sector":"Technology Services"},
+  {"symbol":"ARENA","name":"ARENA BİLGİSAYAR SANAYİ VE TİCARET A.Ş.","sector":"Distribution Services"},
+  {"symbol":"MRGYO","name":"MARTI GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"MASFN","name":"Masfen Enerji AS","sector":"Industrial Services"},
+  {"symbol":"FORTE","name":"FORTE BILGI ILETISIM TEKNOLOJILERI VE SAVUNMA SANAYI A.S.","sector":"Technology Services"},
+  {"symbol":"ALKLC","name":"Altinkilic Gida ve Sut Sanayi Ticaret AS","sector":"Consumer Non-Durables"},
+  {"symbol":"LOGO","name":"LOGO YAZILIM SANAYİ VE TİCARET A.Ş.","sector":"Technology Services"},
+  {"symbol":"SNGYO","name":"SİNPAŞ GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"VBTYZ","name":"VBT YAZILIM A.Ş.","sector":"Technology Services"},
+  {"symbol":"KOCMT","name":"Koc Metalurji AS","sector":"Non-Energy Minerals"},
+  {"symbol":"ULUFA","name":"ULUSAL FAKTORİNG A.Ş.","sector":"Finance"},
+  {"symbol":"ATATR","name":"Ata Turizm Isletmecilik Tasimacilik Madencilik Kuyumculu","sector":"Consumer Services"},
+  {"symbol":"EPLAS","name":"EGEPLAST EGE PLASTİK TİCARET VE SANAYİ A.Ş.","sector":"Producer Manufacturing"},
+  {"symbol":"PKART","name":"PLASTİKKART AKILLI KART İLETİŞİM SİSTEMLERİ SANAYİ VE TİCARET A.Ş.","sector":"Commercial Services"},
+  {"symbol":"MEYSU","name":"Meysu Gida Sanayi Ve Ticaret A.S.","sector":"Consumer Non-Durables"},
+  {"symbol":"QUICK","name":"Quick Sigorta AS","sector":"Finance"},
+  {"symbol":"CATES","name":"Cates Elektrik Uretim Anonim Sirketi","sector":"Utilities"},
+  {"symbol":"BOBET","name":"BOĞAZİÇİ BETON SANAYİ VE TİCARET A.Ş.","sector":"Non-Energy Minerals"},
+  {"symbol":"BMSTL","name":"BMS BİRLEŞİK METAL SANAYİ VE TİCARET A.Ş.","sector":"Producer Manufacturing"},
+  {"symbol":"KAREL","name":"KAREL ELEKTRONİK SANAYİ VE TİCARET A.Ş.","sector":"Electronic Technology"},
+  {"symbol":"RUZYE","name":"Ruzy Madencilik Ve Enerji Yatirimlari Sanayi Ve Ticaret A.S.","sector":"Process Industries"},
+  {"symbol":"TATGD","name":"TAT GIDA SANAYİ A.Ş.","sector":"Consumer Non-Durables"},
+  {"symbol":"YUNSA","name":"YÜNSA YÜNLÜ SANAYİ VE TİCARET A.Ş.","sector":"Process Industries"},
+  {"symbol":"KORDS","name":"KORDSA TEKNİK TEKSTİL A.Ş.","sector":"Process Industries"},
+  {"symbol":"HLGYO","name":"HALK GAYRİMENKUL YATIRIM ORTAKLIĞI A.Ş.","sector":"Finance"},
+  {"symbol":"DUNYH","name":"Dunya Holding Anonim Sirketi","sector":"Consumer Non-Durables"},
+  {"symbol":"KARSN","name":"KARSAN OTOMOTİV SANAYİİ VE TİCARET A.Ş.","sector":"Producer Manufacturing"},
 ];
 
 const US_UNIVERSE = [
@@ -334,36 +474,40 @@ async function enrichWithYahooQuotes(stocks, market) {
   const symbols = stocks.map((s) => s.ticker).filter(Boolean);
   if (symbols.length === 0) return stocks;
 
-  const url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(
-    symbols.join(',')
-  )}&crumb=${encodeURIComponent(sess.crumb)}`;
-  const r = await httpRequestRaw(url, 9000, { Cookie: sess.cookie });
-  if (r.status !== 200 || !r.body) return stocks;
-
-  try {
-    const parsed = JSON.parse(r.body);
-    const rows = parsed?.quoteResponse?.result || [];
-    const bySym = new Map(rows.map((row) => [row.symbol, row]));
-    return stocks.map((st) => {
-      const q = bySym.get(st.ticker);
-      if (!q) return st;
-      return {
-        ...st,
-        marketCap: st.marketCap ?? (typeof q.marketCap === 'number' ? q.marketCap : null),
-        pe: st.pe ?? (typeof q.trailingPE === 'number' ? q.trailingPE : typeof q.forwardPE === 'number' ? q.forwardPE : null),
-        pb: st.pb ?? (typeof q.priceToBook === 'number' ? q.priceToBook : null),
-        dividendYield:
-          st.dividendYield ??
-          (typeof q.trailingAnnualDividendYield === 'number' && q.trailingAnnualDividendYield > 0
-            ? Number((q.trailingAnnualDividendYield * 100).toFixed(2))
-            : typeof q.dividendYield === 'number' && q.dividendYield > 0
-            ? Number(q.dividendYield.toFixed(2))
-            : null),
-      };
-    });
-  } catch {
-    return stocks;
+  const bySym = new Map();
+  for (let i = 0; i < symbols.length; i += 80) {
+    const chunk = symbols.slice(i, i + 80);
+    const url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(
+      chunk.join(',')
+    )}&crumb=${encodeURIComponent(sess.crumb)}`;
+    const r = await httpRequestRaw(url, 9000, { Cookie: sess.cookie });
+    if (r.status === 200 && r.body) {
+      try {
+        const parsed = JSON.parse(r.body);
+        const rows = parsed?.quoteResponse?.result || [];
+        for (const row of rows) bySym.set(row.symbol, row);
+      } catch {}
+    }
   }
+  if (bySym.size === 0) return stocks;
+
+  return stocks.map((st) => {
+    const q = bySym.get(st.ticker);
+    if (!q) return st;
+    return {
+      ...st,
+      marketCap: st.marketCap ?? (typeof q.marketCap === 'number' ? q.marketCap : null),
+      pe: st.pe ?? (typeof q.trailingPE === 'number' ? q.trailingPE : typeof q.forwardPE === 'number' ? q.forwardPE : null),
+      pb: st.pb ?? (typeof q.priceToBook === 'number' ? q.priceToBook : null),
+      dividendYield:
+        st.dividendYield ??
+        (typeof q.trailingAnnualDividendYield === 'number' && q.trailingAnnualDividendYield > 0
+          ? Number((q.trailingAnnualDividendYield * 100).toFixed(2))
+          : typeof q.dividendYield === 'number' && q.dividendYield > 0
+          ? Number(q.dividendYield.toFixed(2))
+          : null),
+    };
+  });
 }
 
 // --- QUANTITATIVE INDICATOR MATH FROM OHLCV ---
@@ -629,7 +773,7 @@ async function fetchYahooScreenerItem(entry, market) {
   const high52W = meta.fiftyTwoWeekHigh || Math.max(...highs);
   const low52W = meta.fiftyTwoWeekLow || Math.min(...lows);
 
-  return {
+  const stockRow = {
     ticker: yfSymbol,
     symbol: entry.symbol,
     name: entry.name || meta.shortName || meta.longName || entry.symbol,
@@ -679,9 +823,25 @@ async function fetchYahooScreenerItem(entry, market) {
     avgVolume10d: avgVol10d ? Math.round(avgVol10d) : null,
     perf3D: calcPerf(closes, 3),
   };
+
+  if (market === 'bist' && closes.length >= 22) {
+    const candles = closes.map((c, idx) => ({
+      open: opens[idx],
+      high: highs[idx],
+      low: lows[idx],
+      close: c,
+      volume: volumes[idx],
+    }));
+    const verified = evaluateCandlesBreakoutFeatures(candles, stockRow);
+    if (verified) {
+      stockRow.breakoutVerified = verified.breakoutVerified;
+    }
+  }
+
+  return stockRow;
 }
 
-async function fetchYahooScreenerFallback(market, cleanSearch) {
+export async function fetchYahooScreenerFallback(market, cleanSearch) {
   let baseList =
     market === 'bist'
       ? BIST_UNIVERSE
@@ -711,9 +871,9 @@ async function fetchYahooScreenerFallback(market, cleanSearch) {
     }
   }
 
-  // Concurrency 8 batched fetch
+  // Concurrency 24 batched fetch for fast Yahoo fallback
   const results = [];
-  const batchSize = 8;
+  const batchSize = 24;
   for (let i = 0; i < targets.length; i += batchSize) {
     const slice = targets.slice(i, i + batchSize);
     const chunk = await Promise.all(slice.map((entry) => fetchYahooScreenerItem(entry, market)));
@@ -1044,6 +1204,8 @@ export async function fetchLiveGoldMarket(force = false) {
   return result;
 }
 
+const INFLIGHT_SCREENER = new Map();
+
 export async function fetchStockScreener(market = 'bist', search = '', force = false) {
   const mkt = ['bist', 'us', 'crypto'].includes(market) ? market : 'bist';
   const cleanSearch = String(search || '').trim();
@@ -1054,6 +1216,12 @@ export async function fetchStockScreener(market = 'bist', search = '', force = f
   if (!force && cached && now < cached.expiresAt) {
     return cached.data;
   }
+
+  if (INFLIGHT_SCREENER.has(cacheKey)) {
+    return INFLIGHT_SCREENER.get(cacheKey);
+  }
+
+  const workPromise = (async () => {
 
   let endpoint = 'https://scanner.tradingview.com/turkey/scan';
   const filter = [];
@@ -1149,7 +1317,7 @@ export async function fetchStockScreener(market = 'bist', search = '', force = f
   }
 
   // Enrich top BIST technical breakout & dip-reversal candidates with real multi-day candle verification
-  if (mkt === 'bist' && !cleanSearch && stocks.length > 0) {
+  if (mkt === 'bist' && !cleanSearch && stocks.length > 0 && dataSource === 'tradingview') {
     try {
       await Promise.race([
         enrichBistBreakoutSetups(stocks),
@@ -1167,12 +1335,21 @@ export async function fetchStockScreener(market = 'bist', search = '', force = f
     updatedAt: new Date().toISOString(),
   };
 
+  const cacheTtlSec = stocks.length > 0 ? (dataSource === 'yahoo-quant' ? 120 : 45) : 10;
   SCREENER_CACHE.set(cacheKey, {
     data: result,
-    expiresAt: now + (stocks.length > 0 ? 45 : 10) * 1000,
+    expiresAt: Date.now() + cacheTtlSec * 1000,
   });
 
   return result;
+  })();
+
+  INFLIGHT_SCREENER.set(cacheKey, workPromise);
+  try {
+    return await workPromise;
+  } finally {
+    INFLIGHT_SCREENER.delete(cacheKey);
+  }
 }
 
 const BREAKOUT_VERIFY_CACHE = new Map();

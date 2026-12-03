@@ -1661,7 +1661,7 @@ TEMEL İLKE (ÇOK ÖNEMLİ):
 });
 
 // 5. Mobil ve Yerel Ağ Bağlantı Bilgisi (PWA Kurulumu için)
-const APP_VERSION = '2026.11.20.195';
+const APP_VERSION = '2026.11.20.196';
 
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -1766,6 +1766,14 @@ app.listen(PORT, '0.0.0.0', () => {
 
   // Start background periodic live score & bulletin sync (every 30 seconds)
   setInterval(runBulletinSync, 30 * 1000);
+
+  // Pre-warm BIST screener on startup & refresh in background so cloud users never hit cold delays
+  setTimeout(() => {
+    fetchStockScreener('bist', '', false).catch(() => {});
+  }, 2500);
+  setInterval(() => {
+    fetchStockScreener('bist', '', true).catch(() => {});
+  }, 105 * 1000);
 
   // Dual-port bridge: also serve on port 5173 if not in use (handles legacy bookmarks, PWA desktop shortcuts and browser tabs)
   if (String(PORT) !== '5173') {

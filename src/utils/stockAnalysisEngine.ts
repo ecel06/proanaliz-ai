@@ -589,7 +589,7 @@ export function detectTechnicalBreakoutSetup(
   quantContext?: TavanQuantContext
 ): TechnicalBreakoutInfo | null {
   const isMegaCap = Boolean(stock.marketCap && stock.marketCap > 65e9);
-  if (isMegaCap || changePct >= 9.4) return null;
+  if (isMegaCap || changePct >= 9.4 || changePct < -12) return null;
 
   const rsi = stock.rsi ?? 50;
   const rvol = stock.relativeVolume ?? null;
@@ -796,8 +796,8 @@ export function calculateTavanPotential(
   }
 
   // --- 1.5 TAVAN SERİSİ / ARDIŞIK TAVAN İVMESİ (KATMR Tipi Peş Peşe Tavan Koşusu) ---
-  const isNearCeilingClose = changePct >= 9.4;
-  if (isNearCeilingClose && !isLiveSession) {
+  const isNearCeilingClose = changePct >= 9.3;
+  if (isNearCeilingClose) {
     return {
       score: 92,
       isCandidate: true,
@@ -928,10 +928,10 @@ export function calculateTavanPotential(
 
   if (isLiveSession) {
     if (isMomentumLeader) {
-      score += 34;
+      score = Math.max(score + 34, 82);
       reasons.push(`Canlı seansta hacimli (+%${changePct.toFixed(2)}, ${rvol.toFixed(2)}x RVol) tavan koşusu`);
     } else if (changePct >= 2.5 && rvol >= 1.25) {
-      score += 20;
+      score += 24;
       reasons.push(`Günün tavanına doğru hacimli ivmelenme (+%${changePct.toFixed(2)})`);
     } else if (changePct <= 0 && !isDipGreenHammer) {
       score -= 20;
@@ -943,14 +943,17 @@ export function calculateTavanPotential(
   } else {
     // SEANS KAPALI / AKŞAM: YARININ TAVAN ADAYI SEÇİMİ
     if (isMomentumLeader) {
-      score += 34; // Güçlü hacimli (+5.5%..9.6%) kapanışlar ertesi gün %31+ tavan ve %90 +%2 potansiyel üretiyor!
+      score = Math.max(score + 34, 82); // Güçlü hacimli (+5.5%..9.6%) kapanışlar ertesi gün %31+ tavan ve %90 +%2 potansiyel üretiyor!
       reasons.push(`🔥 Hacimli Momentum Lideri: +%${changePct.toFixed(2)} prim, ${rvol.toFixed(2)}x hacim ve %${Math.round(closePos * 100)} tepe kapanışıyla devam potansiyeli.`);
     } else if (changePct >= 6.5 && !isNearCeilingClose && (closePos < 0.65 || rvol < 1.15)) {
       score -= 30;
       reasons.push(`⚠️ Zayıf Kapanış / Kâr Satışı Riski: +%${changePct.toFixed(2)} prim tepeden uzak (%${Math.round(closePos * 100)}) ve düşük hacimle kapandı.`);
     } else if (changePct >= 1.2 && changePct <= 4.5 && squeezeStatus === 'Daralma / Yay Eşiğinde' && rvol >= 1.35) {
-      score += 24;
+      score = Math.max(score + 24, 78);
       reasons.push(`🎯 Hacimli Sıkışma Kurulumu: +%${changePct.toFixed(2)} ve ${rvol.toFixed(2)}x RVol ile kırılım patlamasına hazır.`);
+    } else if (isDipGreenHammer) {
+      score = Math.max(score + 26, 80);
+      reasons.push(`🎯 Teyitli Dip Reversal: Satış baskısı yeşil kapanışla kırıldı.`);
     } else if (isDipReversal && isGreen && closePos >= 0.58) {
       score += 26;
       reasons.push(`🎯 Teyitli Dip Reversal: Satış baskısı yeşil kapanışla kırıldı.`);
@@ -1045,8 +1048,8 @@ export function calculateTavanPotential(
     }
   }
 
-  // Adaylık Kriteri (Gerçek veri ve hacim teyitli elit seçim):
-  const isCandidate = !isMegaCap && (
+  // Adaylık Kriteri (Gerçek veri ve hacim teyitli elit seçim; bölünme/veri anomalisi %±12 dışı elenir):
+  const isCandidate = !isMegaCap && changePct >= -12 && changePct <= 12 && (
     isLiveSession || isCallAuction
       ? score >= 74 && (isMomentumLeader || isDipGreenHammer || (changePct >= 2.0 && rvol >= 1.3) || category === 'SEKTOR_DOMINO' || category === 'HABER_KATALIZOR') && changePct < 9.7 && quantContext?.rawSignal !== 'SAT'
       : score >= 76 && (
