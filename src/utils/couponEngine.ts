@@ -459,6 +459,9 @@ function finalizeCoupon(
  * Curates 3 live AI coupons dynamically from active bulletin matches + Poisson analyses + official İddaa odds.
  */
 export const MIN_CONFIDENCE = 75;
+export const MIN_CONFIDENCE_IDEAL = 65;
+export const MIN_ODD_BANKO = 1.18;
+export const MIN_ODD_IDEAL = 1.42;
 export const MIN_ODD = 1.5;
 export const MAX_ODD_BANKO_IDEAL = 3.5;
 export const MAX_ODD_SURPRIZ = 8;
@@ -477,7 +480,7 @@ export function generateCuratedCoupons(
     const yesterdayFinished = allMatches.filter(
       m => isMatchOnDateFilter(m, 'yesterday', now) && (m.status === 'finished' || getMatchLiveState(m, now).isFinished)
     );
-    candidatePool = yesterdayFinished.length >= 9
+    candidatePool = yesterdayFinished.length >= 10
       ? yesterdayFinished
       : allMatches.filter(m => m.status === 'finished' || getMatchLiveState(m, now).isFinished);
   } else if (selectedDay === 'today') {
@@ -487,8 +490,8 @@ export function generateCuratedCoupons(
       const st = getMatchLiveState(m, now);
       return st.isUpcoming || st.isLive;
     });
-    candidatePool = playable.length >= 9 ? playable : todayMatches;
-    if (candidatePool.length < 9) {
+    candidatePool = playable.length >= 10 ? playable : todayMatches;
+    if (candidatePool.length < 10) {
       candidatePool = allMatches.filter(m => {
         const st = getMatchLiveState(m, now);
         return st.isUpcoming || st.isLive;
@@ -503,7 +506,11 @@ export function generateCuratedCoupons(
   }
 
   const usedMatchIds = new Set<string>();
-  const pickTierMatches = (tier: 'banko' | 'ideal' | 'surpriz', count: number): DynamicPickCandidate[] => {
+  const pickTierMatches = (
+    tier: 'banko' | 'ideal' | 'surpriz',
+    count: number,
+    preferredFilter: (p: DynamicPickCandidate) => boolean
+  ): DynamicPickCandidate[] => {
     const scored: DynamicPickCandidate[] = [];
     for (const m of candidatePool) {
       if (usedMatchIds.has(m.id)) continue;
@@ -513,23 +520,32 @@ export function generateCuratedCoupons(
       if (cand) scored.push(cand);
     }
     scored.sort((a, b) => b.scoreRank - a.scoreRank);
-    const chosen = scored.slice(0, count);
+
+    // Select preferred tier picks first, then fill any remaining slots up to `count` so coupons never shrink to 1 match
+    const preferred = scored.filter(preferredFilter);
+    const preferredIds = new Set(preferred.map(p => p.match.id));
+    const extras = scored.filter(p => !preferredIds.has(p.match.id));
+    const chosen = [...preferred, ...extras].slice(0, count);
+
     chosen.forEach(c => usedMatchIds.add(c.match.id));
     return chosen;
   };
 
-  const bankoRaw = pickTierMatches('banko', 3);
-  const idealRaw = pickTierMatches('ideal', 3);
-  const surprizRaw = pickTierMatches('surpriz', 4);
-
-  // Apply confidence and odd filters to improve quality
-  const filteredBanko = bankoRaw.filter(p => p.confidence >= MIN_CONFIDENCE && p.odd >= MIN_ODD && p.odd <= MAX_ODD_BANKO_IDEAL);
-  const filteredIdeal = idealRaw.filter(p => p.confidence >= MIN_CONFIDENCE && p.odd >= MIN_ODD);
-  const filteredSurpriz = surprizRaw.filter(p => p.confidence >= MIN_CONFIDENCE_SURPRIZ && p.odd >= MIN_ODD && p.odd <= MAX_ODD_SURPRIZ);
-
-  const finalBanko = filteredBanko.length > 0 ? filteredBanko : bankoRaw;
-  const finalIdeal = filteredIdeal.length > 0 ? filteredIdeal : idealRaw;
-  const finalSurpriz = filteredSurpriz.length > 0 ? filteredSurpriz : surprizRaw;
+  const finalBanko = pickTierMatches(
+    'banko',
+    3,
+    p => p.confidence >= MIN_CONFIDENCE && p.odd >= MIN_ODD_BANKO && p.odd <= MAX_ODD_BANKO_IDEAL
+  );
+  const finalIdeal = pickTierMatches(
+    'ideal',
+    3,
+    p => p.confidence >= MIN_CONFIDENCE_IDEAL && p.odd >= MIN_ODD_IDEAL && p.odd <= MAX_ODD_BANKO_IDEAL
+  );
+  const finalSurpriz = pickTierMatches(
+    'surpriz',
+    4,
+    p => p.confidence >= MIN_CONFIDENCE_SURPRIZ && p.odd >= MIN_ODD && p.odd <= MAX_ODD_SURPRIZ
+  );
 
   const dayTitleSuffix = selectedDay === 'today' ? ' (Bugün)' : selectedDay === 'yesterday' ? ' (Dün)' : '';
 
