@@ -678,6 +678,10 @@ function calcBollinger(closes, period = 20, mult = 2) {
   };
 }
 
+const BIST_CANDLES_CACHE = new Map();
+const RADAR_HISTORY_CACHE = new Map();
+const INFLIGHT_RADAR_HISTORY = new Map();
+
 function calcPerf(closes, lookbackDays) {
   if (closes.length <= lookbackDays) return null;
   const past = closes[closes.length - 1 - lookbackDays];
@@ -704,6 +708,7 @@ async function fetchYahooScreenerItem(entry, market) {
 
   const timestamps = resObj.timestamp;
   const quote = resObj.indicators?.quote?.[0] || {};
+  const times = [];
   const opens = [];
   const highs = [];
   const lows = [];
@@ -724,6 +729,7 @@ async function fetchYahooScreenerItem(entry, market) {
       Number.isFinite(c) &&
       c > 0
     ) {
+      times.push(timestamps[i]);
       opens.push(o);
       highs.push(h);
       lows.push(l);
@@ -826,12 +832,20 @@ async function fetchYahooScreenerItem(entry, market) {
 
   if (market === 'bist' && closes.length >= 22) {
     const candles = closes.map((c, idx) => ({
+      time: times[idx],
       open: opens[idx],
       high: highs[idx],
       low: lows[idx],
       close: c,
       volume: volumes[idx],
     }));
+    BIST_CANDLES_CACHE.set(entry.symbol, {
+      symbol: entry.symbol,
+      name: stockRow.name,
+      sector: entry.sector || '',
+      candles,
+      expiresAt: Date.now() + 30 * 60 * 1000,
+    });
     const verified = evaluateCandlesBreakoutFeatures(candles, stockRow);
     if (verified) {
       stockRow.breakoutVerified = verified.breakoutVerified;
@@ -2674,5 +2688,494 @@ export async function fetchLiveViopContracts(force = false) {
   };
 
   return payload;
+}
+
+const BIST_MEGA_CAP_SYMBOLS = new Set([
+  'THYAO', 'KCHOL', 'SAHOL', 'GARAN', 'AKBNK', 'ISCTR', 'YKBNK', 'QNBTR',
+  'TUPRS', 'BIMAS', 'ASELS', 'EREGL', 'FROTO', 'TOASO', 'TCELL', 'TTKOM',
+  'SISE', 'ENKAI', 'MGROS', 'PETKM', 'HALKB', 'VAKBN',
+]);
+
+function toTrtDateStr(unixSeconds) {
+  if (!Number.isFinite(unixSeconds)) return '';
+  return new Date((unixSeconds + 3 * 3600) * 1000).toISOString().slice(0, 10);
+}
+
+function summarizeRadarPicks(picks) {
+  const count = picks.length;
+  if (count === 0) {
+    return {
+      totalSignals: 0,
+      positiveCloseCount: 0,
+      positiveCloseRate: 0,
+      plus2HitCount: 0,
+      plus2HitRate: 0,
+      ceilingHitCount: 0,
+      ceilingHitRate: 0,
+      twoDayCeilingCount: 0,
+      avgNextOpenPct: 0,
+      avgNextHighPct: 0,
+      avgNextClosePct: 0,
+      bestNextHighPct: 0,
+    };
+  }
+
+  let positiveCloseCount = 0;
+  let plus2HitCount = 0;
+  let ceilingHitCount = 0;
+  let twoDayCeilingCount = 0;
+  let sumOpen = 0;
+  let sumHigh = 0;
+  let sumClose = 0;
+  let bestNextHighPct = -Infinity;
+
+  for (const p of picks) {
+    if (p.nextClosePct > 0) positiveCloseCount++;
+    if (p.hitPlus2) plus2HitCount++;
+    if (p.hitCeiling) ceilingHitCount++;
+    if (p.hitTwoDayCeiling) twoDayCeilingCount++;
+    sumOpen += p.nextOpenPct;
+    sumHigh += p.nextHighPct;
+    sumClose += p.nextClosePct;
+    if (p.nextHighPct > bestNextHighPct) bestNextHighPct = p.nextHighPct;
+  }
+
+  return {
+    totalSignals: count,
+    positiveCloseCount,
+    positiveCloseRate: Number(((positiveCloseCount / count) * 100).toFixed(1)),
+    plus2HitCount,
+    plus2HitRate: Number(((plus2HitCount / count) * 100).toFixed(1)),
+    ceilingHitCount,
+    ceilingHitRate: Number(((ceilingHitCount / count) * 100).toFixed(1)),
+    twoDayCeilingCount,
+    avgNextOpenPct: Number((sumOpen / count).toFixed(2)),
+    avgNextHighPct: Number((sumHigh / count).toFixed(2)),
+    avgNextClosePct: Number((sumClose / count).toFixed(2)),
+    bestNextHighPct: Number((bestNextHighPct === -Infinity ? 0 : bestNextHighPct).toFixed(2)),
+  };
+}
+
+function buildRadarSummaryBundle(sessions) {
+  const allPicks = sessions.flatMap((s) => s.picks);
+  const breakoutPicks = allPicks.filter((p) => p.categories.includes('breakout'));
+  const tavanPicks = allPicks.filter((p) => p.categories.includes('tavan_aday'));
+  return {
+    all: summarizeRadarPicks(allPicks),
+    breakout: summarizeRadarPicks(breakoutPicks),
+    tavanAday: summarizeRadarPicks(tavanPicks),
+  };
+}
+
+async function ensureBistHistoricalCandles() {
+  const now = Date.now();
+  const missing = BIST_UNIVERSE.filter((entry) => {
+    const cached = BIST_CANDLES_CACHE.get(entry.symbol);
+    return !cached || now >= cached.expiresAt || !Array.isArray(cached.candles) || cached.candles.length < 30;
+  });
+
+  if (missing.length > 0) {
+    const batchSize = 24;
+    for (let i = 0; i < missing.length; i += batchSize) {
+      const batch = missing.slice(i, i + batchSize);
+      await Promise.all(
+        batch.map(async (entry) => {
+          try {
+            const chart = await fetchStockChart(entry.symbol, 'bist', '3mo', '1d');
+            if (chart && Array.isArray(chart.candles) && chart.candles.length >= 25) {
+              BIST_CANDLES_CACHE.set(entry.symbol, {
+                symbol: entry.symbol,
+                name: entry.name || entry.symbol,
+                sector: entry.sector || '',
+                candles: chart.candles.map((c) => ({
+                  time: c.time,
+                  open: c.open,
+                  high: c.high,
+                  low: c.low,
+                  close: c.close,
+                  volume: c.volume || 0,
+                })),
+                expiresAt: Date.now() + 30 * 60 * 1000,
+              });
+            }
+          } catch {}
+        })
+      );
+    }
+  }
+}
+
+function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
+  if (isMegaCap || sIdx < 24 || sIdx >= candles.length - 1) return null;
+
+  const bar = candles[sIdx];
+  const prev = candles[sIdx - 1];
+  if (!bar || !prev || prev.close <= 0 || bar.close <= 0) return null;
+
+  const changePct = ((bar.close - prev.close) / prev.close) * 100;
+  // Split / unadjusted corporate action guard
+  if (!Number.isFinite(changePct) || changePct < -12 || changePct > 12 || changePct >= 9.4) {
+    return null;
+  }
+
+  const sliceEnd = sIdx + 1;
+  const subCandles = candles.slice(0, sliceEnd);
+  const closes = subCandles.map((c) => c.close);
+  const volumes = subCandles.map((c) => c.volume || 0);
+
+  const rsi = calcRSI(closes, 14) ?? 50;
+  const bb = calcBollinger(closes, 20, 2);
+  const bbWidth =
+    bb.upper !== null && bb.lower !== null && bb.upper > 0
+      ? (bb.upper - bb.lower) / ((bb.upper + bb.lower) / 2 || 1)
+      : 0.2;
+  const ema20Series = calcEMASeries(closes, 20);
+  const ema50Series = calcEMASeries(closes, 50);
+  const ema20 = ema20Series.length ? ema20Series[ema20Series.length - 1] : null;
+  const sma20 = calcSMA(closes, 20);
+  const ema50 = ema50Series.length ? ema50Series[ema50Series.length - 1] : null;
+  const prev10Vols = volumes.slice(Math.max(0, sIdx - 10), sIdx);
+  const avgVol10d = prev10Vols.length > 0
+    ? prev10Vols.reduce((acc, v) => acc + v, 0) / prev10Vols.length
+    : 0;
+  const rvol = avgVol10d > 0 ? Number(((bar.volume || 0) / avgVol10d).toFixed(2)) : 1.0;
+
+  const closePos = bar.high > bar.low
+    ? (bar.close - bar.low) / (bar.high - bar.low)
+    : (changePct >= 1.5 ? 0.78 : 0.45);
+  const isGreen = bar.close > bar.open;
+  const perf3D = calcPerf(closes, 3);
+  const perf5D = calcPerf(closes, 5);
+
+  const verifiedRes = evaluateCandlesBreakoutFeatures(subCandles, {
+    close: bar.close,
+    open: bar.open,
+    high: bar.high,
+    low: bar.low,
+    changePct,
+    rsi,
+    relativeVolume: rvol,
+  });
+  const verified = verifiedRes?.breakoutVerified;
+
+  const trendResistance = ema20 || sma20 || ema50;
+  const brokeEmaResistance = trendResistance ? bar.close >= trendResistance * 0.995 : false;
+  const targetCeiling = prev.close * 1.1;
+  const tavanMargin = ((targetCeiling - bar.close) / (bar.close || 1)) * 100;
+
+  // --- A) Düşen Kırılımı / Flama / Dip Çekici ---
+  let breakoutInfo = null;
+  const isDipHammer = Boolean(verified?.isDipReversalHammer);
+  if (isDipHammer && changePct >= -1.2 && rvol >= 0.75 && tavanMargin >= 1.0) {
+    const closeStrengthPct = Math.round(closePos * 100);
+    const isGoldenPick = closeStrengthPct >= 65 && changePct >= 0 && tavanMargin >= 3.0;
+    breakoutInfo = {
+      patternKey: 'DIP_KIRILIM',
+      patternLabel: 'Dip Kırılımı Çekici',
+      priorityScore: Math.round(110 + closeStrengthPct * 0.45 + (rvol >= 1.2 ? 20 : 0) + (isGoldenPick ? 25 : 0)),
+      isGoldenPick,
+    };
+  } else if (rvol >= 1.5) {
+    const isFlagSetup =
+      Boolean(verified?.isTrueFlagBreakout) ||
+      ((perf5D ?? 0) >= 6 && bbWidth <= 0.12 && brokeEmaResistance);
+    const isDescSetup =
+      Boolean(verified?.isTrueDescBreakout) ||
+      (brokeEmaResistance && isGreen && rsi >= 45 && rsi <= 68 && bbWidth <= 0.14);
+
+    if (
+      isFlagSetup &&
+      changePct >= 2.2 &&
+      changePct <= 8.8 &&
+      closePos >= 0.7 &&
+      rsi <= 72 &&
+      tavanMargin >= 1.2
+    ) {
+      const closeStrengthPct = Math.round(closePos * 100);
+      const isGoldenPick = rvol >= 1.75 && closeStrengthPct >= 78 && tavanMargin >= 2.5;
+      breakoutInfo = {
+        patternKey: 'FLAMA_BAYRAK',
+        patternLabel: 'Hacimli Flama / Bayrak',
+        priorityScore: Math.round(70 + rvol * 16 + closeStrengthPct * 0.4 + (isGoldenPick ? 25 : 0)),
+        isGoldenPick,
+      };
+    } else if (
+      isDescSetup &&
+      rvol >= 1.6 &&
+      changePct >= 2.5 &&
+      changePct <= 8.8 &&
+      closePos >= 0.72 &&
+      tavanMargin >= 1.2
+    ) {
+      const closeStrengthPct = Math.round(closePos * 100);
+      const isGoldenPick = rvol >= 1.9 && closeStrengthPct >= 80 && tavanMargin >= 2.5;
+      breakoutInfo = {
+        patternKey: 'DUSEN_KIRILIM',
+        patternLabel: 'Hacimli Düşen Kırılımı',
+        priorityScore: Math.round(68 + rvol * 16 + closeStrengthPct * 0.35 + (isGoldenPick ? 22 : 0)),
+        isGoldenPick,
+      };
+    }
+  }
+
+  // --- B) Yarının Tavan Adayı (Post-Close Model) ---
+  let tavanScore = 30;
+  if (closePos >= 0.85) tavanScore += 18;
+  else if (closePos >= 0.65) tavanScore += 8;
+  else if (closePos < 0.35 && changePct < 3) tavanScore -= 12;
+
+  const isTightSqueeze = bbWidth <= 0.085;
+  if (isTightSqueeze) tavanScore += 22;
+  else if (bb.upper && bar.close >= bb.upper * 0.99 && changePct >= 2.5) tavanScore += 18;
+
+  if (isDipHammer) tavanScore += 34;
+  else if (rsi <= 32 && isGreen) tavanScore += 26;
+
+  if (rvol >= 1.8) tavanScore += 24;
+  else if (rvol >= 1.35) tavanScore += 14;
+
+  const isMomentumLeader = Boolean(
+    changePct >= 5.5 &&
+    changePct < 9.7 &&
+    rvol >= 1.4 &&
+    closePos >= 0.75 &&
+    rsi < 76
+  );
+
+  if (isMomentumLeader) {
+    tavanScore = Math.max(tavanScore + 34, 82);
+  } else if (changePct >= 1.2 && changePct <= 4.5 && isTightSqueeze && rvol >= 1.35) {
+    tavanScore = Math.max(tavanScore + 24, 78);
+  } else if (isDipHammer) {
+    tavanScore = Math.max(tavanScore + 26, 80);
+  } else if (changePct >= 6.5 && (closePos < 0.65 || rvol < 1.15)) {
+    tavanScore -= 30;
+  }
+
+  tavanScore = Math.max(0, Math.min(92, Math.round(tavanScore)));
+  const qualifiesTavan =
+    tavanScore >= 76 &&
+    (isMomentumLeader ||
+      isDipHammer ||
+      (changePct >= 1.2 && changePct <= 4.5 && isTightSqueeze && rvol >= 1.35));
+
+  let tavanInfo = null;
+  if (qualifiesTavan) {
+    if (isMomentumLeader) {
+      tavanInfo = { patternKey: 'TAVAN_MOMENTUM', patternLabel: 'Hacimli Momentum Adayı', tavanScore };
+    } else if (isDipHammer) {
+      tavanInfo = { patternKey: 'TAVAN_DIP', patternLabel: 'Dip Tepki Tavan Adayı', tavanScore };
+    } else {
+      tavanInfo = { patternKey: 'TAVAN_SIKISMA', patternLabel: 'Sıkışma Patlaması Adayı', tavanScore };
+    }
+  }
+
+  if (!breakoutInfo && !tavanInfo) return null;
+
+  const categories = [];
+  if (breakoutInfo) categories.push('breakout');
+  if (tavanInfo) categories.push('tavan_aday');
+
+  return {
+    symbol: entry.symbol,
+    name: entry.name || entry.symbol,
+    sector: entry.sector || '',
+    categories,
+    primaryLabel: breakoutInfo?.patternLabel || tavanInfo?.patternLabel || 'Radar Sinyali',
+    secondaryLabel: breakoutInfo && tavanInfo ? tavanInfo.patternLabel : null,
+    isGoldenPick: Boolean(breakoutInfo?.isGoldenPick || tavanScore >= 84),
+    priorityScore: Math.max(breakoutInfo?.priorityScore || 0, tavanScore),
+    tavanScore: tavanInfo ? tavanScore : null,
+    signalPrice: Number(bar.close.toFixed(bar.close >= 1 ? 2 : 4)),
+    signalChangePct: Number(changePct.toFixed(2)),
+    rvol,
+    rsi: Number(rsi.toFixed(1)),
+    perf3D,
+    perf5D,
+  };
+}
+
+export async function fetchBistRadarHistory(days = 14, force = false) {
+  const safeDays = Math.min(Math.max(Number(days) || 14, 5), 21);
+  const cacheKey = `bist_radar_${safeDays}`;
+  const now = Date.now();
+  const cached = RADAR_HISTORY_CACHE.get(cacheKey);
+  if (!force && cached && now < cached.expiresAt) {
+    return cached.data;
+  }
+
+  if (INFLIGHT_RADAR_HISTORY.has(cacheKey)) {
+    return INFLIGHT_RADAR_HISTORY.get(cacheKey);
+  }
+
+  const workPromise = (async () => {
+    await ensureBistHistoricalCandles();
+
+    const screenerCached = SCREENER_CACHE.get('bist:')?.data?.stocks || [];
+    const marketCapMap = new Map();
+    for (const s of screenerCached) {
+      if (s?.symbol && s.marketCap) marketCapMap.set(s.symbol, s.marketCap);
+    }
+
+    const stockSeriesList = [];
+    const dateCounts = new Map();
+
+    for (const entry of BIST_UNIVERSE) {
+      const candleRec = BIST_CANDLES_CACHE.get(entry.symbol);
+      if (!candleRec || !Array.isArray(candleRec.candles) || candleRec.candles.length < 28) continue;
+
+      // Deduplicate & keep sorted ascending by TRT calendar date
+      const byDate = new Map();
+      for (const c of candleRec.candles) {
+        const dStr = toTrtDateStr(c.time);
+        if (dStr && c.close > 0) {
+          byDate.set(dStr, { ...c, dateStr: dStr });
+        }
+      }
+      const deduped = Array.from(byDate.values()).sort((a, b) => a.time - b.time);
+      if (deduped.length < 28) continue;
+
+      const idxByDate = new Map();
+      deduped.forEach((bar, i) => {
+        idxByDate.set(bar.dateStr, i);
+        dateCounts.set(bar.dateStr, (dateCounts.get(bar.dateStr) || 0) + 1);
+      });
+
+      const knownCap = marketCapMap.get(entry.symbol) || null;
+      const isMegaCap = knownCap ? knownCap > 65e9 : BIST_MEGA_CAP_SYMBOLS.has(entry.symbol);
+
+      stockSeriesList.push({
+        entry: {
+          symbol: entry.symbol,
+          name: candleRec.name || entry.name || entry.symbol,
+          sector: candleRec.sector || entry.sector || '',
+        },
+        candles: deduped,
+        idxByDate,
+        isMegaCap,
+      });
+    }
+
+    // Master sorted BIST trading calendar (days where at least 60 BIST stocks traded)
+    const masterDates = Array.from(dateCounts.entries())
+      .filter(([, cnt]) => cnt >= 60)
+      .map(([d]) => d)
+      .sort();
+
+    const sessions = [];
+    // Evaluate completed signal sessions from latest (masterDates.length - 2) backward so each has a +1G bar
+    const maxStartIdx = masterDates.length - 2;
+    const minIdx = Math.max(0, maxStartIdx - safeDays + 1);
+
+    for (let dIdx = maxStartIdx; dIdx >= minIdx; dIdx--) {
+      const signalDate = masterDates[dIdx];
+      const nextDate = masterDates[dIdx + 1];
+      const day2Date = dIdx + 2 < masterDates.length ? masterDates[dIdx + 2] : null;
+
+      let marketCeilingCountNextDay = 0;
+      const dayPicks = [];
+
+      for (const item of stockSeriesList) {
+        const sIdx = item.idxByDate.get(signalDate);
+        if (sIdx === undefined || sIdx < 24) continue;
+
+        const nextIdx = item.idxByDate.get(nextDate);
+        if (nextIdx === undefined || nextIdx !== sIdx + 1) continue;
+
+        const bar = item.candles[sIdx];
+        const nextBar = item.candles[nextIdx];
+        if (!bar || !nextBar || bar.close <= 0) continue;
+
+        const nextOpenPct = ((nextBar.open - bar.close) / bar.close) * 100;
+        const nextHighPct = ((nextBar.high - bar.close) / bar.close) * 100;
+        const nextClosePct = ((nextBar.close - bar.close) / bar.close) * 100;
+
+        // Skip unadjusted split/dividend outlier bars
+        if (Math.abs(nextClosePct) > 12 || nextHighPct > 13.5 || nextOpenPct < -12) {
+          continue;
+        }
+
+        if (nextHighPct >= 9.5 || nextClosePct >= 9.3) {
+          marketCeilingCountNextDay++;
+        }
+
+        const evalRes = evaluateHistoricalSignalAtBar(item.entry, item.candles, sIdx, item.isMegaCap);
+        if (!evalRes) continue;
+
+        let twoDayMaxHighPct = null;
+        if (day2Date) {
+          const d2Idx = item.idxByDate.get(day2Date);
+          if (d2Idx !== undefined && d2Idx === nextIdx + 1) {
+            const d2Bar = item.candles[d2Idx];
+            if (d2Bar && nextBar.close > 0) {
+              const d2DayChg = ((d2Bar.close - nextBar.close) / nextBar.close) * 100;
+              const d2FromSignalHigh = ((d2Bar.high - bar.close) / bar.close) * 100;
+              if (Math.abs(d2DayChg) <= 12 && d2FromSignalHigh <= 26) {
+                twoDayMaxHighPct = Number(Math.max(nextHighPct, d2FromSignalHigh).toFixed(2));
+              }
+            }
+          }
+        }
+
+        const hitCeiling = nextHighPct >= 9.5 || nextClosePct >= 9.3;
+        const hitTwoDayCeiling = hitCeiling || (twoDayMaxHighPct !== null && twoDayMaxHighPct >= 9.5);
+
+        dayPicks.push({
+          ...evalRes,
+          signalDate,
+          nextDate,
+          nextOpenPct: Number(nextOpenPct.toFixed(2)),
+          nextHighPct: Number(nextHighPct.toFixed(2)),
+          nextClosePct: Number(nextClosePct.toFixed(2)),
+          nextClosePrice: Number(nextBar.close.toFixed(nextBar.close >= 1 ? 2 : 4)),
+          twoDayMaxHighPct,
+          hitCeiling,
+          hitTwoDayCeiling,
+          hitPlus2: nextHighPct >= 2.0,
+        });
+      }
+
+      // Rank day picks by golden status + model priority and keep top 12 highest-conviction picks per session
+      dayPicks.sort((a, b) => {
+        if (a.isGoldenPick !== b.isGoldenPick) return a.isGoldenPick ? -1 : 1;
+        return b.priorityScore - a.priorityScore;
+      });
+      const cappedPicks = dayPicks.slice(0, 12);
+
+      sessions.push({
+        signalDate,
+        nextDate,
+        day2Date,
+        totalCandidatesFound: dayPicks.length,
+        marketCeilingCountNextDay,
+        picks: cappedPicks,
+        stats: summarizeRadarPicks(cappedPicks),
+      });
+    }
+
+    const payload = {
+      success: true,
+      days: safeDays,
+      universeSize: stockSeriesList.length,
+      summary7d: buildRadarSummaryBundle(sessions.slice(0, 7)),
+      summary14d: buildRadarSummaryBundle(sessions.slice(0, 14)),
+      sessions,
+      updatedAt: new Date().toISOString(),
+    };
+
+    RADAR_HISTORY_CACHE.set(cacheKey, {
+      data: payload,
+      expiresAt: Date.now() + 15 * 60 * 1000,
+    });
+
+    return payload;
+  })();
+
+  INFLIGHT_RADAR_HISTORY.set(cacheKey, workPromise);
+  try {
+    return await workPromise;
+  } finally {
+    INFLIGHT_RADAR_HISTORY.delete(cacheKey);
+  }
 }
 

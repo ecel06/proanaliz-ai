@@ -1,5 +1,6 @@
 // src/services/stockService.ts
 import {
+  RadarHistoryResponse,
   StockChartResponse,
   StockDeepAnalysis,
   StockMarketType,
@@ -48,6 +49,24 @@ export async function fetchStockDeepAnalysis(
     if (!res.ok) return null;
     const data = await res.json();
     return data?.deep || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchBistRadarHistory(
+  days = 14,
+  force = false
+): Promise<RadarHistoryResponse | null> {
+  try {
+    const params = new URLSearchParams({
+      days: String(days),
+      ...(force ? { force: '1' } : {}),
+    });
+    const res = await fetch(`/api/stocks/radar-history?${params.toString()}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.success ? data : null;
   } catch {
     return null;
   }

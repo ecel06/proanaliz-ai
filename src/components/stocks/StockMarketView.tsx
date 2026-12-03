@@ -83,6 +83,7 @@ import { StockCryptoWidgetsModal } from './StockCryptoWidgetsModal';
 import { StockViopModal } from './StockViopModal';
 import { StockTefasModal } from './StockTefasModal';
 import { LiveGoldModal } from './LiveGoldModal';
+import { RadarHistoryModal } from './RadarHistoryModal';
 import { DraggableAIFab } from '../DraggableAIFab';
 import { INITIAL_IPOS } from '../../data/ipoData';
 import { INITIAL_KAP_NEWS } from '../../data/kapNewsData';
@@ -258,6 +259,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   const [isViopModalOpen, setIsViopModalOpen] = useState<boolean>(false);
   const [isTefasModalOpen, setIsTefasModalOpen] = useState<boolean>(false);
   const [isGoldModalOpen, setIsGoldModalOpen] = useState<boolean>(false);
+  const [isRadarHistoryOpen, setIsRadarHistoryOpen] = useState<boolean>(false);
   const [selectedKirilimSymbols, setSelectedKirilimSymbols] = useState<string[]>([]);
   const [isMobileToolsOpen, setIsMobileToolsOpen] = useState<boolean>(false);
   const [isMacroModalOpen, setIsMacroModalOpen] = useState<boolean>(false);
@@ -540,7 +542,8 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
     isPerformanceModalOpen ||
     isAIChatOpen ||
     isCryptoWidgetsModalOpen ||
-    isViopModalOpen;
+    isViopModalOpen ||
+    isRadarHistoryOpen;
 
   // Add body class when stock modal is open so global popstate handler never quits or switches sections prematurely
   useEffect(() => {
@@ -606,6 +609,10 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
         setIsTefasModalOpen(false);
         return;
       }
+      if (isRadarHistoryOpen) {
+        setIsRadarHistoryOpen(false);
+        return;
+      }
 
       // 2. If in mobile detail view, go back to list view and clear search!
       if (mobileViewTab === 'detail') {
@@ -630,6 +637,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
     isCryptoWidgetsModalOpen,
     isViopModalOpen,
     isTefasModalOpen,
+    isRadarHistoryOpen,
   ]);
 
   useEffect(() => {
@@ -2333,6 +2341,17 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
             <option value="rsi_asc">RSI Düşük</option>
             <option value="pe_asc">F/K Ucuz</option>
           </select>
+
+          {market === 'bist' && (
+            <button
+              type="button"
+              onClick={() => setIsRadarHistoryOpen(true)}
+              className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 hover:from-cyan-500/30 hover:to-emerald-500/30 border border-cyan-400/50 text-cyan-200 text-[11px] font-black cursor-pointer shrink-0 active:scale-95 transition-all"
+              title="Son 14 İş Günü Kırılım, Flama ve Tavan Adayları Geçmişi"
+            >
+              📜 Geçmiş
+            </button>
+          )}
         </div>
 
         {/* 📱 Mobile Filters & Indices Modal */}
@@ -2424,6 +2443,18 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                         </button>
                       );
                     })}
+                    {market === 'bist' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsMobileFiltersModalOpen(false);
+                          setIsRadarHistoryOpen(true);
+                        }}
+                        className="px-2.5 py-2 rounded-xl text-[11px] font-extrabold border text-left truncate transition-all cursor-pointer bg-gradient-to-r from-cyan-950/70 to-emerald-950/70 border-cyan-500/50 text-cyan-200 hover:border-cyan-400"
+                      >
+                        📜 Geçmiş 14 Gün
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -2570,6 +2601,16 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                 </button>
               );
             })}
+            {market === 'bist' && (
+              <button
+                type="button"
+                onClick={() => setIsRadarHistoryOpen(true)}
+                className="px-2.5 py-1 rounded-lg text-[11px] font-black border transition-all cursor-pointer bg-gradient-to-r from-cyan-500/15 to-emerald-500/15 text-cyan-200 border-cyan-400/50 hover:from-cyan-500/25 hover:to-emerald-500/25 hover:text-white shadow-sm"
+                title="Düşen Kırılımı / Flama ve Yarının Tavan Adaylarının son 14 iş gününde sonraki günlerde nasıl performans gösterdiğini incele"
+              >
+                📜 Geçmiş 14 Gün
+              </button>
+            )}
           </div>
 
           <div className="flex items-center space-x-2 shrink-0">
@@ -4949,6 +4990,18 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
       <LiveGoldModal
         isOpen={isGoldModalOpen}
         onClose={() => setIsGoldModalOpen(false)}
+      />
+
+      {/* 📜 Son 14 İş Günü Kırılım, Flama & Tavan Adayı Geçmiş Performans Karnesi Modal */}
+      <RadarHistoryModal
+        isOpen={isRadarHistoryOpen}
+        onClose={() => setIsRadarHistoryOpen(false)}
+        onSelectStock={(sym) => {
+          handleSelectStock(sym);
+          setSearchInput('');
+          setActiveSearch('');
+          setIsRadarHistoryOpen(false);
+        }}
       />
 
       {/* Borsa Dedicated AI Sinyal Robotu Modal */}

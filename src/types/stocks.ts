@@ -525,5 +525,76 @@ export interface StockViopContract {
   signalScore: number;
 }
 
+export type RadarHistoryCategory = 'breakout' | 'tavan_aday';
+
+export interface RadarHistoryPick {
+  symbol: string;
+  name: string;
+  sector: string;
+  categories: RadarHistoryCategory[];
+  primaryLabel: string;
+  secondaryLabel: string | null;
+  isGoldenPick: boolean;
+  priorityScore: number;
+  tavanScore: number | null;
+  signalPrice: number;
+  signalChangePct: number;
+  rvol: number;
+  rsi: number;
+  perf3D: number | null;
+  perf5D: number | null;
+  signalDate: string;
+  nextDate: string;
+  nextOpenPct: number;
+  nextHighPct: number;
+  nextClosePct: number;
+  nextClosePrice: number;
+  twoDayMaxHighPct: number | null;
+  hitCeiling: boolean;
+  hitTwoDayCeiling: boolean;
+  hitPlus2: boolean;
+}
+
+export interface RadarHistorySummary {
+  totalSignals: number;
+  positiveCloseCount: number;
+  positiveCloseRate: number;
+  plus2HitCount: number;
+  plus2HitRate: number;
+  ceilingHitCount: number;
+  ceilingHitRate: number;
+  twoDayCeilingCount: number;
+  avgNextOpenPct: number;
+  avgNextHighPct: number;
+  avgNextClosePct: number;
+  bestNextHighPct: number;
+}
+
+export interface RadarHistorySummaryBundle {
+  all: RadarHistorySummary;
+  breakout: RadarHistorySummary;
+  tavanAday: RadarHistorySummary;
+}
+
+export interface RadarHistorySession {
+  signalDate: string;
+  nextDate: string;
+  day2Date: string | null;
+  totalCandidatesFound: number;
+  marketCeilingCountNextDay: number;
+  picks: RadarHistoryPick[];
+  stats: RadarHistorySummary;
+}
+
+export interface RadarHistoryResponse {
+  success: boolean;
+  days: number;
+  universeSize: number;
+  summary7d: RadarHistorySummaryBundle;
+  summary14d: RadarHistorySummaryBundle;
+  sessions: RadarHistorySession[];
+  updatedAt: string;
+}
+
 
 
