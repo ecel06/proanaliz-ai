@@ -527,6 +527,20 @@ export interface StockViopContract {
 
 export type RadarHistoryCategory = 'breakout' | 'tavan_aday';
 
+export interface RadarFollowUpDay {
+  dayIndex: number;
+  date: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  dayChangePct: number;
+  cumOpenPct: number;
+  cumHighPct: number;
+  cumClosePct: number;
+  hitCeiling: boolean;
+}
+
 export interface RadarHistoryPick {
   symbol: string;
   name: string;
@@ -553,6 +567,7 @@ export interface RadarHistoryPick {
   hitCeiling: boolean;
   hitTwoDayCeiling: boolean;
   hitPlus2: boolean;
+  followUpSeries?: RadarFollowUpDay[];
 }
 
 export interface RadarHistorySummary {

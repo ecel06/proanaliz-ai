@@ -3120,6 +3120,43 @@ export async function fetchBistRadarHistory(days = 14, force = false) {
         const hitCeiling = nextHighPct >= 9.5 || nextClosePct >= 9.3;
         const hitTwoDayCeiling = hitCeiling || (twoDayMaxHighPct !== null && twoDayMaxHighPct >= 9.5);
 
+        // Build post-signal daily series up to 7 trading days (1+ trading week)
+        const followUpSeries = [];
+        let prevSeriesClose = bar.close;
+        for (let k = 1; k <= 7 && dIdx + k < masterDates.length; k++) {
+          const fDate = masterDates[dIdx + k];
+          const fIdx = item.idxByDate.get(fDate);
+          if (fIdx === undefined || fIdx !== sIdx + k) break;
+          const fBar = item.candles[fIdx];
+          if (!fBar || fBar.close <= 0 || prevSeriesClose <= 0) break;
+
+          const dayChangePct = ((fBar.close - prevSeriesClose) / prevSeriesClose) * 100;
+          const dayHighVsPrevPct = ((fBar.high - prevSeriesClose) / prevSeriesClose) * 100;
+          if (!Number.isFinite(dayChangePct) || Math.abs(dayChangePct) > 12 || dayHighVsPrevPct > 13.5) {
+            break;
+          }
+
+          const priceDec = fBar.close >= 1 ? 2 : 4;
+          const cumOpenPct = ((fBar.open - bar.close) / bar.close) * 100;
+          const cumHighPct = ((fBar.high - bar.close) / bar.close) * 100;
+          const cumClosePct = ((fBar.close - bar.close) / bar.close) * 100;
+
+          followUpSeries.push({
+            dayIndex: k,
+            date: fDate,
+            open: Number(fBar.open.toFixed(priceDec)),
+            high: Number(fBar.high.toFixed(priceDec)),
+            low: Number(fBar.low.toFixed(priceDec)),
+            close: Number(fBar.close.toFixed(priceDec)),
+            dayChangePct: Number(dayChangePct.toFixed(2)),
+            cumOpenPct: Number(cumOpenPct.toFixed(2)),
+            cumHighPct: Number(cumHighPct.toFixed(2)),
+            cumClosePct: Number(cumClosePct.toFixed(2)),
+            hitCeiling: dayHighVsPrevPct >= 9.5 || dayChangePct >= 9.3,
+          });
+          prevSeriesClose = fBar.close;
+        }
+
         dayPicks.push({
           ...evalRes,
           signalDate,
@@ -3132,6 +3169,7 @@ export async function fetchBistRadarHistory(days = 14, force = false) {
           hitCeiling,
           hitTwoDayCeiling,
           hitPlus2: nextHighPct >= 2.0,
+          followUpSeries,
         });
       }
 
