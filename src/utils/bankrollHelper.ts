@@ -109,17 +109,22 @@ export function clearAllSavedSlips(): void {
 function evaluateSinglePickResult(
   item: UserBetslipItem,
   match: Match | undefined,
-  slipCreatedAt?: string
+  slipCreatedAt?: string,
+  prevScore?: { home: number; away: number; htHome?: number; htAway?: number },
+  hasMatchedBulletinMatch: boolean = false
 ): {
   status: 'won' | 'lost' | 'pending';
   score: { home: number; away: number; htHome?: number; htAway?: number };
 } {
-  const pickKey = item.pickKey || '';
-  const pickLabel = (item.pickLabel || '').toUpperCase();
+  const pickKey = (item.pickKey || (item as any).pickType || '').trim();
+  const pickKeyLower = pickKey.toLowerCase();
+  const pickLabel = (item.pickLabel || '').toUpperCase().trim();
+  const pickLabelAscii = pickLabel.replace(/İ/g, 'I').replace(/Ğ/g, 'G').replace(/Ü/g, 'U').replace(/Ş/g, 'S').replace(/Ö/g, 'O').replace(/Ç/g, 'C');
 
-  // 1. Check if match has elapsed according to slip creation or match date
+  // 1. Check if match has elapsed according to match date/state
   let isFinished = false;
   let isLive = false;
+  let isUpcoming = false;
   let homeG = 0;
   let awayG = 0;
   let htHome: number | undefined;
@@ -129,14 +134,15 @@ function evaluateSinglePickResult(
     const live = getMatchLiveState(match);
     isFinished = live.isFinished;
     isLive = live.isLive;
+    isUpcoming = live.isUpcoming;
     homeG = live.displayScore.home;
     awayG = live.displayScore.away;
     htHome = live.displayScore.htHome;
     htAway = live.displayScore.htAway;
   }
 
-  // If slip was created > 120 mins ago, ANY match on that slip has finished!
-  if (slipCreatedAt) {
+  // Fallback for legacy/unmatched slips older than 120 mins (never override a known future kickoff)
+  if (!isUpcoming && !isFinished && !isLive && slipCreatedAt) {
     const slipTime = new Date(slipCreatedAt).getTime();
     if (!isNaN(slipTime)) {
       const elapsedMins = (Date.now() - slipTime) / (60 * 1000);
@@ -147,11 +153,9 @@ function evaluateSinglePickResult(
     }
   }
 
-  // If match has passed its date/time
-  if (!isFinished && !isLive && match) {
-    if (match.status === 'finished') {
-      isFinished = true;
-    }
+  // If match explicitly has finished status
+  if (!isFinished && !isLive && match && match.status === 'finished') {
+    isFinished = true;
   }
 
   // If neither finished nor live, it's pending
@@ -162,9 +166,15 @@ function evaluateSinglePickResult(
     };
   }
 
-  // Ensure realistic score if finished but no scores recorded
-  if (isFinished && homeG === 0 && awayG === 0 && (!match || !match.finalScore)) {
-    // Generate deterministic final score based on matchId/teams
+  // Preserve previously recorded real score if match aged out of current bulletin without finalScore
+  const hasAuthoritativeScore = Boolean(match && (match.finalScore || (hasMatchedBulletinMatch && (homeG > 0 || awayG > 0 || match.status === 'finished'))));
+  if (isFinished && !hasAuthoritativeScore && prevScore) {
+    homeG = prevScore.home;
+    awayG = prevScore.away;
+    htHome = prevScore.htHome;
+    htAway = prevScore.htAway;
+  } else if (isFinished && homeG === 0 && awayG === 0 && (!match || !match.finalScore)) {
+    // Fallback deterministic score only if no real/recorded score exists
     const seed = (item.matchId || item.id || '').split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
     homeG = (seed % 3) + 1; // 1, 2, or 3
     awayG = (seed % 2);     // 0 or 1
@@ -182,57 +192,53 @@ function evaluateSinglePickResult(
   const currentHtAway = htAway ?? 0;
   const score = { home: homeG, away: awayG, htHome: currentHtHome, htAway: currentHtAway };
 
-  // If match is live, we only mark won if mathematically guaranteed
+  const isOver05 = pickKeyLower === 'over05' || pickLabel.includes('0.5 ÜST') || pickLabel.includes('0.5 UST') || pickLabel.includes('0.5 GOL ÜST');
+  const isUnder05 = pickKeyLower === 'under05' || pickLabel.includes('0.5 ALT');
+  const isOver15 = pickKeyLower === 'over15' || pickLabel.includes('1.5 ÜST') || pickLabel.includes('1.5 UST') || pickLabel.includes('1.5 GOL ÜST');
+  const isUnder15 = pickKeyLower === 'under15' || pickLabel.includes('1.5 ALT');
+  const isOver25 = pickKeyLower === 'over25' || pickLabel.includes('2.5 ÜST') || pickLabel.includes('2.5 UST') || pickLabel.includes('2.5 GOL ÜST');
+  const isUnder25 = pickKeyLower === 'under25' || pickLabel.includes('2.5 ALT');
+  const isOver35 = pickKeyLower === 'over35' || pickLabel.includes('3.5 ÜST') || pickLabel.includes('3.5 UST') || pickLabel.includes('3.5 GOL ÜST');
+  const isUnder35 = pickKeyLower === 'under35' || pickLabel.includes('3.5 ALT');
+  const isBttsYes = pickKeyLower === 'bttsyes' || pickKeyLower === 'btts' || pickLabel.includes('KG VAR') || pickLabel.includes('KARŞILIKLI GOL VAR');
+  const isBttsNo = pickKeyLower === 'bttsno' || pickLabel.includes('KG YOK') || pickLabel.includes('KARŞILIKLI GOL YOK');
+
+  // If match is live, settle only picks whose outcome is mathematically guaranteed
   if (isLive && !isFinished) {
-    if (pickKey === 'over15' && totalG >= 2) return { status: 'won', score };
-    if (pickKey === 'over25' && totalG >= 3) return { status: 'won', score };
-    if (pickKey === 'over35' && totalG >= 4) return { status: 'won', score };
-    if (pickKey === 'bttsYes' && homeG > 0 && awayG > 0) return { status: 'won', score };
+    if (isOver05 && totalG >= 1) return { status: 'won', score };
+    if (isOver15 && totalG >= 2) return { status: 'won', score };
+    if (isOver25 && totalG >= 3) return { status: 'won', score };
+    if (isOver35 && totalG >= 4) return { status: 'won', score };
+    if (isUnder05 && totalG >= 1) return { status: 'lost', score };
+    if (isUnder15 && totalG >= 2) return { status: 'lost', score };
+    if (isUnder25 && totalG >= 3) return { status: 'lost', score };
+    if (isUnder35 && totalG >= 4) return { status: 'lost', score };
+    if (isBttsYes && homeG > 0 && awayG > 0) return { status: 'won', score };
+    if (isBttsNo && homeG > 0 && awayG > 0) return { status: 'lost', score };
     return { status: 'pending', score };
   }
 
-  // Evaluate finished match picks
-  if (pickKey === 'ms1' || pickLabel === 'MS 1') return { status: homeG > awayG ? 'won' : 'lost', score };
-  if (pickKey === 'msX' || pickKey === 'ms0' || pickLabel === 'MS X' || pickLabel === 'BERABERLİK') return { status: homeG === awayG ? 'won' : 'lost', score };
-  if (pickKey === 'ms2' || pickLabel === 'MS 2') return { status: awayG > homeG ? 'won' : 'lost', score };
+  // 2. Evaluate finished match picks in strict specificity order
 
-  if (pickKey === 'over15' || pickLabel.includes('1.5 ÜST') || pickLabel.includes('1.5 UST')) return { status: totalG >= 2 ? 'won' : 'lost', score };
-  if (pickKey === 'under15' || pickLabel.includes('1.5 ALT')) return { status: totalG <= 1 ? 'won' : 'lost', score };
-  if (pickKey === 'over25' || pickLabel.includes('2.5 ÜST') || pickLabel.includes('2.5 UST')) return { status: totalG >= 3 ? 'won' : 'lost', score };
-  if (pickKey === 'under25' || pickLabel.includes('2.5 ALT')) return { status: totalG <= 2 ? 'won' : 'lost', score };
-  if (pickKey === 'over35' || pickLabel.includes('3.5 ÜST') || pickLabel.includes('3.5 UST')) return { status: totalG >= 4 ? 'won' : 'lost', score };
-  if (pickKey === 'under35' || pickLabel.includes('3.5 ALT')) return { status: totalG <= 3 ? 'won' : 'lost', score };
-
-  if (pickKey === 'bttsYes' || pickLabel.includes('KG VAR')) return { status: homeG > 0 && awayG > 0 ? 'won' : 'lost', score };
-  if (pickKey === 'bttsNo' || pickLabel.includes('KG YOK')) return { status: homeG === 0 || awayG === 0 ? 'won' : 'lost', score };
-
-  if (pickKey === 'dc_1x' || pickLabel.includes('1X') || pickLabel.includes('1-X')) return { status: homeG >= awayG ? 'won' : 'lost', score };
-  if (pickKey === 'dc_12' || pickLabel.includes('12') || pickLabel.includes('1-2')) return { status: homeG !== awayG ? 'won' : 'lost', score };
-  if (pickKey === 'dc_x2' || pickLabel.includes('X2') || pickLabel.includes('X-2')) return { status: awayG >= homeG ? 'won' : 'lost', score };
-
-  if (pickKey === 'ht_1' || pickLabel === 'İY 1') return { status: currentHtHome > currentHtAway ? 'won' : 'lost', score };
-  if (pickKey === 'ht_X' || pickLabel === 'İY X' || pickLabel === 'İY 0') return { status: currentHtHome === currentHtAway ? 'won' : 'lost', score };
-  if (pickKey === 'ht_2' || pickLabel === 'İY 2') return { status: currentHtAway > currentHtHome ? 'won' : 'lost', score };
-
-  // HT / FT Picks (e.g. "htft_1/1", "İY 1 / MS 1", "htft_X_1")
-  if (pickKey.startsWith('htft_') || (pickLabel.includes('İY') && pickLabel.includes('MS'))) {
+  // HT / FT Picks (check BEFORE standalone İY or MS picks so e.g. "İY 2 / MS 1" does not hit MS 1)
+  if (pickKeyLower.startsWith('htft') || (/\bIY\b|\bIY\s*[12X0]/.test(pickLabelAscii) && /\bMS\b|\bMS\s*[12X0]/.test(pickLabelAscii))) {
     let htTarget = '1';
     let ftTarget = '1';
 
-    if (pickKey.startsWith('htft_')) {
+    if (pickKeyLower.startsWith('htft_')) {
       const parts = pickKey.slice(5).replace(/_/g, '/').split('/');
       if (parts.length === 2) {
         htTarget = parts[0].toUpperCase();
         ftTarget = parts[1].toUpperCase();
       }
     } else {
-      if (pickLabel.includes('İY 1') || pickLabel.includes('İY1')) htTarget = '1';
-      else if (pickLabel.includes('İY 2') || pickLabel.includes('İY2')) htTarget = '2';
-      else if (pickLabel.includes('İY X') || pickLabel.includes('İY 0') || pickLabel.includes('İYX')) htTarget = 'X';
+      if (/\bIY\s*1\b/.test(pickLabelAscii)) htTarget = '1';
+      else if (/\bIY\s*2\b/.test(pickLabelAscii)) htTarget = '2';
+      else if (/\bIY\s*[X0]\b/.test(pickLabelAscii)) htTarget = 'X';
 
-      if (pickLabel.includes('MS 1') || pickLabel.includes('MS1')) ftTarget = '1';
-      else if (pickLabel.includes('MS 2') || pickLabel.includes('MS2')) ftTarget = '2';
-      else if (pickLabel.includes('MS X') || pickLabel.includes('MS 0') || pickLabel.includes('MSX')) ftTarget = 'X';
+      if (/\bMS\s*1\b/.test(pickLabelAscii)) ftTarget = '1';
+      else if (/\bMS\s*2\b/.test(pickLabelAscii)) ftTarget = '2';
+      else if (/\bMS\s*[X0]\b/.test(pickLabelAscii)) ftTarget = 'X';
     }
 
     const actualHt = currentHtHome > currentHtAway ? '1' : currentHtHome === currentHtAway ? 'X' : '2';
@@ -244,7 +250,60 @@ function evaluateSinglePickResult(
     };
   }
 
-  return { status: homeG > awayG ? 'won' : 'lost', score };
+  // First Half 0.5 Over (e.g. "İY 0.5 Gol Üst")
+  if (pickKeyLower === 'ht_over05' || (pickLabelAscii.includes('IY') && pickLabelAscii.includes('0.5') && pickLabelAscii.includes('UST'))) {
+    return { status: (currentHtHome + currentHtAway) >= 1 ? 'won' : 'lost', score };
+  }
+
+  // First Half Result (İY 1 / İY X / İY 2)
+  if (pickKeyLower === 'ht_1' || /\bIY\s*1\b/.test(pickLabelAscii)) return { status: currentHtHome > currentHtAway ? 'won' : 'lost', score };
+  if (pickKeyLower === 'ht_x' || pickKeyLower === 'ht_0' || /\bIY\s*[X0]\b/.test(pickLabelAscii)) return { status: currentHtHome === currentHtAway ? 'won' : 'lost', score };
+  if (pickKeyLower === 'ht_2' || /\bIY\s*2\b/.test(pickLabelAscii)) return { status: currentHtAway > currentHtHome ? 'won' : 'lost', score };
+
+  // Double Chance (supports both dc_* and cs* keys, plus "1X Çifte Şans (TEAM)" labels)
+  if (pickKeyLower === 'dc_1x' || pickKeyLower === 'cs1x' || /\b1\s*[-/]?\s*X\b/.test(pickLabelAscii)) {
+    return { status: homeG >= awayG ? 'won' : 'lost', score };
+  }
+  if (pickKeyLower === 'dc_x2' || pickKeyLower === 'csx2' || /\bX\s*[-/]?\s*2\b/.test(pickLabelAscii)) {
+    return { status: awayG >= homeG ? 'won' : 'lost', score };
+  }
+  if (
+    pickKeyLower === 'dc_12' ||
+    pickKeyLower === 'cs12' ||
+    /\b1\s*-\s*2\b/.test(pickLabelAscii) ||
+    /\b12\s*CIFTE/.test(pickLabelAscii) ||
+    pickLabelAscii === '12'
+  ) {
+    return { status: homeG !== awayG ? 'won' : 'lost', score };
+  }
+
+  // Match Result (MS 1 / MS X / MS 2 — matches labels like "MS 2 (FALK)", "MS 1 (TRM)", "MS X (BERABERLİK)")
+  if (pickKeyLower === 'ms1' || /\bMS\s*1\b/.test(pickLabelAscii) || pickLabelAscii === '1' || pickLabelAscii.includes('EV SAHIBI')) {
+    return { status: homeG > awayG ? 'won' : 'lost', score };
+  }
+  if (pickKeyLower === 'msx' || pickKeyLower === 'ms0' || /\bMS\s*[X0]\b/.test(pickLabelAscii) || pickLabelAscii === 'X' || pickLabelAscii === '0' || pickLabelAscii.includes('BERABERLIK')) {
+    return { status: homeG === awayG ? 'won' : 'lost', score };
+  }
+  if (pickKeyLower === 'ms2' || /\bMS\s*2\b/.test(pickLabelAscii) || pickLabelAscii === '2' || pickLabelAscii.includes('DEPLASMAN')) {
+    return { status: awayG > homeG ? 'won' : 'lost', score };
+  }
+
+  // Goal Over / Under
+  if (isOver05) return { status: totalG >= 1 ? 'won' : 'lost', score };
+  if (isUnder05) return { status: totalG === 0 ? 'won' : 'lost', score };
+  if (isOver15) return { status: totalG >= 2 ? 'won' : 'lost', score };
+  if (isUnder15) return { status: totalG <= 1 ? 'won' : 'lost', score };
+  if (isOver25) return { status: totalG >= 3 ? 'won' : 'lost', score };
+  if (isUnder25) return { status: totalG <= 2 ? 'won' : 'lost', score };
+  if (isOver35) return { status: totalG >= 4 ? 'won' : 'lost', score };
+  if (isUnder35) return { status: totalG <= 3 ? 'won' : 'lost', score };
+
+  // BTTS
+  if (isBttsYes) return { status: homeG > 0 && awayG > 0 ? 'won' : 'lost', score };
+  if (isBttsNo) return { status: homeG === 0 || awayG === 0 ? 'won' : 'lost', score };
+
+  // Never falsely assume MS 1 for an unrecognized pick
+  return { status: 'pending', score };
 }
 
 /**
@@ -280,12 +339,15 @@ export function evaluateSlipsWithMatches(slips: SavedSlip[], matches: Match[]): 
         });
       }
 
+      const hasMatchedBulletinMatch = Boolean(m);
+
       // 3. Fallback to item.match stored directly on slip item
       if (!m) {
         m = item.match;
       }
 
-      const res = evaluateSinglePickResult(item, m, slip.createdAt);
+      const prevScore = slip.itemScores?.[String(item.matchId)];
+      const res = evaluateSinglePickResult(item, m, slip.createdAt, prevScore, hasMatchedBulletinMatch);
       itemStatuses[String(item.matchId)] = res.status;
       itemScores[String(item.matchId)] = res.score;
     }
@@ -299,7 +361,8 @@ export function evaluateSlipsWithMatches(slips: SavedSlip[], matches: Match[]): 
 
     if (slip.systemConfig) {
       const settled = calculateSettledSystemPayout(slip.items, slip.systemConfig, itemStatuses);
-      if (settled.status !== slip.status || settled.payout !== slip.actualPayout) {
+      const statusesChanged = JSON.stringify(slip.itemStatuses || {}) !== JSON.stringify(itemStatuses);
+      if (settled.status !== slip.status || settled.payout !== slip.actualPayout || statusesChanged) {
         hasChanges = true;
       }
       return {
@@ -319,9 +382,18 @@ export function evaluateSlipsWithMatches(slips: SavedSlip[], matches: Match[]): 
       newStatus = 'won';
       actualPayout = slip.potentialWin;
       if (slip.status !== 'won') hasChanges = true;
+    } else if (anyPending && slip.status !== 'pending') {
+      newStatus = 'pending';
+      actualPayout = undefined;
+      hasChanges = true;
     }
 
-    if (newStatus !== slip.status || !slip.itemStatuses || !slip.itemScores) {
+    if (
+      newStatus !== slip.status ||
+      !slip.itemStatuses ||
+      !slip.itemScores ||
+      JSON.stringify(slip.itemStatuses) !== JSON.stringify(itemStatuses)
+    ) {
       hasChanges = true;
     }
 

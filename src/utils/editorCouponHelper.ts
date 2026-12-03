@@ -129,10 +129,21 @@ export function getEditorMatchEvaluation(
         predUpper.includes('IY') ||
         predUpper.includes('İLK YARI')
       ) {
+        const predAscii = predUpper.replace(/İ/g, 'I');
         if (predUpper.includes('0.5') && (predUpper.includes('ÜST') || predUpper.includes('UST'))) {
           if (htGoals >= 1 || totalGoals >= 1) pickStatus = 'won';
           else if (isFinished) pickStatus = 'lost';
           else pickStatus = 'live';
+        } else if (/\bIY\s*[12X0]\b/.test(predAscii) && /\bMS\s*[12X0]\b/.test(predAscii)) {
+          if (isFinished && displayScore.htHome !== undefined && displayScore.htAway !== undefined) {
+            const htTarget = /\bIY\s*1\b/.test(predAscii) ? '1' : /\bIY\s*2\b/.test(predAscii) ? '2' : 'X';
+            const ftTarget = /\bMS\s*1\b/.test(predAscii) ? '1' : /\bMS\s*2\b/.test(predAscii) ? '2' : 'X';
+            const actualHt = displayScore.htHome > displayScore.htAway ? '1' : displayScore.htHome === displayScore.htAway ? 'X' : '2';
+            const actualFt = home > away ? '1' : home === away ? 'X' : '2';
+            pickStatus = actualHt === htTarget && actualFt === ftTarget ? 'won' : 'lost';
+          } else {
+            pickStatus = isFinished ? 'upcoming' : 'live';
+          }
         } else {
           pickStatus = isFinished ? (home > away ? 'won' : 'lost') : 'live';
         }
@@ -181,7 +192,7 @@ export function getEditorMatchEvaluation(
         if (isFinished) pickStatus = home === away ? 'won' : 'lost';
         else pickStatus = 'live';
       } else {
-        pickStatus = isFinished ? (home > away ? 'won' : 'lost') : 'live';
+        pickStatus = 'upcoming';
       }
     }
 

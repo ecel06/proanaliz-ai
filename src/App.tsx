@@ -193,18 +193,38 @@ export const App: React.FC = () => {
     setIsAIChatOpen(true);
   };
 
+  const normalizePickKey = (rawKey?: string): string => {
+    const k = (rawKey || '').trim();
+    if (k === 'btts') return 'bttsYes';
+    if (k === 'cs1X' || k === 'cs1x') return 'dc_1x';
+    if (k === 'csX2' || k === 'csx2') return 'dc_x2';
+    if (k === 'cs12') return 'dc_12';
+    return k || 'ms1';
+  };
+
+  const resolveAIMarketName = (pickType: string): string => {
+    const k = normalizePickKey(pickType);
+    if (k === 'ms1' || k === 'msX' || k === 'ms0' || k === 'ms2') return 'Maç Sonucu';
+    if (k === 'dc_1x' || k === 'dc_x2' || k === 'dc_12') return 'Çifte Şans';
+    if (k === 'bttsYes' || k === 'bttsNo') return 'Karşılıklı Gol';
+    if (k.startsWith('htft')) return 'İlk Yarı / Maç Sonucu';
+    if (k.startsWith('ht_')) return 'İlk Yarı';
+    return 'Toplam Gol';
+  };
+
   // 1-Click Curated Coupon to Betslip Integration
   const handleAddCuratedCouponToBetslip = (coupon: any) => {
     const newItems: UserBetslipItem[] = [];
     coupon.items.forEach((item: any) => {
       const match = allMatches.find((m) => String(m.id) === String(item.matchId));
       if (match) {
+        const pickKey = normalizePickKey(item.pickKey || item.pickType);
         newItems.push({
-          id: `${match.id}_${item.pickKey}`,
+          id: `${match.id}_${pickKey}`,
           matchId: match.id,
           match,
-          marketName: item.marketName,
-          pickKey: item.pickKey,
+          marketName: item.marketName || resolveAIMarketName(pickKey),
+          pickKey,
           pickLabel: item.pickLabel,
           odd: item.odd,
           probability: item.confidence
@@ -220,24 +240,20 @@ export const App: React.FC = () => {
     }
   };
 
-  const resolveAIMarketName = (pickType: AICouponItem['pickType']): string => {
-    if (pickType === 'ms1' || pickType === 'msX' || pickType === 'ms2') return 'Maç Sonucu';
-    if (pickType === 'btts') return 'Karşılıklı Gol';
-    if (pickType === 'htft') return 'İlk Yarı / Maç Sonucu';
-    return 'Toplam Gol';
-  };
-
   const handleAddAICouponToBetslip = (aiCoupon: AIChatCoupon) => {
-    const newItems: UserBetslipItem[] = aiCoupon.items.map((item) => ({
-      id: `${item.match.id}_${item.pickType}`,
-      matchId: item.match.id,
-      match: item.match,
-      marketName: resolveAIMarketName(item.pickType),
-      pickKey: item.pickType,
-      pickLabel: item.pickLabel,
-      odd: item.odd,
-      probability: item.confidence
-    }));
+    const newItems: UserBetslipItem[] = aiCoupon.items.map((item) => {
+      const pickKey = normalizePickKey(item.pickType);
+      return {
+        id: `${item.match.id}_${pickKey}`,
+        matchId: item.match.id,
+        match: item.match,
+        marketName: resolveAIMarketName(pickKey),
+        pickKey,
+        pickLabel: item.pickLabel,
+        odd: item.odd,
+        probability: item.confidence
+      };
+    });
 
     if (newItems.length > 0) {
       setBetslipItems(newItems);
@@ -249,11 +265,12 @@ export const App: React.FC = () => {
   };
 
   const handleAddAIItemToBetslip = (item: AICouponItem) => {
+    const pickKey = normalizePickKey(item.pickType);
     handleToggleBetslip(item.match, {
-      key: item.pickType,
+      key: pickKey,
       label: item.pickLabel,
-      marketKey: item.pickType,
-      marketName: resolveAIMarketName(item.pickType),
+      marketKey: pickKey,
+      marketName: resolveAIMarketName(pickKey),
       odd: item.odd,
       probability: item.confidence
     });
@@ -458,7 +475,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.190';
+  const CLIENT_BUILD_VERSION = '2026.11.20.191';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -741,7 +758,10 @@ export const App: React.FC = () => {
             try { localStorage.setItem('proanaliz_favorites', JSON.stringify(d.favorites)); } catch {}
           }
           try {
-            if (Array.isArray(d.savedSlips)) localStorage.setItem('proanaliz_saved_slips', JSON.stringify(d.savedSlips));
+            if (Array.isArray(d.savedSlips)) {
+              localStorage.setItem('proanaliz_saved_slips', JSON.stringify(d.savedSlips));
+              setSavedSlips(d.savedSlips);
+            }
             if (typeof d.initialBankroll === 'number' && d.initialBankroll > 0) localStorage.setItem('proanaliz_initial_bankroll', String(d.initialBankroll));
             if (Array.isArray(d.hrCoupons)) localStorage.setItem('proanaliz_hr_coupons', JSON.stringify(d.hrCoupons));
             if (Array.isArray(d.breakoutLedger)) localStorage.setItem('proanaliz_breakout_ledger_v1', JSON.stringify(d.breakoutLedger));
