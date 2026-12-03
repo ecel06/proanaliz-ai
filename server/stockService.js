@@ -55,6 +55,8 @@ const TV_COLUMNS = [
   'sector',
   'exchange',
   'currency',
+  'relative_volume_10d_calc',
+  'average_volume_10d_calc',
 ];
 
 const BIST_UNIVERSE = [
@@ -597,6 +599,11 @@ async function fetchYahooScreenerItem(entry, market) {
   const changePct = prevClose ? ((lastClose - prevClose) / prevClose) * 100 : 0;
 
   const lastVol = meta.regularMarketVolume || volumes[volumes.length - 1] || 0;
+  const prev10Vols = volumes.slice(-11, -1);
+  const avgVol10d = prev10Vols.length > 0
+    ? prev10Vols.reduce((a, v) => a + (v || 0), 0) / prev10Vols.length
+    : null;
+  const relativeVolume = avgVol10d && avgVol10d > 0 ? Number((lastVol / avgVol10d).toFixed(2)) : null;
   const lastOpen = opens[opens.length - 1] || lastClose;
   const lastHigh = meta.regularMarketDayHigh || highs[highs.length - 1] || lastClose;
   const lastLow = meta.regularMarketDayLow || lows[lows.length - 1] || lastClose;
@@ -668,6 +675,9 @@ async function fetchYahooScreenerItem(entry, market) {
     sector: entry.sector || meta.instrumentType || '',
     exchange: meta.exchangeName || (market === 'bist' ? 'BIST' : market === 'crypto' ? 'CRYPTO' : 'NASDAQ'),
     currency: meta.currency || (market === 'bist' ? 'TRY' : 'USD'),
+    relativeVolume,
+    avgVolume10d: avgVol10d ? Math.round(avgVol10d) : null,
+    perf3D: calcPerf(closes, 3),
   };
 }
 
@@ -769,6 +779,8 @@ function mapTvRow(item, market) {
     sector: String(val(40) || ''),
     exchange: String(val(41) || ''),
     currency: String(val(42) || (market === 'bist' ? 'TRY' : 'USD')),
+    relativeVolume: num(43) !== null ? Number(num(43).toFixed(2)) : (num(44) && num(44) > 0 && num(4) !== null ? Number((num(4) / num(44)).toFixed(2)) : null),
+    avgVolume10d: num(44),
   };
 }
 
@@ -1054,6 +1066,7 @@ export async function fetchStockScreener(market = 'bist', search = '', force = f
       { left: 'type', operation: 'in_range', right: ['stock', 'dr'] },
       { left: 'exchange', operation: 'equal', right: 'BIST' }
     );
+    limit = 350;
   } else if (mkt === 'us') {
     endpoint = 'https://scanner.tradingview.com/america/scan';
     filter.push(
@@ -1135,6 +1148,16 @@ export async function fetchStockScreener(market = 'bist', search = '', force = f
     dataSource = 'yahoo-quant';
   }
 
+  // Enrich top BIST technical breakout & dip-reversal candidates with real multi-day candle verification
+  if (mkt === 'bist' && !cleanSearch && stocks.length > 0) {
+    try {
+      await Promise.race([
+        enrichBistBreakoutSetups(stocks),
+        new Promise((r) => setTimeout(r, 2500)),
+      ]);
+    } catch {}
+  }
+
   const result = {
     market: mkt,
     source: dataSource,
@@ -1150,6 +1173,154 @@ export async function fetchStockScreener(market = 'bist', search = '', force = f
   });
 
   return result;
+}
+
+const BREAKOUT_VERIFY_CACHE = new Map();
+
+function evaluateCandlesBreakoutFeatures(candles, liveStock) {
+  if (!Array.isArray(candles) || candles.length < 22) return null;
+  const idx = candles.length - 1;
+  const bar = candles[idx];
+  const close = liveStock?.close || bar.close;
+  const open = liveStock?.open || bar.open;
+  const high = liveStock?.high || bar.high;
+  const low = liveStock?.low || bar.low;
+  const chg = liveStock?.changePct ?? 0;
+  const rsi = liveStock?.rsi ?? 50;
+  const rvol = liveStock?.relativeVolume ?? 1;
+  const closePos = high > low ? (close - low) / (high - low) : 0.5;
+  const isGreen = close > open;
+
+  const prev3Close = candles[idx - 3]?.close || 0;
+  const prev5Close = candles[idx - 5]?.close || 0;
+  const perf3D = prev3Close > 0 ? Number((((close - prev3Close) / prev3Close) * 100).toFixed(2)) : null;
+  const perf5D = prev5Close > 0 ? Number((((close - prev5Close) / prev5Close) * 100).toFixed(2)) : null;
+
+  const isDipReversalHammer = Boolean(
+    ((perf3D !== null && perf3D <= -8) || (perf5D !== null && perf5D <= -10)) &&
+    rsi <= 40 &&
+    isGreen &&
+    closePos >= 0.60 &&
+    chg >= -1.2 &&
+    rvol >= 0.75
+  );
+
+  // True Flag / Pennant breakout: pole >= 8% in prior 9 bars, tight consolidation <= 55% retrace, volume >= 1.35x breakout
+  let isTrueFlagBreakout = false;
+  let poleGainPct = 0;
+  let consHigh = null;
+  if (chg >= 1.5 && chg <= 8.8 && rvol >= 1.35 && closePos >= 0.65 && idx >= 15) {
+    let poleHigh = 0;
+    let poleIdx = idx - 3;
+    for (let k = idx - 9; k <= idx - 2; k++) {
+      if (candles[k].high > poleHigh) {
+        poleHigh = candles[k].high;
+        poleIdx = k;
+      }
+    }
+    let baseLow = Infinity;
+    for (let k = Math.max(0, poleIdx - 6); k <= poleIdx; k++) {
+      if (candles[k].low < baseLow) baseLow = candles[k].low;
+    }
+    poleGainPct = baseLow > 0 ? Number((((poleHigh - baseLow) / baseLow) * 100).toFixed(1)) : 0;
+    if (poleGainPct >= 8 && idx - poleIdx >= 2) {
+      const consBars = candles.slice(poleIdx + 1, idx);
+      if (consBars.length >= 2) {
+        const cHigh = Math.max(...consBars.map((c) => c.high));
+        const cLow = Math.min(...consBars.map((c) => c.low));
+        const retrace = (poleHigh - cLow) / (poleHigh - baseLow || 1);
+        if (retrace <= 0.55 && close >= cHigh * 0.99) {
+          isTrueFlagBreakout = true;
+          consHigh = Number(cHigh.toFixed(2));
+        }
+      }
+    }
+  }
+
+  // True Descending Trendline breakout: lower highs broken upward with RVol >= 1.4x
+  let isTrueDescBreakout = false;
+  let descResistance = null;
+  if (chg >= 1.5 && chg <= 8.8 && rvol >= 1.4 && closePos >= 0.65 && idx >= 21) {
+    const startIdx = Math.max(0, idx - 22);
+    const midIdx = Math.max(startIdx + 2, idx - 9);
+    let p1Idx = startIdx, p1Val = 0;
+    for (let j = startIdx; j <= midIdx; j++) {
+      if (candles[j].high > p1Val) { p1Val = candles[j].high; p1Idx = j; }
+    }
+    let p2Idx = midIdx + 1, p2Val = 0;
+    for (let j = midIdx + 1; j <= idx - 2; j++) {
+      if (candles[j].high > p2Val) { p2Val = candles[j].high; p2Idx = j; }
+    }
+    if (p1Val > p2Val * 1.03 && p2Idx > p1Idx) {
+      const slope = (p2Val - p1Val) / (p2Idx - p1Idx);
+      const linePrev = p1Val + slope * (idx - 1 - p1Idx);
+      const lineNow = p1Val + slope * (idx - p1Idx);
+      if (candles[idx - 1].close <= linePrev * 1.008 && close > lineNow * 1.005) {
+        isTrueDescBreakout = true;
+        descResistance = Number(lineNow.toFixed(2));
+      }
+    }
+  }
+
+  return {
+    perf3D,
+    breakoutVerified: {
+      isDipReversalHammer,
+      isTrueFlagBreakout,
+      isTrueDescBreakout,
+      poleGainPct,
+      consHigh,
+      descResistance,
+    },
+  };
+}
+
+async function enrichBistBreakoutSetups(stocks) {
+  const now = Date.now();
+  const shortlisted = stocks
+    .filter((s) => {
+      if (s.marketCap && s.marketCap > 65e9) return false;
+      const rsi = s.rsi ?? 50;
+      const rvol = s.relativeVolume ?? 1;
+      const isDipCandidate = rsi <= 42 && (s.perfW === null || s.perfW <= -4);
+      const isVolBreakout = s.changePct >= 1.5 && s.changePct <= 9.2 && rvol >= 1.25;
+      return isDipCandidate || isVolBreakout;
+    })
+    .slice(0, 28);
+
+  if (shortlisted.length === 0) return;
+
+  const toFetch = [];
+  for (const s of shortlisted) {
+    const cached = BREAKOUT_VERIFY_CACHE.get(s.symbol);
+    if (cached && now < cached.expiresAt) {
+      s.perf3D = cached.data.perf3D;
+      s.breakoutVerified = cached.data.breakoutVerified;
+    } else {
+      toFetch.push(s);
+    }
+  }
+
+  if (toFetch.length === 0) return;
+
+  const chunkSize = 10;
+  for (let i = 0; i < toFetch.length; i += chunkSize) {
+    const slice = toFetch.slice(i, i + chunkSize);
+    await Promise.all(
+      slice.map(async (s) => {
+        const ch = await fetchStockChart(s.symbol, 'bist', '1mo', '1d');
+        const evaluated = evaluateCandlesBreakoutFeatures(ch?.candles, s);
+        if (evaluated) {
+          s.perf3D = evaluated.perf3D;
+          s.breakoutVerified = evaluated.breakoutVerified;
+          BREAKOUT_VERIFY_CACHE.set(s.symbol, {
+            data: evaluated,
+            expiresAt: Date.now() + 180 * 1000,
+          });
+        }
+      })
+    );
+  }
 }
 
 export async function fetchStockChart(symbol, market = 'bist', range = '6mo', interval = '1d') {

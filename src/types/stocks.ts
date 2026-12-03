@@ -59,6 +59,17 @@ export interface StockItem {
   sector: string;
   exchange: string;
   currency: string;
+  relativeVolume?: number | null;
+  avgVolume10d?: number | null;
+  perf3D?: number | null;
+  breakoutVerified?: {
+    isDipReversalHammer?: boolean;
+    isTrueFlagBreakout?: boolean;
+    isTrueDescBreakout?: boolean;
+    poleGainPct?: number;
+    consHigh?: number | null;
+    descResistance?: number | null;
+  } | null;
 }
 
 export interface StockCandle {
