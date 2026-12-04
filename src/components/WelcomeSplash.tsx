@@ -309,7 +309,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
         />
 
         {/* Growing Header & Controls */}
-        <div className="relative z-50 w-full max-w-lg flex flex-col items-center text-center animate-welcome-grow">
+        <div className="relative z-50 w-full max-w-sm flex flex-col items-center text-center animate-welcome-grow">
           {/* Glowing Glass Emblem */}
           <div className="mb-3 p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/75 via-teal-300/30 to-cyan-400/75 shadow-[0_0_32px_rgba(16,185,129,0.28)]">
             <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-[14px] bg-slate-950/90 backdrop-blur-md flex items-center justify-center">
@@ -596,7 +596,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
 
         {/* Primary Action Buttons */}
         <div
-          className={`w-full max-w-lg mt-5 space-y-2.5 animate-welcome-subtitle transition-all duration-300 ${
+          className={`w-full max-w-xl mt-5 space-y-2.5 animate-welcome-subtitle transition-all duration-300 ${
             menuOpen ? 'opacity-20 blur-[1px] pointer-events-none' : 'opacity-100'
           }`}
         >
