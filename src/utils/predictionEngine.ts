@@ -1,4 +1,4 @@
-import { TeamStats, MatchAnalysis, HtFtItem, PrimaryPrediction } from '../types';
+import { TeamStats, MatchAnalysis, HtFtItem, PrimaryPrediction, Match } from '../types';
 
 /**
  * Faktöriyel hesaplayıcı
@@ -19,17 +19,17 @@ function poisson(k: number, lambda: number): number {
 
 /**
  * Form dizisinden ağırlıklı form puanı (0 - 100)
- * Son maçlar daha yüksek katsayıya sahiptir
+ * ESPN / İddaa bültenlerinde ilk eleman (index 0) en güncel maçtır
  */
 export function calculateFormScore(form: ('W' | 'D' | 'L')[]): number {
   if (!form || form.length === 0) return 50;
   
-  // Ağırlıklar: Eski maçtan yeni maça doğru artan ağırlık
-  const weights = [1.0, 1.2, 1.4, 1.7, 2.0];
+  // Ağırlıklar: En yeni maçtan (index 0) eskiye doğru azalan ağırlık
+  const weights = [1.8, 1.5, 1.3, 1.1, 1.0];
   let totalScore = 0;
   let totalWeight = 0;
 
-  const slice = form.slice(-5);
+  const slice = form.slice(0, 5);
   slice.forEach((res, idx) => {
     const w = weights[idx] || 1;
     totalWeight += w;
@@ -42,8 +42,7 @@ export function calculateFormScore(form: ('W' | 'D' | 'L')[]): number {
 }
 
 /**
- * Takım istatistikleri boş veya 0 geldiğinde takım isminden deterministik, gerçekçi güç profili üretir.
- * Bu sayede bültendeki her maç kendine has xG, galibiyet ihtimali ve farklı tahminler üretir.
+ * Takım istatistikleri boş veya 0 geldiğinde gerçek form ve kulüp sınıfından dengeli profil üretir.
  */
 function getTeamDeterministicStats(team: TeamStats, isHome: boolean): { scored: number; conceded: number; form: ('W' | 'D' | 'L')[] } {
   if (team.avgGoalsScored && team.avgGoalsScored > 0) {
@@ -65,18 +64,18 @@ function getTeamDeterministicStats(team: TeamStats, isHome: boolean): { scored: 
   const isSuperClub = /real madrid|barcelona|manchester city|manchester united|bayern|liverpool|arsenal|inter|milan|juventus|psg|paris|galatasaray|fenerbahce|fenerbahçe|besiktas|beşiktaş|atletico|chelsea|leverkusen|dortmund|tottenham/i.test(name);
   const isStrongClub = /aston villa|newcastle|brighton|roma|lazio|napoli|atalanta|fiorentina|sevilla|real sociedad|athletic bilbao|villarreal|porto|benfica|sporting|ajax|feyenoord|psv|trabzonspor|basaksehir|başakşehir|lille|monaco|lyon|marseille|frankfurt|stuttgart|leipzig/i.test(name);
 
-  // Eğer elimizde takımın gerçek son 5 maç formu (W/D/L) varsa xG'yi doğrudan gerçek formdan türet!
+  // Gerçek son maç formu varsa doğrudan form puanından objektif xG türet (isim hash gürültüsü olmadan)
   if (team.form && team.form.length > 0) {
-    const formScore = calculateFormScore(team.form); // 0 - 100
+    const formScore = calculateFormScore(team.form);
     const ratio = formScore / 100;
-    let scored = 0.85 + ratio * 1.30 + (isHome ? 0.15 : 0);
-    let conceded = 1.85 - ratio * 1.05 - (isHome ? 0.10 : 0);
+    let scored = 0.95 + ratio * 1.15;
+    let conceded = 1.65 - ratio * 0.75;
     if (isSuperClub) {
-      scored += 0.35;
-      conceded = Math.max(0.55, conceded - 0.20);
+      scored += 0.25;
+      conceded = Math.max(0.65, conceded - 0.18);
     } else if (isStrongClub) {
-      scored += 0.18;
-      conceded = Math.max(0.70, conceded - 0.10);
+      scored += 0.14;
+      conceded = Math.max(0.75, conceded - 0.10);
     }
     return {
       scored: Number(scored.toFixed(2)),
@@ -92,15 +91,15 @@ function getTeamDeterministicStats(team: TeamStats, isHome: boolean): { scored: 
   }
   const pos = Math.abs(hash);
 
-  let baseScored = 1.20 + (pos % 75) / 100; // 1.20 to 1.95
-  let baseConceded = 0.95 + ((pos >> 3) % 70) / 100; // 0.95 to 1.65
+  let baseScored = 1.20 + (pos % 40) / 100;
+  let baseConceded = 1.05 + ((pos >> 3) % 35) / 100;
 
   if (isSuperClub) {
-    baseScored = isHome ? 2.38 : 2.05;
-    baseConceded = isHome ? 0.72 : 0.88;
+    baseScored = isHome ? 2.25 : 1.95;
+    baseConceded = isHome ? 0.78 : 0.92;
   } else if (isStrongClub) {
-    baseScored = isHome ? 1.95 : 1.70;
-    baseConceded = isHome ? 0.92 : 1.08;
+    baseScored = isHome ? 1.85 : 1.62;
+    baseConceded = isHome ? 0.95 : 1.10;
   }
 
   const formPatterns: ('W' | 'D' | 'L')[][] = isSuperClub
@@ -112,22 +111,32 @@ function getTeamDeterministicStats(team: TeamStats, isHome: boolean): { scored: 
         ['D', 'W', 'D', 'L', 'W'],
         ['L', 'W', 'L', 'D', 'W'],
         ['D', 'D', 'W', 'L', 'D'],
-        ['W', 'L', 'W', 'L', 'L'],
-        ['L', 'L', 'D', 'W', 'L'],
-        ['D', 'W', 'L', 'D', 'D']
       ];
 
-  const form = (team.form && team.form.length > 0)
-    ? team.form
-    : formPatterns[pos % formPatterns.length];
-
-  return { scored: baseScored, conceded: baseConceded, form };
+  return { scored: baseScored, conceded: baseConceded, form: formPatterns[pos % formPatterns.length] };
 }
 
 /**
- * İki takım istatistiğini alarak tam analiz raporu üreten ana motor
+ * İki yönlü bahis oranlarından komisyondan arındırılmış (de-vigged) gerçek piyasa olasılıkları
  */
-export function analyzeMatch(home: TeamStats, away: TeamStats, matchId?: string): MatchAnalysis {
+function deVigTwoWay(oddA?: number, oddB?: number): number | null {
+  if (!oddA || !oddB || oddA <= 1.01 || oddB <= 1.01) return null;
+  const pA = 1 / oddA;
+  const pB = 1 / oddB;
+  const sum = pA + pB;
+  if (sum <= 0) return null;
+  return (pA / sum) * 100;
+}
+
+/**
+ * İki takım istatistiğini (ve varsa canlı piyasa oranlarını) alarak tam analiz raporu üreten ana motor
+ */
+export function analyzeMatch(
+  home: TeamStats,
+  away: TeamStats,
+  matchId?: string,
+  odds?: Match['odds']
+): MatchAnalysis {
   const homeStats = getTeamDeterministicStats(home, true);
   const awayStats = getTeamDeterministicStats(away, false);
 
@@ -139,24 +148,34 @@ export function analyzeMatch(home: TeamStats, away: TeamStats, matchId?: string)
   const homeFormFactor = 0.85 + (homeFormScore / 100) * 0.3;
   const awayFormFactor = 0.85 + (awayFormScore / 100) * 0.3;
 
-  // 2. Beklenen Gol Ortalamaları (Lambda / xG Tahmini)
+  // 2. Beklenen Gol Ortalamaları (Lambda / xG Tahmini - ev avantajı ve deplasman baskısı kalibre edildi)
   const baseAvg = 1.30;
-  const homeAdvantage = 1.12; // Ev sahibi saha ve seyirci avantajı
-  const awayDisadvantage = 0.92;
+  const homeAdvantage = 1.15;
+  const awayDisadvantage = 0.90;
 
   const homeScored = homeStats.scored;
   const awayConceded = awayStats.conceded;
   const awayScored = awayStats.scored;
   const homeConceded = homeStats.conceded;
 
-  // Ev sahibi gol beklentisi: Kendi atma gücü * Rakip yeme zaafı / base * form * ev katsayısı
+  // Ev sahibi gol beklentisi
   let expHomeGoals = (homeScored * awayConceded / baseAvg) * homeFormFactor * homeAdvantage;
   // Deplasman gol beklentisi
   let expAwayGoals = (awayScored * homeConceded / baseAvg) * awayFormFactor * awayDisadvantage;
 
+  // Resmi oranların 2.5 Üst / Alt gol beklentisi varsa xG toplamını piyasa beklentisine yakınsat
+  const marketOver25 = deVigTwoWay(odds?.over25, odds?.under25);
+  if (marketOver25 !== null && (!home.avgGoalsScored || home.avgGoalsScored === 0)) {
+    const marketExpectedTotal = 1.55 + (marketOver25 / 100) * 1.95;
+    const rawTotal = Math.max(0.8, expHomeGoals + expAwayGoals);
+    const scale = (0.55 * marketExpectedTotal + 0.45 * rawTotal) / rawTotal;
+    expHomeGoals *= scale;
+    expAwayGoals *= scale;
+  }
+
   // Uç değerleri filtrele ve gerçekçi aralığa oturt
-  expHomeGoals = Math.max(0.5, Math.min(3.8, expHomeGoals));
-  expAwayGoals = Math.max(0.4, Math.min(3.4, expAwayGoals));
+  expHomeGoals = Math.max(0.55, Math.min(3.6, expHomeGoals));
+  expAwayGoals = Math.max(0.40, Math.min(3.2, expAwayGoals));
   const expectedTotalGoals = Number((expHomeGoals + expAwayGoals).toFixed(2));
 
   // 3. İlk Yarı Gol Beklentileri (Maç gollerinin ortalama %43'ü ilk yarıda olur)
@@ -222,20 +241,47 @@ export function analyzeMatch(home: TeamStats, away: TeamStats, matchId?: string)
     }
   }
 
-  // MS 1 - X - 2 Normalizasyonu (Toplamı %100 yap)
+  // MS 1 - X - 2 Normalizasyonu (Piyasa oranları mevcutsa %62 piyasa + %38 Poisson harmanı)
   const msSum = rawMS1 + rawMSX + rawMS2;
-  const ms1 = Math.round((rawMS1 / msSum) * 100);
-  const ms2 = Math.round((rawMS2 / msSum) * 100);
+  let poissonMs1 = (rawMS1 / msSum) * 100;
+  let poissonMs2 = (rawMS2 / msSum) * 100;
+  let poissonMsX = Math.max(1, 100 - poissonMs1 - poissonMs2);
+
+  if (odds?.ms1 && odds?.msX && odds?.ms2 && odds.ms1 > 1.01 && odds.msX > 1.01 && odds.ms2 > 1.01) {
+    const imp1 = 1 / odds.ms1;
+    const impX = 1 / odds.msX;
+    const imp2 = 1 / odds.ms2;
+    const impSum = imp1 + impX + imp2;
+    if (impSum > 0) {
+      const m1 = (imp1 / impSum) * 100;
+      const m2 = (imp2 / impSum) * 100;
+      const mX = (impX / impSum) * 100;
+      poissonMs1 = 0.62 * m1 + 0.38 * poissonMs1;
+      poissonMs2 = 0.62 * m2 + 0.38 * poissonMs2;
+      poissonMsX = 0.62 * mX + 0.38 * poissonMsX;
+    }
+  }
+
+  const ms1 = Math.round(poissonMs1);
+  const ms2 = Math.round(poissonMs2);
   const msX = Math.max(1, 100 - ms1 - ms2);
 
-  // Alt / Üst Olasılıkları
-  const over15 = Math.min(95, Math.max(10, Math.round(over15Raw * 100)));
+  // Alt / Üst Olasılıkları (Piyasa oranları varsa de-vigged olasılıkla harmanla)
+  const marketOver15 = deVigTwoWay(odds?.over15, odds?.under15);
+  const marketOver35 = deVigTwoWay(odds?.over35, odds?.under35);
+  const marketBtts = deVigTwoWay(odds?.bttsYes, odds?.bttsNo);
+
+  const rawOver15Pct = marketOver15 !== null ? 0.60 * marketOver15 + 0.40 * (over15Raw * 100) : over15Raw * 100;
+  const rawOver25Pct = marketOver25 !== null ? 0.60 * marketOver25 + 0.40 * (over25Raw * 100) : over25Raw * 100;
+  const rawOver35Pct = marketOver35 !== null ? 0.60 * marketOver35 + 0.40 * (over35Raw * 100) : over35Raw * 100;
+
+  const over15 = Math.min(95, Math.max(10, Math.round(rawOver15Pct)));
   const under15 = 100 - over15;
 
-  const over25 = Math.min(92, Math.max(8, Math.round(over25Raw * 100)));
+  const over25 = Math.min(92, Math.max(8, Math.round(rawOver25Pct)));
   const under25 = 100 - over25;
 
-  const over35 = Math.min(88, Math.max(5, Math.round(over35Raw * 100)));
+  const over35 = Math.min(88, Math.max(5, Math.round(rawOver35Pct)));
   const under35 = 100 - over35;
 
   // Karşılıklı Gol (KG Var / Yok)
@@ -247,7 +293,8 @@ export function analyzeMatch(home: TeamStats, away: TeamStats, matchId?: string)
   const effectiveHomeCleanSheet = home.cleanSheetRate && home.cleanSheetRate > 0 ? home.cleanSheetRate : (homeStats.conceded <= 1.05 ? 0.35 : 0.22);
   const effectiveAwayCleanSheet = away.cleanSheetRate && away.cleanSheetRate > 0 ? away.cleanSheetRate : (awayStats.conceded <= 1.15 ? 0.30 : 0.18);
   const defensiveDampener = Math.min(1.0, 1.0 - (effectiveHomeCleanSheet * 0.25 + effectiveAwayCleanSheet * 0.25));
-  let bttsYes = Math.round(rawBttsYes * defensiveDampener * 100);
+  const modelBtts = rawBttsYes * defensiveDampener * 100;
+  let bttsYes = Math.round(marketBtts !== null ? 0.60 * marketBtts + 0.40 * modelBtts : modelBtts);
   bttsYes = Math.min(88, Math.max(12, bttsYes));
   const bttsNo = 100 - bttsYes;
 
@@ -350,113 +397,130 @@ export function analyzeMatch(home: TeamStats, away: TeamStats, matchId?: string)
 
   const candidates: Candidate[] = [];
 
-  // MS 1 (Ev Sahibi Galibiyeti - 3 İhtimalli Pazar, Baz: %33.3)
-  if (ms1 >= 44 && ms1 >= ms2 + 5) {
+  // MS 1 (Ev Sahibi Galibiyeti - Net üstünlük veya güçlü oran teyidi ile)
+  const hasStrongHomeOdd = Boolean(odds?.ms1 && odds.ms1 <= 1.72);
+  if ((ms1 >= 50 && ms1 >= ms2 + 14) || (hasStrongHomeOdd && ms1 >= 47 && ms1 >= ms2 + 10)) {
+    const calibratedConf = Math.min(92, ms1 + (hasStrongHomeOdd ? 6 : 4));
     candidates.push({
       label: `MS 1 (${home.shortName || home.name})`,
       market: 'Maç Sonucu',
-      confidence: ms1,
-      valueScore: ms1 * 1.38, // 3-way weighting
-      badgeType: ms1 >= 64 ? 'banko' : 'guclu',
-      reason: `${home.name} evinde net üstünlüğe ve yüksek kazanma olasılığına (%${ms1}) sahip.`
+      confidence: calibratedConf,
+      valueScore: ms1 * (hasStrongHomeOdd ? 1.40 : 1.32),
+      badgeType: calibratedConf >= 66 ? 'banko' : 'guclu',
+      reason: `${home.name} evinde net saha/form üstünlüğüne (%${calibratedConf}) sahip.`
     });
   }
 
-  // MS 2 (Deplasman Galibiyeti - 3 İhtimalli Pazar, Baz: %33.3)
-  if (ms2 >= 40 && ms2 >= ms1 + 4) {
+  // MS 2 (Deplasman Galibiyeti - Yalnızca açık deplasman üstünlüğü veya net oran favorisiyse)
+  const hasStrongAwayOdd = Boolean(odds?.ms2 && odds.ms2 <= 1.72);
+  if ((ms2 >= 49 && ms2 >= ms1 + 14) || (hasStrongAwayOdd && ms2 >= 47 && ms2 >= ms1 + 10)) {
+    const calibratedConf = Math.min(90, ms2 + (hasStrongAwayOdd ? 5 : 3));
     candidates.push({
       label: `MS 2 (${away.shortName || away.name})`,
       market: 'Maç Sonucu',
-      confidence: ms2,
-      valueScore: ms2 * 1.40, // 3-way weighting
-      badgeType: ms2 >= 62 ? 'banko' : 'guclu',
-      reason: `${away.name} deplasmanda üstün hücum performansı ve form grafiğiyle öne çıkıyor (%${ms2}).`
+      confidence: calibratedConf,
+      valueScore: ms2 * (hasStrongAwayOdd ? 1.32 : 1.18),
+      badgeType: calibratedConf >= 66 ? 'banko' : 'guclu',
+      reason: `${away.name} deplasmanda açık ara form ve güç avantajıyla öne çıkıyor (%${calibratedConf}).`
     });
   }
 
-  // Çifte Şans 1X (Ev Sahibi Kaybetmez)
-  if (ms1 + msX >= 66 && ms1 >= 35) {
-    const csConfidence = Math.min(92, Math.round(ms1 + msX - 4));
+  // Çifte Şans 1X (Ev Sahibi Kaybetmez - Yüksek İsabet Çekirdeği)
+  if (ms1 + msX >= 68) {
+    const csConfidence = Math.min(92, Math.round(ms1 + msX - 3));
     candidates.push({
       label: 'ÇŞ 1X',
       market: 'Çifte Şans',
       confidence: csConfidence,
-      valueScore: csConfidence * 0.94,
-      badgeType: csConfidence >= 75 ? 'banko' : 'guclu',
-      reason: `${home.name} saha avantajıyla maçtan puan çıkarma ihtimali çok kuvvetli (%${csConfidence}).`
+      valueScore: csConfidence * 1.06,
+      badgeType: csConfidence >= 74 ? 'banko' : 'guclu',
+      reason: `${home.name} saha avantajıyla maçtan en az 1 puan çıkarma ihtimali çok kuvvetli (%${csConfidence}).`
     });
   }
 
   // Çifte Şans X2 (Deplasman Kaybetmez)
-  if (ms2 + msX >= 64 && ms2 >= 32) {
-    const csConfidence = Math.min(90, Math.round(ms2 + msX - 4));
+  if (ms2 + msX >= 68 && ms2 >= ms1 + 4) {
+    const csConfidence = Math.min(90, Math.round(ms2 + msX - 3));
     candidates.push({
       label: 'ÇŞ X2',
       market: 'Çifte Şans',
       confidence: csConfidence,
-      valueScore: csConfidence * 0.94,
-      badgeType: csConfidence >= 75 ? 'banko' : 'guclu',
-      reason: `${away.name} deplasmanda puan ya da galibiyet almaya daha yakın (%${csConfidence}).`
+      valueScore: csConfidence * 0.98,
+      badgeType: csConfidence >= 74 ? 'banko' : 'guclu',
+      reason: `${away.name} deplasmanda kaybetmeden sahadan ayrılmaya yakın (%${csConfidence}).`
     });
   }
 
-  // 2.5 Gol Üst (Yüksek Tempolu Maçlar)
-  if (over25 >= 52 && expectedTotalGoals >= 2.55) {
+  // 1.5 Gol Üst (Yüksek Tutarlılıkta Ana Gol Piyasası)
+  if (over15 >= 74 && expectedTotalGoals >= 2.25) {
+    candidates.push({
+      label: '1.5 Gol Üst',
+      market: 'Toplam Gol',
+      confidence: over15,
+      valueScore: over15 * 1.00,
+      badgeType: over15 >= 78 ? 'banko' : 'guclu',
+      reason: `Hücum verileri ve ${expectedTotalGoals} xG projeksiyonu maçta en az 2 gol çıkacağını destekliyor (%${over15}).`
+    });
+  }
+
+  // 2.5 Gol Üst (Yalnızca yüksek xG / güçlü oran teyidi varsa ana tahmin olur)
+  const hasStrongOver25Odd = Boolean(odds?.over25 && odds.over25 <= 1.65);
+  if ((over25 >= 62 && expectedTotalGoals >= 2.90) || (hasStrongOver25Odd && over25 >= 58 && expectedTotalGoals >= 2.75)) {
     candidates.push({
       label: '2.5 Gol Üst',
       market: 'Toplam Gol',
       confidence: over25,
-      valueScore: over25 * 1.02,
-      badgeType: over25 >= 66 ? 'banko' : 'guclu',
-      reason: `İki takımın ${expectedTotalGoals} gol beklentisi (xG) ve tempolu hücum hatları 2.5 üstünü destekliyor.`
+      valueScore: over25 * (hasStrongOver25Odd ? 1.06 : 0.96),
+      badgeType: over25 >= 68 ? 'banko' : 'guclu',
+      reason: `İki takımın ${expectedTotalGoals} yüksek gol beklentisi (xG) 2.5 üstünü güçlü biçimde destekliyor.`
     });
   }
 
   // 2.5 Gol Alt (Kontrollü / Düşük Skorlu Maçlar)
-  if (under25 >= 52 && expectedTotalGoals <= 2.30) {
+  if (under25 >= 62 && expectedTotalGoals <= 2.10) {
     candidates.push({
       label: '2.5 Gol Alt',
       market: 'Toplam Gol',
       confidence: under25,
-      valueScore: under25 * 1.05,
-      badgeType: under25 >= 66 ? 'banko' : 'guclu',
+      valueScore: under25 * 0.98,
+      badgeType: under25 >= 68 ? 'banko' : 'guclu',
       reason: `Katı savunma anlayışı ve ${expectedTotalGoals} düşük xG beklentisi sebebiyle az gollü bir maç öngörülüyor.`
     });
   }
 
-  // KG Var (Karşılıklı Gol) - YALNIZCA her iki takım da gol atacak güçteyse ve tek taraflı 3-0 / 4-0 maçı değilse!
-  const isCompetitiveGoals = Math.abs(expHomeGoals - expAwayGoals) <= 1.25;
-  if (bttsYes >= 60 && expHomeGoals >= 1.20 && expAwayGoals >= 1.10 && isCompetitiveGoals) {
+  // KG Var (Karşılıklı Gol - Her iki takımın da güçlü hücum + gol yeme profilinde)
+  const isCompetitiveGoals = Math.abs(expHomeGoals - expAwayGoals) <= 1.20;
+  if (bttsYes >= 64 && expHomeGoals >= 1.25 && expAwayGoals >= 1.15 && isCompetitiveGoals) {
     candidates.push({
       label: 'KG Var',
       market: 'Karşılıklı Gol',
       confidence: bttsYes,
-      valueScore: bttsYes * 0.96, // 2-way normalization
-      badgeType: bttsYes >= 68 ? 'banko' : 'guclu',
+      valueScore: bttsYes * 0.94,
+      badgeType: bttsYes >= 70 ? 'banko' : 'guclu',
       reason: `İki takımın da hücum gücü yüksek, karşılıklı gol bulma olasılıkları %${bttsYes} seviyesinde.`
     });
   }
 
   // KG Yok (Savunma Odaklı veya Tek Taraflı Temiz Maçlar)
-  if (bttsNo >= 54 && (homeZeroProb >= 0.32 || awayZeroProb >= 0.38 || expectedTotalGoals <= 2.20)) {
+  if (bttsNo >= 64 && (homeZeroProb >= 0.36 || awayZeroProb >= 0.42 || expectedTotalGoals <= 2.05)) {
     candidates.push({
       label: 'KG Yok',
       market: 'Karşılıklı Gol',
       confidence: bttsNo,
-      valueScore: bttsNo * 1.02,
-      badgeType: bttsNo >= 66 ? 'banko' : 'guclu',
+      valueScore: bttsNo * 0.96,
+      badgeType: bttsNo >= 70 ? 'banko' : 'guclu',
       reason: `Savunma kurgusu ve gol kısırlığı nedeniyle en az bir ekibin gol atamayacağı öngörülüyor.`
     });
   }
 
   // En iyi İY/MS
-  if (topHtFt[0] && topHtFt[0].prob >= 52) {
+  if (topHtFt[0] && topHtFt[0].prob >= 56) {
     candidates.push({
       label: topHtFt[0].label,
       market: 'İlk Yarı / Maç Sonucu',
       confidence: topHtFt[0].prob,
-      valueScore: topHtFt[0].prob * 1.20,
-      badgeType: topHtFt[0].prob >= 60 ? 'guclu' : 'surpriz',
+      valueScore: topHtFt[0].prob * 1.15,
+      badgeType: topHtFt[0].prob >= 64 ? 'guclu' : 'surpriz',
       reason: `İlk yarı dominasyonu doğrultusunda ${topHtFt[0].label} kombinasyonu değer taşıyor.`
     });
   }
@@ -465,11 +529,11 @@ export function analyzeMatch(home: TeamStats, away: TeamStats, matchId?: string)
   candidates.sort((a, b) => b.valueScore - a.valueScore);
   
   const primaryPrediction: PrimaryPrediction = candidates[0] || {
-    label: ms1 >= ms2 ? 'MS 1 (Ev Sahibi)' : 'MS X2 (Çifte Şans)',
-    market: 'Genel Değerlendirme',
-    confidence: Math.max(56, Math.round(Math.max(ms1, ms2) + 5)),
+    label: ms1 >= ms2 ? 'ÇŞ 1X' : '1.5 Gol Üst',
+    market: ms1 >= ms2 ? 'Çifte Şans' : 'Toplam Gol',
+    confidence: Math.min(86, Math.max(66, Math.round(Math.max(ms1 + msX - 3, over15)))),
     badgeType: 'guclu',
-    reason: 'İstatistiksel veriler dengeli ancak risk minimize edildiğinde en olası senaryodur.'
+    reason: 'İstatistiksel veriler dengeli; risk minimize edildiğinde en yüksek tutma oranına sahip seçenektir.'
   };
 
   // -------------------------------------------------------------------------

@@ -651,6 +651,43 @@ async function fetchOfficialIddaaBulletin() {
   }
 }
 
+// Cache closing İddaa odds & codes so matches retain their pre-match odds once live/finished
+const closingOddsCache = new Map();
+const CLOSING_ODDS_TTL_MS = 72 * 60 * 60 * 1000;
+
+function rememberClosingOdds(match) {
+  if (!match || !match.odds || Object.keys(match.odds).length === 0) return;
+  const now = Date.now();
+  const entry = { odds: match.odds, iddaaCode: match.iddaaCode || null, ts: now };
+  if (match.id) closingOddsCache.set(String(match.id), entry);
+  const hNorm = String(match.homeTeam?.name || '').trim().toLowerCase();
+  const aNorm = String(match.awayTeam?.name || '').trim().toLowerCase();
+  if (hNorm && aNorm) closingOddsCache.set(`${hNorm}|${aNorm}`, entry);
+  if (closingOddsCache.size > 2500) {
+    for (const [k, v] of closingOddsCache.entries()) {
+      if (now - v.ts > CLOSING_ODDS_TTL_MS) closingOddsCache.delete(k);
+    }
+  }
+}
+
+function restoreClosingOdds(match) {
+  if (!match || (match.odds && Object.keys(match.odds).length > 0)) {
+    rememberClosingOdds(match);
+    return;
+  }
+  const now = Date.now();
+  let hit = closingOddsCache.get(String(match.id));
+  if (!hit) {
+    const hNorm = String(match.homeTeam?.name || '').trim().toLowerCase();
+    const aNorm = String(match.awayTeam?.name || '').trim().toLowerCase();
+    if (hNorm && aNorm) hit = closingOddsCache.get(`${hNorm}|${aNorm}`);
+  }
+  if (hit && now - hit.ts <= CLOSING_ODDS_TTL_MS) {
+    match.odds = hit.odds;
+    if (!match.iddaaCode && hit.iddaaCode) match.iddaaCode = hit.iddaaCode;
+  }
+}
+
 /** Fetch live bulletin with real-time scores across all ESPN + Official İddaa leagues */
 export async function fetchLiveBulletin() {
   const matchesMap = new Map();
@@ -807,6 +844,9 @@ export async function fetchLiveBulletin() {
   }
 
   const allMatches = Array.from(matchesMap.values());
+  for (const m of allMatches) {
+    restoreClosingOdds(m);
+  }
   const leagueCounts = {};
   for (const m of allMatches) {
     leagueCounts[m.league] = (leagueCounts[m.league] || 0) + 1;

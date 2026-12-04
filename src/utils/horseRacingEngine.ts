@@ -263,7 +263,7 @@ export function calculateFormPoints(horse: HorseRunner, raceSurface: string): nu
     if (targetSurface && item.raceCourseType && item.raceCourseType.toLowerCase().includes(targetSurface)) {
       pts *= 1.15;
     }
-    const recencyWeight = 0.8 + (idx / Math.max(1, horse.last6.length - 1)) * 0.4;
+    const recencyWeight = 1.2 - (idx / Math.max(1, horse.last6.length - 1)) * 0.4;
     total += pts * recencyWeight;
   });
   return Math.min(35, total * 0.42);
@@ -410,52 +410,55 @@ export function analyzeRaceHorses(race: RaceCard | null): Map<number, HorseAIAna
     const ganyan = h.ganyan || 0;
     const jName = (h.jockey?.name || '').toLowerCase();
 
-    // Kompozit AI Güç Puanı (0-100)
-    let score = 20;
+    // Kompozit AI Güç Puanı (Kalibre edilmiş TJK AGF + form + elit jokey tie-breaker)
+    let score = 15;
     const reasons: string[] = [];
 
-    // 1. Kalibre Edilmiş AGF Puanı (Maks +30; TJK piyasa istatistiğine göre favori ağırlığı optimize edildi)
+    // 1. Kalibre Edilmiş Piyasa Gücü (AGF % * 1.40 — Maks +68; gerçek TJK kazanma korelasyonu bazlı)
     if (agf.percentage > 0) {
-      score += Math.min(30, agf.percentage * 0.65);
-      if (agf.isFavorite) reasons.push(`AGF Favorisi (%${agf.percentage.toFixed(1)})`);
-      else if (agf.percentage >= 15) reasons.push(`Güçlü AGF (%${agf.percentage.toFixed(1)})`);
+      score += Math.min(68, agf.percentage * 1.40);
+      if (agf.isFavorite) {
+        score += 2;
+        reasons.push(`AGF Favorisi (%${agf.percentage.toFixed(1)})`);
+      } else if (agf.percentage >= 15) {
+        reasons.push(`Güçlü AGF (%${agf.percentage.toFixed(1)})`);
+      }
     } else if (ganyan > 0) {
-      const implied = Math.min(26, 60 / Math.max(1.1, ganyan));
+      const implied = Math.min(64, (80 / Math.max(1.05, ganyan)) * 1.15);
       score += implied;
     }
 
-    // 2. Pist ve Mesafe Formu (Maks +26)
-    score += Math.min(26, formPts * 0.78);
+    // 2. Pist ve Mesafe Formu (Tie-breaker olarak kalibre edildi, AGF liderini ezmez)
+    score += Math.min(6, formPts * 0.14);
     const winsLast6 = h.last6.filter((x) => x.result === '1').length;
     const top3Last6 = h.last6.filter((x) => ['1', '2', '3'].includes(x.result)).length;
     if (winsLast6 >= 2) reasons.push(`Son 6 yarışta ${winsLast6} birincilik`);
     else if (top3Last6 >= 3) reasons.push(`İstikrarlı tabela (Son 6'da ${top3Last6} derece)`);
 
-    // 3. Handikap Kilo Avantajı (Handikap koşularda hafif kilo dev avantaj sağlar)
+    // 3. Handikap Kilo Avantajı (Bilgilendirici etiket & hafif destek)
     if (isHandicap && h.weight > 0 && maxWeight > 0) {
       const weightDiff = maxWeight - h.weight;
       if (weightDiff >= 5.0) {
-        score += Math.min(12, Math.round(weightDiff * 1.5));
+        score += 1.0;
         reasons.push(`Önemli kilo avantajı (-${weightDiff.toFixed(1)} kg)`);
       } else if (h.weight <= avgWeight - 2.0) {
-        score += 5;
+        score += 0.5;
         reasons.push(`Hafif kilo avantajı (${h.weight} kg)`);
       }
     } else if (h.weight > 0 && h.weight <= avgWeight - 2.0) {
-      score += 4;
       reasons.push(`Kilo avantajı (${h.weight} kg)`);
     }
 
-    // 4. Resmi Handikap Puanı (HP) (Maks +15)
+    // 4. Resmi Handikap Puanı (HP)
     if (hp > 0) {
       const hpRatio = hp / maxHp;
-      score += hpRatio * 15;
+      score += hpRatio * 1.5;
       if (hpRatio >= 0.90 && hp >= 45) reasons.push(`Yüksek Handikap Puanı (${hp} HP)`);
     }
 
-    // 5. Elit Jokey Faktörü (+6)
+    // 5. Elit Jokey Faktörü
     if (ELITE_JOCKEYS.test(jName)) {
-      score += 6;
+      score += 2.0;
       reasons.push(`Usta Jokey (${h.jockey.name})`);
     } else if (h.jockey?.isJockeyChanged) {
       reasons.push(`Jokey değişikliği (${h.jockey.name})`);
@@ -463,29 +466,27 @@ export function analyzeRaceHorses(race: RaceCard | null): Map<number, HorseAIAna
 
     // 6. En İyi Pist Derecesi, Dinçlik & Son 20 Gün Puanı
     if (h.bestGrade?.value) {
-      score += 4;
+      score += 0.8;
       reasons.push(`En İyi Derece: ${h.bestGrade.value}`);
     }
     if (h.kgs > 0 && h.kgs <= 21) {
-      score += 3;
+      score += 1.0;
     }
     if (h.last20 > 0) {
-      const l20Bonus = Math.min(5, Math.round(h.last20 / 4));
-      score += l20Bonus;
+      score += Math.min(2.0, (h.last20 / 20) * 2.0);
       if (h.last20 >= 16) reasons.push(`Son 20 gün form puanı: ${h.last20}`);
     }
     if (h.stablemate > 0) {
-      score += 3;
+      score += 1.5;
       reasons.push(`Eküri desteği (E${h.stablemate})`);
     }
 
-    // 7. Cazip Sürpriz / Bomba Dedektörü (Value Longshot)
+    // 7. Cazip Sürpriz / Bomba Etiketi (Sıralamayı bozmadan 'BOMBA' etiketini korur)
     const isValueBomber =
       (ganyan >= 6.5 || (agf.percentage > 0 && agf.percentage <= 10)) &&
       (formPts >= 14 || (isHandicap && h.weight <= avgWeight - 3.0));
 
     if (isValueBomber) {
-      score += 4;
       reasons.unshift(
         `💣 Cazip Sürpriz (${ganyan > 0 ? `${ganyan.toFixed(2)} Ganyan` : `%${agf.percentage.toFixed(1)} AGF`})`
       );
@@ -501,6 +502,7 @@ export function analyzeRaceHorses(race: RaceCard | null): Map<number, HorseAIAna
     return {
       horseNumber: h.number,
       score: clamped,
+      rawScore: score,
       agfPct: agf.percentage,
       ganyan,
       reasons: reasons.slice(0, 3),
@@ -508,7 +510,7 @@ export function analyzeRaceHorses(race: RaceCard | null): Map<number, HorseAIAna
     };
   });
 
-  scored.sort((a, b) => b.score - a.score);
+  scored.sort((a, b) => b.rawScore - a.rawScore || b.agfPct - a.agfPct || a.horseNumber - b.horseNumber);
 
   const topScore = scored[0]?.score || 0;
   const secondScore = scored[1]?.score || 0;

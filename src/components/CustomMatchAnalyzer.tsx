@@ -140,8 +140,8 @@ export const CustomMatchAnalyzer: React.FC<CustomMatchAnalyzerProps> = ({
     setAwayCards(match.awayTeam.avgCards ?? 2.5);
     setAwayForm(match.awayTeam.form || ['D', 'W', 'L', 'W', 'D']);
 
-    // Doğrudan Poisson analizini ve taktik raporu üret
-    const res = analyzeMatch(match.homeTeam, match.awayTeam, match.id);
+    // Doğrudan Poisson + canlı oran harmanı analizini ve taktik raporu üret
+    const res = analyzeMatch(match.homeTeam, match.awayTeam, match.id, match.odds);
     setAnalysisResult(res);
   };
 
