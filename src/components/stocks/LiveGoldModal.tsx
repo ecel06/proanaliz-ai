@@ -55,7 +55,8 @@ export const LiveGoldModal: React.FC<LiveGoldModalProps> = ({ isOpen, onClose })
   const [data, setData] = useState<LiveGoldResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [activeCategory, setActiveCategory] = useState<'all' | 'ziynet' | 'gram' | 'bilezik'>('all');
-  const [calcAmount, setCalcAmount] = useState<number>(1);
+  const [calcAmountInput, setCalcAmountInput] = useState<string>('1');
+  const calcAmount = Math.max(0, parseFloat(calcAmountInput.replace(',', '.')) || 0);
   const [calcSelectedId, setCalcSelectedId] = useState<string>('gram-altin');
   const [lastUpdatedTime, setLastUpdatedTime] = useState<string>('');
 
@@ -328,10 +329,23 @@ export const LiveGoldModal: React.FC<LiveGoldModalProps> = ({ isOpen, onClose })
             <div className="flex items-center space-x-2 shrink-0">
               <input
                 type="number"
-                min="0.1"
-                step="1"
-                value={calcAmount}
-                onChange={(e) => setCalcAmount(Math.max(0.1, parseFloat(e.target.value) || 1))}
+                min="0"
+                step="any"
+                value={calcAmountInput}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === '') {
+                    setCalcAmountInput('');
+                    return;
+                  }
+                  const normalized = raw.replace(',', '.');
+                  const num = parseFloat(normalized);
+                  if (!Number.isNaN(num) && num < 0) return;
+                  setCalcAmountInput(normalized);
+                }}
+                onBlur={() => {
+                  if (!calcAmountInput.trim()) setCalcAmountInput('1');
+                }}
                 className="w-16 sm:w-20 px-2.5 py-1.5 rounded-xl bg-black border border-slate-700 text-white font-mono font-bold text-center text-sm focus:border-amber-400 outline-none"
               />
               <select
