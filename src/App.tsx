@@ -483,7 +483,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.211';
+  const CLIENT_BUILD_VERSION = '2026.11.20.212';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -813,12 +813,12 @@ export const App: React.FC = () => {
   // 3. Pre-calculate Poisson analyses for all matches in bulletin
   const allMatches: Match[] = weeklyMatches;
 
-  // Clear football goal toast when user leaves Football section
+  // Clear football goal toast when user leaves Football section or opens Welcome overlay
   useEffect(() => {
-    if (activeSection !== 'football' && activeGoalToast) {
+    if ((activeSection !== 'football' || isWelcomeOpen) && activeGoalToast) {
       setActiveGoalToast(null);
     }
-  }, [activeSection, activeGoalToast]);
+  }, [activeSection, isWelcomeOpen, activeGoalToast]);
 
   // Track previous scores and notified goals for live goal chime & toast notification
   const prevScoresRef = useRef<Map<string, { home: number; away: number }>>(new Map());
@@ -838,6 +838,9 @@ export const App: React.FC = () => {
       return;
     }
 
+    const canNotifyFootball = activeSection === 'football' && !isWelcomeOpen;
+    let triggeredThisCycle = false;
+
     for (const match of allMatches) {
       const live = getMatchLiveState(match, currentTime);
       if (!live.isLive) continue;
@@ -845,45 +848,43 @@ export const App: React.FC = () => {
       const currentH = live.displayScore.home;
       const currentA = live.displayScore.away;
 
-      if (old) {
-        if (currentH > old.home || currentA > old.away) {
-          const scoringTeam = currentH > old.home ? match.homeTeam.name : match.awayTeam.name;
-          const goalKey = `${match.id}-${currentH}-${currentA}`;
+      if (old && (currentH > old.home || currentA > old.away)) {
+        const scoringTeam = currentH > old.home ? match.homeTeam.name : match.awayTeam.name;
+        const goalKey = `${match.id}-${currentH}-${currentA}`;
 
-          // ALWAYS update score in map immediately so it NEVER loops
-          prevScores.set(String(match.id), { home: currentH, away: currentA });
+        // ALWAYS update score in map immediately so stale goals never fire later on tab switch
+        prevScores.set(String(match.id), { home: currentH, away: currentA });
 
-          if (!notifiedGoalsRef.current.has(goalKey)) {
-            notifiedGoalsRef.current.add(goalKey);
-            // ONLY trigger sound, goal toast, and push notification inside the Football section
-            if (activeSection === 'football') {
-              playGoalChime();
-              setActiveGoalToast({
-                id: `goal-${match.id}-${Date.now()}`,
-                matchId: String(match.id),
-                scoringTeamName: scoringTeam,
-                homeTeamName: match.homeTeam.name,
-                awayTeamName: match.awayTeam.name,
-                scoreHome: currentH,
-                scoreAway: currentA,
-                league: match.league,
-                minute: live.liveMinute || undefined,
-                timestamp: Date.now()
-              });
+        if (!notifiedGoalsRef.current.has(goalKey)) {
+          notifiedGoalsRef.current.add(goalKey);
+          // ONLY trigger sound, goal toast, and push notification inside active Football page
+          if (canNotifyFootball && !triggeredThisCycle) {
+            triggeredThisCycle = true;
+            playGoalChime();
+            setActiveGoalToast({
+              id: `goal-${match.id}-${Date.now()}`,
+              matchId: String(match.id),
+              scoringTeamName: scoringTeam,
+              homeTeamName: match.homeTeam.name,
+              awayTeamName: match.awayTeam.name,
+              scoreHome: currentH,
+              scoreAway: currentA,
+              league: match.league,
+              minute: live.liveMinute || undefined,
+              timestamp: Date.now()
+            });
 
-              // Send native lockscreen / browser push notification
-              sendNativePushNotification(`⚽ GOOOL! ${scoringTeam}`, {
-                body: `${match.homeTeam.name} ${currentH} - ${currentA} ${match.awayTeam.name} (${live.liveMinute || 'Canlı'})`,
-                tag: `goal-${match.id}`
-              });
-            }
+            sendNativePushNotification(`⚽ GOOOL! ${scoringTeam}`, {
+              body: `${match.homeTeam.name} ${currentH} - ${currentA} ${match.awayTeam.name} (${live.liveMinute || 'Canlı'})`,
+              tag: `goal-${match.id}`
+            });
           }
-          if (activeSection === 'football') break;
         }
+        continue;
       }
       prevScores.set(String(match.id), { home: currentH, away: currentA });
     }
-  }, [allMatches, currentTime, activeSection]);
+  }, [allMatches, currentTime, activeSection, isWelcomeOpen]);
 
   // Virtual Bankroll auto-settle & statistics
   const settledSlips = useMemo(() => {
@@ -3066,8 +3067,8 @@ export const App: React.FC = () => {
         }}
       />
 
-      {/* Canlı Gol Sesi & Bildirim Kartı - Sadece Futbol Bölümünde */}
-      {activeSection === 'football' && (
+      {/* Canlı Gol Sesi & Bildirim Kartı - Sadece Aktif Futbol Sayfasında */}
+      {activeSection === 'football' && !isWelcomeOpen && (
         <GoalNotificationToast
           goal={activeGoalToast}
           onClose={() => setActiveGoalToast(null)}
