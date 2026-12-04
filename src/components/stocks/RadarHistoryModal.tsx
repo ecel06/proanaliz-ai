@@ -1,11 +1,10 @@
 // src/components/stocks/RadarHistoryModal.tsx
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowUpRight,
   BarChart3,
   Calendar,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Flame,
   History,
   RefreshCw,
@@ -71,7 +70,7 @@ export const RadarHistoryModal: React.FC<RadarHistoryModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [windowDays, setWindowDays] = useState<WindowDays>(14);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
-  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [selectedPick, setSelectedPick] = useState<RadarHistoryPick | null>(null);
 
   const loadHistory = async (force = false) => {
     try {
@@ -95,6 +94,9 @@ export const RadarHistoryModal: React.FC<RadarHistoryModalProps> = ({
   useEffect(() => {
     if (isOpen && !data && !loading) {
       loadHistory(false);
+    }
+    if (!isOpen) {
+      setSelectedPick(null);
     }
   }, [isOpen]);
 
@@ -382,226 +384,108 @@ export const RadarHistoryModal: React.FC<RadarHistoryModalProps> = ({
                             <tbody className="divide-y divide-slate-800/50 text-xs">
                               {picks.map((pick) => {
                                 const rowKey = `${session.signalDate}-${pick.symbol}`;
-                                const isExpanded = expandedKey === rowKey;
-                                const series = pick.followUpSeries || [];
-                                const maxCumHigh = series.length > 0 ? Math.max(...series.map((d) => d.cumHighPct)) : pick.nextHighPct;
-                                const lastCumClose = series.length > 0 ? series[series.length - 1].cumClosePct : pick.nextClosePct;
+                                const isSelected =
+                                  selectedPick?.symbol === pick.symbol &&
+                                  selectedPick?.signalDate === pick.signalDate;
 
                                 return (
-                                  <React.Fragment key={rowKey}>
-                                    <tr
-                                      onClick={() => setExpandedKey((prev) => (prev === rowKey ? null : rowKey))}
-                                      className={`cursor-pointer transition-colors ${
-                                        isExpanded ? 'bg-cyan-950/35' : 'hover:bg-slate-800/45'
-                                      }`}
-                                      title="Tavsiye tarihinden sonraki 1 haftalık günlük seriyi gör"
-                                    >
-                                      <td className="py-2 px-3">
-                                        <div className="flex items-center gap-1.5">
-                                          {isExpanded ? (
-                                            <ChevronUp className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                                          ) : (
-                                            <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                                          )}
-                                          <span className={`font-black ${isExpanded ? 'text-cyan-300' : 'text-white'}`}>
-                                            {pick.symbol}
+                                  <tr
+                                    key={rowKey}
+                                    onClick={() => setSelectedPick(pick)}
+                                    className={`cursor-pointer transition-colors ${
+                                      isSelected ? 'bg-cyan-950/45' : 'hover:bg-slate-800/45'
+                                    }`}
+                                    title="Tavsiye tarihinden sonraki 1 haftalık günlük seriyi aç"
+                                  >
+                                    <td className="py-2 px-3">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className={`font-black ${isSelected ? 'text-cyan-300' : 'text-white hover:text-cyan-300'}`}>
+                                          {pick.symbol}
+                                        </span>
+                                        {pick.isGoldenPick && (
+                                          <span
+                                            className="px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                                            title="Yüksek Güvenli Altın Sinyal"
+                                          >
+                                            ALTIN
                                           </span>
-                                          {pick.isGoldenPick && (
-                                            <span
-                                              className="px-1.5 py-0.5 rounded text-[9px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                                              title="Yüksek Güvenli Altın Sinyal"
-                                            >
-                                              ALTIN
-                                            </span>
-                                          )}
-                                          {pick.hitCeiling && (
-                                            <span title="Ertesi gün tavan gördü">🚀</span>
-                                          )}
-                                        </div>
-                                        <div className="text-[10px] text-slate-500 truncate max-w-[140px] pl-5">
-                                          {pick.name}
-                                        </div>
-                                      </td>
+                                        )}
+                                        {pick.hitCeiling && (
+                                          <span title="Ertesi gün tavan gördü">🚀</span>
+                                        )}
+                                        <ArrowUpRight className="w-3 h-3 text-cyan-400/75 shrink-0" />
+                                      </div>
+                                      <div className="text-[10px] text-slate-500 truncate max-w-[140px]">
+                                        {pick.name}
+                                      </div>
+                                    </td>
 
-                                      <td className="py-2 px-2">
-                                        <div className="flex flex-wrap items-center gap-1">
-                                          {pick.categories.includes('breakout') && (
-                                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">
-                                              📐 Kırılım/Flama
-                                            </span>
-                                          )}
-                                          {pick.categories.includes('tavan_aday') && (
-                                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                                              🎯 Tavan Adayı{pick.tavanScore ? ` (${pick.tavanScore})` : ''}
-                                            </span>
-                                          )}
-                                        </div>
-                                        <div className="text-[10px] text-slate-400 mt-0.5">
-                                          {pick.primaryLabel}
-                                        </div>
-                                      </td>
+                                    <td className="py-2 px-2">
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        {pick.categories.includes('breakout') && (
+                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                                            📐 Kırılım/Flama
+                                          </span>
+                                        )}
+                                        {pick.categories.includes('tavan_aday') && (
+                                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                            🎯 Tavan Adayı{pick.tavanScore ? ` (${pick.tavanScore})` : ''}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-[10px] text-slate-400 mt-0.5">
+                                        {pick.primaryLabel}
+                                      </div>
+                                    </td>
 
-                                      <td className="py-2 px-2 text-right font-mono">
-                                        <div className="font-bold text-slate-200">
-                                          {pick.signalPrice.toFixed(2)} ₺
-                                        </div>
-                                        <div
-                                          className={`text-[10px] ${
-                                            pick.signalChangePct >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                                          }`}
-                                        >
-                                          {formatPct(pick.signalChangePct)}
-                                        </div>
-                                      </td>
+                                    <td className="py-2 px-2 text-right font-mono">
+                                      <div className="font-bold text-slate-200">
+                                        {pick.signalPrice.toFixed(2)} ₺
+                                      </div>
+                                      <div
+                                        className={`text-[10px] ${
+                                          pick.signalChangePct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                                        }`}
+                                      >
+                                        {formatPct(pick.signalChangePct)}
+                                      </div>
+                                    </td>
 
-                                      <td className="py-2 px-2 text-right font-mono">
-                                        <div className="text-cyan-300 font-semibold">
-                                          {pick.rvol.toFixed(2)}x
-                                        </div>
-                                        <div className="text-[10px] text-slate-400">
-                                          RSI {pick.rsi.toFixed(0)}
-                                        </div>
-                                      </td>
+                                    <td className="py-2 px-2 text-right font-mono">
+                                      <div className="text-cyan-300 font-semibold">
+                                        {pick.rvol.toFixed(2)}x
+                                      </div>
+                                      <div className="text-[10px] text-slate-400">
+                                        RSI {pick.rsi.toFixed(0)}
+                                      </div>
+                                    </td>
 
-                                      <td className={`py-2 px-2 text-right font-mono ${getPctColorClass(pick.nextOpenPct)}`}>
-                                        {formatPct(pick.nextOpenPct)}
-                                      </td>
+                                    <td className={`py-2 px-2 text-right font-mono ${getPctColorClass(pick.nextOpenPct)}`}>
+                                      {formatPct(pick.nextOpenPct)}
+                                    </td>
 
-                                      <td className={`py-2 px-2 text-right font-mono ${getPctColorClass(pick.nextHighPct, true)}`}>
-                                        <span className="inline-flex items-center gap-1 justify-end">
-                                          {pick.nextHighPct >= 9.5 && <Flame className="w-3 h-3 text-amber-400" />}
-                                          {formatPct(pick.nextHighPct)}
-                                        </span>
-                                      </td>
+                                    <td className={`py-2 px-2 text-right font-mono ${getPctColorClass(pick.nextHighPct, true)}`}>
+                                      <span className="inline-flex items-center gap-1 justify-end">
+                                        {pick.nextHighPct >= 9.5 && <Flame className="w-3 h-3 text-amber-400" />}
+                                        {formatPct(pick.nextHighPct)}
+                                      </span>
+                                    </td>
 
-                                      <td className={`py-2 px-2 text-right font-mono ${getPctColorClass(pick.nextClosePct, true)}`}>
-                                        <span className="inline-flex items-center gap-1 justify-end">
-                                          {pick.nextClosePct >= 0 ? (
-                                            <TrendingUp className="w-3 h-3 text-emerald-400" />
-                                          ) : (
-                                            <TrendingDown className="w-3 h-3 text-rose-400" />
-                                          )}
-                                          {formatPct(pick.nextClosePct)}
-                                        </span>
-                                      </td>
+                                    <td className={`py-2 px-2 text-right font-mono ${getPctColorClass(pick.nextClosePct, true)}`}>
+                                      <span className="inline-flex items-center gap-1 justify-end">
+                                        {pick.nextClosePct >= 0 ? (
+                                          <TrendingUp className="w-3 h-3 text-emerald-400" />
+                                        ) : (
+                                          <TrendingDown className="w-3 h-3 text-rose-400" />
+                                        )}
+                                        {formatPct(pick.nextClosePct)}
+                                      </span>
+                                    </td>
 
-                                      <td className={`py-2 px-3 text-right font-mono ${getPctColorClass(pick.twoDayMaxHighPct, true)}`}>
-                                        {formatPct(pick.twoDayMaxHighPct)}
-                                      </td>
-                                    </tr>
-
-                                    {isExpanded && (
-                                      <tr className="bg-slate-900/95">
-                                        <td colSpan={8} className="p-3 sm:p-4 border-y border-cyan-500/35">
-                                          <div className="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2.5">
-                                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                              <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-[11px] font-extrabold">
-                                                  📅 {pick.symbol} — {formatTrShortDate(pick.signalDate)} Sonrası 1 Haftalık Seri
-                                                </span>
-                                                <span className="text-[11px] text-slate-400 font-mono">
-                                                  Sinyal Kapanışı: <strong className="text-white">{pick.signalPrice.toFixed(2)} ₺</strong>
-                                                </span>
-                                              </div>
-
-                                              <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="text-[11px] px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-slate-300">
-                                                  Dönem Zirvesi:{' '}
-                                                  <strong className={getPctColorClass(maxCumHigh, true)}>
-                                                    {formatPct(maxCumHigh)}
-                                                  </strong>
-                                                </span>
-                                                <span className="text-[11px] px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-slate-300">
-                                                  Son Gün Birikimli:{' '}
-                                                  <strong className={getPctColorClass(lastCumClose, true)}>
-                                                    {formatPct(lastCumClose)}
-                                                  </strong>
-                                                </span>
-                                                <button
-                                                  type="button"
-                                                  onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    onSelectStock(pick.symbol);
-                                                    onClose();
-                                                  }}
-                                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 transition-colors cursor-pointer"
-                                                >
-                                                  <BarChart3 className="w-3.5 h-3.5" />
-                                                  Grafik / Analiz
-                                                </button>
-                                              </div>
-                                            </div>
-
-                                            {series.length === 0 ? (
-                                              <div className="text-xs text-slate-400 py-2">
-                                                Bu tarih için sonraki gün serisi henüz oluşmadı.
-                                              </div>
-                                            ) : (
-                                              <div className="overflow-x-auto">
-                                                <table className="w-full text-left border-collapse text-[11px]">
-                                                  <thead>
-                                                    <tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
-                                                      <th className="py-1.5 px-2">Gün</th>
-                                                      <th className="py-1.5 px-2">Tarih</th>
-                                                      <th className="py-1.5 px-2 text-right">Açılış</th>
-                                                      <th className="py-1.5 px-2 text-right">En Yüksek</th>
-                                                      <th className="py-1.5 px-2 text-right">En Düşük</th>
-                                                      <th className="py-1.5 px-2 text-right">Kapanış</th>
-                                                      <th className="py-1.5 px-2 text-right">Günlük %</th>
-                                                      <th className="py-1.5 px-2 text-right">Sinyalden Zirve %</th>
-                                                      <th className="py-1.5 px-2 text-right">Sinyalden Net %</th>
-                                                    </tr>
-                                                  </thead>
-                                                  <tbody className="divide-y divide-slate-800/60 font-mono">
-                                                    {series.map((day) => (
-                                                      <tr key={day.date} className="hover:bg-slate-900/60">
-                                                        <td className="py-1.5 px-2 font-sans font-bold text-cyan-300">
-                                                          +{day.dayIndex}G
-                                                        </td>
-                                                        <td className="py-1.5 px-2 font-sans text-slate-200">
-                                                          {formatTrShortDate(day.date)}
-                                                        </td>
-                                                        <td className="py-1.5 px-2 text-right text-slate-300">
-                                                          {day.open.toFixed(2)} ₺
-                                                        </td>
-                                                        <td className="py-1.5 px-2 text-right text-emerald-300">
-                                                          {day.high.toFixed(2)} ₺
-                                                        </td>
-                                                        <td className="py-1.5 px-2 text-right text-rose-300/80">
-                                                          {day.low.toFixed(2)} ₺
-                                                        </td>
-                                                        <td className="py-1.5 px-2 text-right font-bold text-white">
-                                                          {day.close.toFixed(2)} ₺
-                                                        </td>
-                                                        <td className={`py-1.5 px-2 text-right ${getPctColorClass(day.dayChangePct, true)}`}>
-                                                          <span className="inline-flex items-center gap-1 justify-end">
-                                                            {day.hitCeiling && <span title="Günlük tavan">🚀</span>}
-                                                            {formatPct(day.dayChangePct)}
-                                                          </span>
-                                                        </td>
-                                                        <td className={`py-1.5 px-2 text-right ${getPctColorClass(day.cumHighPct, true)}`}>
-                                                          {formatPct(day.cumHighPct)}
-                                                        </td>
-                                                        <td className={`py-1.5 px-2 text-right ${getPctColorClass(day.cumClosePct, true)}`}>
-                                                          {formatPct(day.cumClosePct)}
-                                                        </td>
-                                                      </tr>
-                                                    ))}
-                                                  </tbody>
-                                                </table>
-                                              </div>
-                                            )}
-
-                                            {series.length > 0 && series.length < 5 && (
-                                              <div className="text-[10px] text-slate-500 font-sans">
-                                                ℹ️ Bu sinyal {series.length} işlem günü önce oluştuğu için şu ana kadar tamamlanan {series.length} gün listelenmektedir.
-                                              </div>
-                                            )}
-                                          </div>
-                                        </td>
-                                      </tr>
-                                    )}
-                                  </React.Fragment>
+                                    <td className={`py-2 px-3 text-right font-mono ${getPctColorClass(pick.twoDayMaxHighPct, true)}`}>
+                                      {formatPct(pick.twoDayMaxHighPct)}
+                                    </td>
+                                  </tr>
                                 );
                               })}
                             </tbody>
@@ -616,6 +500,194 @@ export const RadarHistoryModal: React.FC<RadarHistoryModalProps> = ({
           )}
         </div>
       </div>
+
+      {/* Sayfa İçinde Sayfa: Seçilen Hissenin Tavsiye Sonrası 1 Haftalık Serisi Alt Penceresi */}
+      {selectedPick && (() => {
+        const series = selectedPick.followUpSeries || [];
+        const maxCumHigh = series.length > 0 ? Math.max(...series.map((d) => d.cumHighPct)) : selectedPick.nextHighPct;
+        const lastCumClose = series.length > 0 ? series[series.length - 1].cumClosePct : selectedPick.nextClosePct;
+        const ceilingCount = series.filter((d) => d.hitCeiling).length;
+
+        return (
+          <div
+            className="fixed inset-0 z-[96000] flex items-center justify-center bg-black/75 backdrop-blur-sm p-2.5 sm:p-4 animate-fadeIn"
+            onClick={(e) => {
+              e.stopPropagation();
+              setSelectedPick(null);
+            }}
+          >
+            <div
+              className="relative w-full max-w-3xl max-h-[85vh] flex flex-col rounded-2xl bg-slate-950 border-2 border-cyan-500/45 shadow-[0_24px_80px_rgba(0,0,0,0.9)] overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Alt Sayfa Başlık */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 bg-slate-900 border-b border-slate-800">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-base sm:text-lg font-black text-white">
+                      {selectedPick.symbol}
+                    </span>
+                    {selectedPick.isGoldenPick && (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                        ALTIN
+                      </span>
+                    )}
+                    <span className="px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-[11px] font-bold">
+                      {formatTrShortDate(selectedPick.signalDate)} Sonrası Seri
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                    {selectedPick.name} • {selectedPick.primaryLabel}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectStock(selectedPick.symbol);
+                      setSelectedPick(null);
+                      onClose();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/35 transition-colors cursor-pointer"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5" />
+                    <span>Grafik / Analiz</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPick(null)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-black bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/45 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Kapat</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Alt Sayfa Özet Kartları */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 sm:p-4 pb-2 bg-slate-950/60 border-b border-slate-900">
+                <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                  <div className="text-[10px] text-slate-400 font-semibold">Sinyal Kapanışı</div>
+                  <div className="text-sm font-black font-mono text-white mt-0.5">
+                    {selectedPick.signalPrice.toFixed(2)} ₺
+                  </div>
+                  <div className="text-[10px] text-slate-400 font-mono">
+                    Gün: {formatPct(selectedPick.signalChangePct)} • {selectedPick.rvol.toFixed(2)}x
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-emerald-950/20 border border-emerald-500/25">
+                  <div className="text-[10px] text-emerald-300/80 font-semibold">Dönem En Yüksek</div>
+                  <div className={`text-sm font-black font-mono mt-0.5 ${getPctColorClass(maxCumHigh, true)}`}>
+                    {formatPct(maxCumHigh)}
+                  </div>
+                  <div className="text-[10px] text-slate-400">Sinyal fiyatına göre</div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                  <div className="text-[10px] text-slate-400 font-semibold">Son Gün Birikimli</div>
+                  <div className={`text-sm font-black font-mono mt-0.5 ${getPctColorClass(lastCumClose, true)}`}>
+                    {formatPct(lastCumClose)}
+                  </div>
+                  <div className="text-[10px] text-slate-400">{series.length} işlem günü toplamı</div>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-amber-950/20 border border-amber-500/25">
+                  <div className="text-[10px] text-amber-300/80 font-semibold">Serideki Tavan</div>
+                  <div className="text-sm font-black font-mono text-amber-300 mt-0.5">
+                    {ceilingCount > 0 ? `🚀 ${ceilingCount} Gün` : '0 Gün'}
+                  </div>
+                  <div className="text-[10px] text-slate-400">Takip penceresi</div>
+                </div>
+              </div>
+
+              {/* Günlük Seri Tablosu */}
+              <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2">
+                {series.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-400 rounded-xl bg-slate-900/50 border border-slate-800">
+                    Bu sinyal için sonraki işlem günleri henüz oluşmadı.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/50">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-800 bg-slate-900/90">
+                          <th className="py-2 px-2.5">Gün</th>
+                          <th className="py-2 px-2.5">Tarih</th>
+                          <th className="py-2 px-2 text-right">Açılış</th>
+                          <th className="py-2 px-2 text-right">En Yüksek</th>
+                          <th className="py-2 px-2 text-right">En Düşük</th>
+                          <th className="py-2 px-2 text-right">Kapanış</th>
+                          <th className="py-2 px-2 text-right">Günlük %</th>
+                          <th className="py-2 px-2 text-right">Sinyal Zirve %</th>
+                          <th className="py-2 px-2.5 text-right">Sinyal Net %</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/60 font-mono">
+                        {series.map((day) => (
+                          <tr key={day.date} className="hover:bg-slate-800/40 transition-colors">
+                            <td className="py-2 px-2.5 font-sans font-bold text-cyan-300">
+                              +{day.dayIndex}G
+                            </td>
+                            <td className="py-2 px-2.5 font-sans text-slate-200 whitespace-nowrap">
+                              {formatTrShortDate(day.date)}
+                            </td>
+                            <td className="py-2 px-2 text-right text-slate-300">
+                              {day.open.toFixed(2)} ₺
+                            </td>
+                            <td className="py-2 px-2 text-right text-emerald-300">
+                              {day.high.toFixed(2)} ₺
+                            </td>
+                            <td className="py-2 px-2 text-right text-rose-300/80">
+                              {day.low.toFixed(2)} ₺
+                            </td>
+                            <td className="py-2 px-2 text-right font-bold text-white">
+                              {day.close.toFixed(2)} ₺
+                            </td>
+                            <td className={`py-2 px-2 text-right ${getPctColorClass(day.dayChangePct, true)}`}>
+                              <span className="inline-flex items-center gap-1 justify-end">
+                                {day.hitCeiling && <span title="Günlük tavan">🚀</span>}
+                                {formatPct(day.dayChangePct)}
+                              </span>
+                            </td>
+                            <td className={`py-2 px-2 text-right ${getPctColorClass(day.cumHighPct, true)}`}>
+                              {formatPct(day.cumHighPct)}
+                            </td>
+                            <td className={`py-2 px-2.5 text-right ${getPctColorClass(day.cumClosePct, true)}`}>
+                              {formatPct(day.cumClosePct)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {series.length > 0 && series.length < 5 && (
+                  <div className="text-[11px] text-slate-400">
+                    ℹ️ Bu sinyal {series.length} işlem günü önce oluştuğu için şu ana kadar tamamlanan {series.length} gün listelenmektedir.
+                  </div>
+                )}
+              </div>
+
+              {/* Alt Kapat Çubuğu */}
+              <div className="px-4 py-2.5 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-400">
+                  Geçmiş listesine dönmek için Kapat’a tıklayın.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPick(null)}
+                  className="px-4 py-1.5 rounded-lg text-xs font-black bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition-colors cursor-pointer"
+                >
+                  Kapat
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };
