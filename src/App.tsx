@@ -381,9 +381,11 @@ export const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(() => getStoredUser());
   const [isWelcomeOpen, setIsWelcomeOpen] = useState<boolean>(() => {
     try {
+      if (getStoredUser()) return false;
+      if (localStorage.getItem('proanaliz_welcome_seen_v1')) return false;
       return !sessionStorage.getItem('proanaliz_welcome_shown');
     } catch {
-      return true;
+      return false;
     }
   });
   const [welcomeDefaultMenuOpen, setWelcomeDefaultMenuOpen] = useState(false);
@@ -391,6 +393,7 @@ export const App: React.FC = () => {
   const handleCloseWelcome = () => {
     try {
       sessionStorage.setItem('proanaliz_welcome_shown', '1');
+      localStorage.setItem('proanaliz_welcome_seen_v1', '1');
     } catch {
       // ignore storage errors
     }
@@ -480,7 +483,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.200';
+  const CLIENT_BUILD_VERSION = '2026.11.20.201';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {

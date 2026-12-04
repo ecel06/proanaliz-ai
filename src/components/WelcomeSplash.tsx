@@ -129,6 +129,8 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
     recommendation: string;
     badge: string;
   } | null>(null);
+  const [realStock7dRate, setRealStock7dRate] = useState<number | null>(null);
+  const [horseProgramName, setHorseProgramName] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -147,8 +149,9 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!active || !data?.programs?.length) return;
+        const prog = data.programs[0];
+        if (prog?.place) setHorseProgramName(prog.place);
         try {
-          const prog = data.programs[0];
           const highlights = getProgramHighlights(prog?.races || data.programs);
           const pick = highlights?.bestBanko;
           if (pick?.topHorse) {
@@ -165,7 +168,6 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
         } catch {
           // fallback below
         }
-        const prog = data.programs[0];
         const firstRace = prog?.races?.[0];
         const topHorse = firstRace?.horses?.[0];
         if (topHorse) {
@@ -176,6 +178,17 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
             badge: 'AI Bankosu',
             recommendation: `AGF %${topHorse.agf || '—'} Favori`,
           });
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/stocks/radar-history?days=7')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((hist) => {
+        if (!active || !hist?.success) return;
+        const hitRate = hist?.summary7d?.all?.plus2HitRate;
+        if (typeof hitRate === 'number' && Number.isFinite(hitRate) && (hist?.summary7d?.all?.totalSignals || 0) > 0) {
+          setRealStock7dRate(Number(hitRate.toFixed(1)));
         }
       })
       .catch(() => {});
@@ -233,14 +246,19 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
   if (!isOpen) return null;
 
   const footballRate =
-    aiPerformanceReport?.overallAccuracyRate && aiPerformanceReport.overallAccuracyRate > 0
+    aiPerformanceReport?.totalAnalyzed &&
+    aiPerformanceReport.totalAnalyzed > 0 &&
+    aiPerformanceReport?.overallAccuracyRate > 0
       ? Number(aiPerformanceReport.overallAccuracyRate.toFixed(1))
-      : 70;
-  const horseRate = 88;
-  const stockRate = 70;
-  const overallRate = Number(((footballRate + horseRate + stockRate) / 3).toFixed(1));
-  const totalVerified = aiPerformanceReport?.totalAnalyzed && aiPerformanceReport.totalAnalyzed > 0 ? aiPerformanceReport.totalAnalyzed : 1326;
-  const totalWon = Math.round((totalVerified * overallRate) / 100);
+      : null;
+  const totalVerified =
+    aiPerformanceReport?.totalAnalyzed && aiPerformanceReport.totalAnalyzed > 0
+      ? aiPerformanceReport.totalAnalyzed
+      : 0;
+  const totalWon =
+    footballRate !== null && totalVerified > 0
+      ? Math.round((totalVerified * footballRate) / 100)
+      : 0;
 
   return (
     <div
@@ -407,13 +425,18 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 ml-auto">
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/30">
-                <span className="text-[10px] text-slate-400 font-bold">Genel Başarı:</span>
-                <span className="text-xs sm:text-sm font-black font-mono text-emerald-400">
-                  %{overallRate}
-                </span>
-                <span className="text-[9px] font-bold text-amber-300 hidden sm:inline">⭐ Yüksek</span>
-              </div>
+              {footballRate !== null ? (
+                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/30">
+                  <span className="text-[10px] text-slate-400 font-bold">Futbol AI:</span>
+                  <span className="text-xs sm:text-sm font-black font-mono text-emerald-400">
+                    %{footballRate}
+                  </span>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-slate-800/80 border border-slate-700/60">
+                  <span className="text-[10px] text-emerald-300 font-bold">Canlı Bülten &amp; Quant</span>
+                </div>
+              )}
               {onOpenAIPerformance && (
                 <button
                   type="button"
@@ -439,18 +462,28 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
             </div>
           </div>
 
-          {/* İnce Doğrulama Çubuğu & Sayaç Özeti */}
+          {/* İnce Doğrulama Çubuğu & Gerçek Canlı Özet */}
           <div className="flex items-center justify-between text-[10px] text-slate-400 bg-slate-950/60 px-2 py-1 rounded-lg border border-slate-800/60 flex-wrap gap-1">
             <div className="flex items-center gap-1.5 truncate">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>
-                Bugün Doğrulanan <strong>{totalVerified}</strong> Analizde <strong>{totalWon}</strong> Başarılı Sonuç
-              </span>
+              {totalVerified > 0 ? (
+                <span>
+                  Doğrulanan <strong>{totalVerified}</strong> Maç Analizinde <strong>{totalWon}</strong> İsabetli Sonuç
+                </span>
+              ) : (
+                <span>
+                  Gerçek zamanlı bülten ve BIST OHLCV verileri üzerinden şeffaf AI analizi
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2 sm:gap-3 text-[10px] font-bold text-slate-300 ml-auto shrink-0">
-              <span className="text-emerald-400">⚽ %{footballRate}</span>
-              <span className="text-amber-400">🏇 %{horseRate}</span>
-              <span className="text-cyan-400">📈 %{stockRate}</span>
+              {footballRate !== null && <span className="text-emerald-400">⚽ %{footballRate}</span>}
+              {horseProgramName && <span className="text-amber-400">🏇 {horseProgramName}</span>}
+              {realStock7dRate !== null && (
+                <span className="text-cyan-400" title="Son 7 iş günü +1G ≥ %2 zirve oranı">
+                  📈 7G Zirve %{realStock7dRate}
+                </span>
+              )}
             </div>
           </div>
 
