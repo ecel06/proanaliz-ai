@@ -304,13 +304,13 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       />
 
       {/* Minimal Top Navigation Bar */}
-      <header className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-8 pt-4 sm:pt-6 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400/20 to-cyan-400/10 border border-emerald-400/30 flex items-center justify-center shadow-inner">
+      <header className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-8 pt-3 sm:pt-4 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400/20 to-cyan-400/10 border border-emerald-400/30 flex items-center justify-center shadow-inner">
             <Sparkles className="w-4 h-4 text-emerald-400" />
           </div>
           <div>
-            <div className="text-xs font-black tracking-[0.26em] text-white uppercase">
+            <div className="text-[11px] font-black tracking-[0.26em] text-white uppercase">
               PROANALİZ <span className="text-emerald-400">AI</span>
             </div>
             <div className="flex items-center gap-1.5 text-[10px] text-slate-400 font-medium">
@@ -324,7 +324,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
           <button
             type="button"
             onClick={() => setHighlightModules((p) => !p)}
-            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+            className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
               highlightModules
                 ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
                 : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-slate-300'
@@ -338,7 +338,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
             <button
               type="button"
               onClick={onOpenAIPerformance}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-semibold text-cyan-300 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-[11px] font-semibold text-cyan-300 transition-colors cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               <span>AI Karnesi</span>
@@ -349,7 +349,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
             type="button"
             onClick={() => dismiss()}
             aria-label="Karşılama ekranını kapat"
-            className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-slate-300 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -357,41 +357,52 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       </header>
 
       {/* Main Split Stage */}
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-8 flex items-center">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center">
-          {/* Left Column: Editorial Hero & Primary Actions */}
-          <div className="lg:col-span-5 flex flex-col items-start text-left space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[11px] font-semibold text-emerald-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span>
-                {isLoggedIn && userName
-                  ? `Hoş geldiniz, ${userName}`
-                  : 'Bağımsız AI Karar Terminali'}
-              </span>
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-8 py-4 sm:py-6 flex items-center">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+          {/* Left Column: Grand Flashy "Hoş Geldiniz" Hero & Primary Actions */}
+          <div className="lg:col-span-6 flex flex-col items-start text-left space-y-4 animate-welcome-grow">
+            <div className="flex items-center gap-3">
+              <div className="p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/80 via-teal-300/35 to-cyan-400/80 shadow-[0_0_32px_rgba(16,185,129,0.35)]">
+                <div className="w-11 h-11 rounded-[14px] bg-slate-950/90 backdrop-blur-md flex items-center justify-center">
+                  <Sparkles className="w-5 h-5 text-emerald-400 drop-shadow-[0_0_12px_rgba(52,211,153,0.8)]" />
+                </div>
+              </div>
+              <div>
+                <span className="block text-[11px] font-extrabold uppercase tracking-[0.36em] text-emerald-400">
+                  PROANALİZ AI TERMİNALİ
+                </span>
+                <span className="text-[11px] font-medium text-slate-400">
+                  Bağımsız Yapay Zeka &amp; Quant Platformu
+                </span>
+              </div>
             </div>
 
-            <div className="space-y-3">
-              <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.08] text-white">
-                Veriye Dayalı{' '}
-                <span className="bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">
-                  Akıllı Analiz.
-                </span>
+            <div className="space-y-2">
+              <h1 className="text-5xl sm:text-6xl xl:text-[4.25rem] font-black tracking-tight leading-[1.03] bg-gradient-to-r from-white via-emerald-200 to-cyan-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_36px_rgba(16,185,129,0.42)] pb-1">
+                Hoş Geldiniz
               </h1>
-              <p className="text-sm sm:text-[15px] text-slate-400 leading-relaxed max-w-md">
-                Canlı futbol bülteni, TJK hipodrom yarışları ve BIST hisse piyasalarını tek bir
-                şeffaf yapay zeka ekranında takip edin.
+              <div className="h-[3px] w-40 sm:w-52 rounded-full bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 shadow-[0_0_18px_rgba(16,185,129,0.7)] animate-welcome-line" />
+              {isLoggedIn && userName && (
+                <p className="pt-1 text-sm sm:text-base font-bold text-slate-200 animate-welcome-subtitle">
+                  Keyifli analizler,{' '}
+                  <span className="text-emerald-300">{userName}</span>
+                </p>
+              )}
+              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-md pt-0.5 animate-welcome-subtitle">
+                Canlı futbol bülteni, TJK hipodrom yarışları ve BIST hisse piyasaları tek şeffaf
+                ekranda.
               </p>
             </div>
 
-            {/* Clean Inline Live Telemetry Strip */}
-            <div className="w-full flex flex-wrap items-center gap-x-5 gap-y-2.5 py-3.5 px-4 rounded-2xl bg-white/[0.03] border border-white/[0.08] backdrop-blur-md">
+            {/* Compact Live Telemetry Strip */}
+            <div className="w-full max-w-md flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 px-3.5 rounded-xl bg-white/[0.03] border border-white/[0.08] backdrop-blur-md">
               {footballRate !== null ? (
                 <div className="flex flex-col">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">
                     Futbol AI
                   </span>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-lg font-black font-mono text-emerald-400">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-base font-black font-mono text-emerald-400">
                       %{footballRate}
                     </span>
                     {totalVerified > 0 && (
@@ -403,32 +414,32 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                 </div>
               ) : (
                 <div className="flex flex-col">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">
                     Futbol AI
                   </span>
-                  <span className="text-sm font-bold text-emerald-300">Canlı Bülten</span>
+                  <span className="text-xs font-bold text-emerald-300">Canlı Bülten</span>
                 </div>
               )}
 
-              <div className="h-7 w-px bg-white/10 hidden sm:block" aria-hidden="true" />
+              <div className="h-6 w-px bg-white/10 hidden sm:block" aria-hidden="true" />
 
               <div className="flex flex-col">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">
                   TJK Program
                 </span>
-                <span className="text-sm sm:text-base font-bold text-amber-300">
+                <span className="text-xs sm:text-sm font-bold text-amber-300">
                   {horseProgramName || 'Aktif Hipodrom'}
                 </span>
               </div>
 
               {realStock7dRate !== null && (
                 <>
-                  <div className="h-7 w-px bg-white/10 hidden sm:block" aria-hidden="true" />
+                  <div className="h-6 w-px bg-white/10 hidden sm:block" aria-hidden="true" />
                   <div className="flex flex-col">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">
                       BIST 7G Zirve
                     </span>
-                    <span className="text-lg font-black font-mono text-cyan-300">
+                    <span className="text-base font-black font-mono text-cyan-300">
                       %{realStock7dRate}
                     </span>
                   </div>
@@ -437,13 +448,13 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
             </div>
 
             {/* Proportional CTA Group */}
-            <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+            <div className="w-full max-w-md flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-0.5">
               {!isLoggedIn ? (
                 <>
                   <button
                     type="button"
                     onClick={() => dismiss(onOpenAuth)}
-                    className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    className="px-5 py-3 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 font-black text-xs sm:text-sm shadow-[0_0_24px_rgba(16,185,129,0.3)] active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <LogIn className="w-4 h-4 stroke-[2.5]" />
                     <span>Giriş Yap &amp; Başla</span>
@@ -451,7 +462,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                   <button
                     type="button"
                     onClick={() => dismiss(() => onJumpToSection?.('home'))}
-                    className="px-5 py-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 font-semibold text-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="px-4 py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <span>Üyeliksiz Göz At</span>
                     <ArrowRight className="w-4 h-4 text-slate-400" />
@@ -461,7 +472,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                 <button
                   type="button"
                   onClick={() => dismiss(() => onJumpToSection?.('home'))}
-                  className="px-7 py-3.5 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 font-extrabold text-sm shadow-lg shadow-emerald-500/20 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 font-black text-xs sm:text-sm shadow-[0_0_24px_rgba(16,185,129,0.3)] active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>Terminale Geç</span>
                   <ArrowRight className="w-4 h-4 stroke-[2.5]" />
@@ -470,46 +481,46 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
             </div>
           </div>
 
-          {/* Right Column: Live Bento Showcase + Interactive Module Pills */}
-          <div className="lg:col-span-7 flex flex-col gap-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Right Column: Compact Live Bento Showcase + Interactive Module Pills */}
+          <div className="lg:col-span-6 flex flex-col gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {/* Featured Wide Tile: Football AI */}
               <button
                 type="button"
                 onClick={() => dismiss(() => onJumpToSection?.('football'))}
-                className="sm:col-span-2 group text-left p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-slate-900/90 via-slate-900/75 to-emerald-950/35 hover:to-emerald-950/55 border border-white/[0.09] hover:border-emerald-400/40 transition-all shadow-xl cursor-pointer active:scale-[0.99]"
+                className="sm:col-span-2 group text-left p-3.5 rounded-2xl bg-gradient-to-br from-slate-900/90 via-slate-900/75 to-emerald-950/35 hover:to-emerald-950/55 border border-white/[0.09] hover:border-emerald-400/40 transition-all shadow-lg cursor-pointer active:scale-[0.99]"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1.5">
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                        <Trophy className="w-3.5 h-3.5" />
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                        <Trophy className="w-3 h-3" />
                         <span>Futbol &amp; İddaa AI</span>
                       </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
+                      <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25">
                         {footballHighlight?.badge ||
                           (footballHighlight?.isLive ? 'CANLI' : 'Öne Çıkan')}
                       </span>
                     </div>
-                    <h2 className="text-base sm:text-lg font-black text-white group-hover:text-emerald-200 transition-colors truncate">
+                    <h2 className="text-sm sm:text-base font-black text-white group-hover:text-emerald-200 transition-colors truncate">
                       {footballHighlight ? footballHighlight.title : 'Günün Canlı Bülteni'}
                     </h2>
-                    <div className="flex items-center gap-2 text-xs text-slate-300 flex-wrap">
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-300 flex-wrap">
                       <span className="text-slate-400">
                         {footballHighlight?.league || 'Resmi Program'}
                       </span>
                       <span className="text-slate-600">•</span>
                       <span>
-                        AI Tercihi:{' '}
+                        AI:{' '}
                         <strong className="text-emerald-300">
                           {footballHighlight ? footballHighlight.subtitle : 'MS 1 & 1.5 Üst'}
                         </strong>
                       </span>
                     </div>
                   </div>
-                  <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500/10 group-hover:bg-emerald-500/20 border border-emerald-400/25 text-xs font-bold text-emerald-300 transition-colors">
-                    <span>Bültene Git</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 group-hover:bg-emerald-500/20 border border-emerald-400/25 text-[11px] font-bold text-emerald-300 transition-colors">
+                    <span>İncele</span>
+                    <ArrowUpRight className="w-3 h-3" />
                   </span>
                 </div>
               </button>
@@ -518,34 +529,34 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
               <button
                 type="button"
                 onClick={() => dismiss(() => onJumpToSection?.('horseRacing'))}
-                className="group text-left p-4 rounded-2xl bg-slate-900/75 hover:bg-slate-900/95 border border-white/[0.08] hover:border-amber-400/40 transition-all shadow-lg cursor-pointer flex flex-col justify-between gap-3 active:scale-[0.99]"
+                className="group text-left p-3 rounded-2xl bg-slate-900/75 hover:bg-slate-900/95 border border-white/[0.08] hover:border-amber-400/40 transition-all shadow cursor-pointer flex flex-col justify-between gap-2 active:scale-[0.99]"
               >
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                      <Layers className="w-3.5 h-3.5" />
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      <Layers className="w-3 h-3" />
                       <span>TJK At Yarışı</span>
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-400/25 truncate">
+                    <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-300 border border-amber-400/25 truncate">
                       {bestHorse ? bestHorse.badge : 'AI Analiz'}
                     </span>
                   </div>
-                  <div className="text-sm sm:text-base font-black text-white group-hover:text-amber-200 transition-colors truncate">
+                  <div className="text-xs sm:text-sm font-black text-white group-hover:text-amber-200 transition-colors truncate">
                     {bestHorse ? bestHorse.title : 'Günün Hipodrom Bülteni'}
                   </div>
-                  <div className="text-xs text-slate-400 truncate">
+                  <div className="text-[11px] text-slate-400 truncate">
                     {bestHorse?.jockey ? `${bestHorse.jockey} • ` : ''}
                     <span className="text-amber-300 font-semibold">
                       {bestHorse ? bestHorse.recommendation : 'AGF & Altılı Robotu'}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center justify-between pt-2.5 border-t border-white/[0.06] text-[11px]">
+                <div className="flex items-center justify-between pt-2 border-t border-white/[0.06] text-[10px]">
                   <span className="text-slate-400 truncate">
                     {bestHorse ? bestHorse.place : horseProgramName || 'TJK Bugün'}
                   </span>
                   <span className="text-amber-300 font-bold inline-flex items-center gap-0.5 shrink-0">
-                    İncele <ArrowUpRight className="w-3.5 h-3.5" />
+                    Bültene Git <ArrowUpRight className="w-3 h-3" />
                   </span>
                 </div>
               </button>
@@ -554,25 +565,25 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
               <button
                 type="button"
                 onClick={() => dismiss(() => onJumpToSection?.('stocks'))}
-                className="group text-left p-4 rounded-2xl bg-slate-900/75 hover:bg-slate-900/95 border border-white/[0.08] hover:border-cyan-400/40 transition-all shadow-lg cursor-pointer flex flex-col justify-between gap-3 active:scale-[0.99]"
+                className="group text-left p-3 rounded-2xl bg-slate-900/75 hover:bg-slate-900/95 border border-white/[0.08] hover:border-cyan-400/40 transition-all shadow cursor-pointer flex flex-col justify-between gap-2 active:scale-[0.99]"
               >
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cyan-300">
-                      <TrendingUp className="w-3.5 h-3.5" />
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                      <TrendingUp className="w-3 h-3" />
                       <span>BIST &amp; Altın</span>
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-400/25 truncate">
+                    <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-400/25 truncate">
                       {bestStock ? bestStock.badge : 'QUANT'}
                     </span>
                   </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm sm:text-base font-black text-white group-hover:text-cyan-200 transition-colors truncate">
+                  <div className="flex items-baseline justify-between gap-1.5">
+                    <span className="text-xs sm:text-sm font-black text-white group-hover:text-cyan-200 transition-colors truncate">
                       {bestStock ? bestStock.symbol : 'BIST Tarama'}
                     </span>
                     {bestStock?.changePct && (
                       <span
-                        className={`text-xs font-mono font-bold shrink-0 ${
+                        className={`text-[11px] font-mono font-bold shrink-0 ${
                           bestStock.isPositive ? 'text-emerald-400' : 'text-rose-400'
                         }`}
                       >
@@ -580,18 +591,18 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-slate-400 truncate">
+                  <div className="text-[11px] text-slate-400 truncate">
                     <span className="text-cyan-300 font-semibold">
                       {bestStock ? bestStock.recommendation : 'Tavan Radarı & Quant'}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center justify-between pt-2.5 border-t border-white/[0.06] text-[11px]">
+                <div className="flex items-center justify-between pt-2 border-t border-white/[0.06] text-[10px]">
                   <span className="text-slate-400 truncate">
                     {bestStock ? bestStock.name : 'Borsa İstanbul'}
                   </span>
                   <span className="text-cyan-300 font-bold inline-flex items-center gap-0.5 shrink-0">
-                    Terminale Git <ArrowUpRight className="w-3.5 h-3.5" />
+                    Terminale Git <ArrowUpRight className="w-3 h-3" />
                   </span>
                 </div>
               </button>
@@ -599,8 +610,8 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
 
             {/* Clean Interactive Module Explorer Pills */}
             <div
-              className={`grid grid-cols-3 gap-2 sm:gap-3 transition-all ${
-                highlightModules ? 'ring-1 ring-emerald-400/35 rounded-2xl p-1.5 bg-white/[0.02]' : ''
+              className={`grid grid-cols-3 gap-2 transition-all ${
+                highlightModules ? 'ring-1 ring-emerald-400/35 rounded-xl p-1 bg-white/[0.02]' : ''
               }`}
             >
               {FEATURE_CATEGORIES.map((cat) => (
@@ -608,18 +619,18 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] ${cat.glowClass} transition-all text-left cursor-pointer group`}
+                  className={`flex items-center justify-between px-2.5 py-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] ${cat.glowClass} transition-all text-left cursor-pointer group`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     <span className="shrink-0">{cat.icon}</span>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-100 truncate">
+                      <div className="text-[11px] font-bold text-slate-100 truncate">
                         {cat.shortTitle}
                       </div>
-                      <div className="text-[10px] text-slate-400 truncate">{cat.badge}</div>
+                      <div className="text-[9px] text-slate-400 truncate">{cat.badge}</div>
                     </div>
                   </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-500 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  <ChevronRight className="w-3 h-3 text-slate-500 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5" />
                 </button>
               ))}
             </div>
