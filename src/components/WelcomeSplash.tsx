@@ -13,7 +13,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { analyzeStockQuant } from '../utils/stockAnalysisEngine';
-import { getProgramHighlights } from '../utils/horseRacingEngine';
+import { analyzeRaceHorses, getProgramHighlights } from '../utils/horseRacingEngine';
 import { OverallPerformanceReport } from '../utils/aiPerformanceHelper';
 
 interface WelcomeSplashProps {
@@ -137,6 +137,11 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
 
   const [realStock7dRate, setRealStock7dRate] = useState<number | null>(null);
   const [horseProgramName, setHorseProgramName] = useState<string | null>(null);
+  const [horseStat, setHorseStat] = useState<{
+    rate: number;
+    hits: number;
+    total: number;
+  } | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -150,13 +155,55 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
     if (!isOpen) return;
     let active = true;
 
+    const computeHorseHitStat = (races: any[] | undefined) => {
+      if (!Array.isArray(races)) return null;
+      const finished = races.filter((r) => r.isFinished && !r.canceled);
+      if (finished.length === 0) return null;
+      let hits = 0;
+      for (const r of finished) {
+        const ranked = Array.from(analyzeRaceHorses(r).values()).sort((a, b) => b.score - a.score);
+        const winner = r.horses?.find((h: any) => h.order === 1);
+        if (winner && ranked.slice(0, 3).some((x) => x.horseNumber === winner.number)) {
+          hits++;
+        }
+      }
+      return {
+        rate: Number(((hits / finished.length) * 100).toFixed(1)),
+        hits,
+        total: finished.length,
+      };
+    };
+
     fetch('/api/horse-racing/bulletin')
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
+      .then(async (data) => {
         if (!active || !data) return;
         const activeDetail = data.activeProgramDetail || null;
         const progPlace = activeDetail?.program?.place || data.programs?.[0]?.place || null;
         if (progPlace) setHorseProgramName(progPlace);
+
+        const directStat = computeHorseHitStat(activeDetail?.races);
+        if (directStat) {
+          setHorseStat(directStat);
+        } else if (Array.isArray(data.programs)) {
+          const activeId = activeDetail?.program?.id;
+          for (const p of data.programs.slice(0, 4)) {
+            if (!active || p.id === activeId) continue;
+            try {
+              const pRes = await fetch(`/api/horse-racing/program/${p.id}`).then((x) =>
+                x.ok ? x.json() : null
+              );
+              const pDetail = pRes?.detail || pRes?.programDetail;
+              const stat = computeHorseHitStat(pDetail?.races);
+              if (stat && active) {
+                setHorseStat(stat);
+                break;
+              }
+            } catch {
+              // continue checking next program
+            }
+          }
+        }
 
         try {
           const highlights = getProgramHighlights(activeDetail);
@@ -425,11 +472,22 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
 
               <div className="flex flex-col">
                 <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                  TJK Program
+                  {horseStat ? 'TJK AI (İlk 3)' : 'TJK Program'}
                 </span>
-                <span className="text-xs sm:text-sm font-bold text-amber-300">
-                  {horseProgramName || 'Aktif Hipodrom'}
-                </span>
+                {horseStat ? (
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-base font-black font-mono text-amber-300">
+                      %{horseStat.rate}
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-medium">
+                      ({horseStat.hits}/{horseStat.total})
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-xs sm:text-sm font-bold text-amber-300">
+                    {horseProgramName || 'Aktif Hipodrom'}
+                  </span>
+                )}
               </div>
 
               {realStock7dRate !== null && (
