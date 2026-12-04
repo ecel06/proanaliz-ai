@@ -626,68 +626,46 @@ export function detectTechnicalBreakoutSetup(
   const trendResistance = stock.ema20 || stock.sma20 || stock.ema50;
   const brokeEmaResistance = trendResistance ? price >= trendResistance * 0.995 : false;
   const verified = stock.breakoutVerified;
+  const priorRunupPct =
+    stock.perfW !== null && stock.perfW !== undefined
+      ? ((1 + stock.perfW / 100) / (1 + Math.max(-99, changePct) / 100) - 1) * 100
+      : 0;
 
-  // --- FORMASYON 1: Sert Düşüş Sonrası Dip Kırılım Çekici (Empirik en yüksek kazanma + tavan oranı) ---
-  const hasSharpDrop =
-    Boolean(verified?.isDipReversalHammer) ||
-    (stock.perf3D !== undefined && stock.perf3D !== null && stock.perf3D <= -8) ||
-    (stock.perfW !== null && stock.perfW <= -10);
-
+  // Taze Hacimli Patlama Koruması (S1 + Altın F1): 75G (+%0.39) & 14G (+%0.05, %27.3 tavan) pozitif kural
   if (
-    (verified?.isDipReversalHammer || (hasSharpDrop && rsi <= 40 && isGreen && closePos >= 0.60)) &&
-    changePct >= -1.2 &&
-    (rvol === null || rvol >= 0.75) &&
-    tavanMargin >= 1.0
+    rvol === null ||
+    rvol < 1.8 ||
+    priorRunupPct > 5.0 ||
+    changePct < 2.0 ||
+    changePct > 6.5 ||
+    closePos < 0.75 ||
+    rsi > 64 ||
+    tavanMargin < 1.5
   ) {
-    const isGoldenPick = closeStrengthPct >= 65 && changePct >= 0 && tavanMargin >= 3.0;
-    const pickPriorityScore = Math.round(
-      110 + (closeStrengthPct * 0.45) + ((rvol ?? 1) >= 1.2 ? 20 : 0) + (isGoldenPick ? 25 : 0) + (hasSectorDomino ? 12 : 0)
-    );
-    const dropLabel = stock.perf3D != null ? `3 günde %${stock.perf3D.toFixed(1)}` : stock.perfW != null ? `haftada %${stock.perfW.toFixed(1)}` : 'sert düşüş';
-    return {
-      patternType: 'HACIM_KURUMASI_FIRLAMA',
-      patternTitle: '🎯 Dip Kırılımı & Alıcı Tepki Çekici (Yüksek Tavan Adayı)',
-      drawingNote: `${dropLabel} düşüş sonrası RSI ${rsi.toFixed(1)} bölgesinde satıcılar tükendi; hisse yeşil mum ve günün %${closeStrengthPct} tepe bölgesinde kapatarak dönüş kırılımını başlattı${rvol ? ` (${rvol.toFixed(2)}x RVol)` : ''}.`,
-      volumeDryUp: (rvol ?? 1) < 1.2,
-      resistancePrice: Number((price * 1.035).toFixed(2)),
-      targetCeilingPrice,
-      remainingCeilingMarginPct: tavanMargin,
-      closeStrengthPct,
-      isGoldenPick,
-      pickPriorityScore,
-      sectorLeaderSupport,
-      recommendedOrderType: 'Açılış Seansı veya İlk 15 Dakika Teyitli Alım',
-      orderActionGuide: `💡 Emir Taktiği: Dip dönüş mumuyla alıcılar devreye girdi. Ertesi seans açılışında önceki kapanışın (${price.toFixed(2)} TL) üstünde tutunduğunda tavan hedefi ${targetCeilingPrice} TL (+%${tavanMargin.toFixed(1)} marj) ile takip edilebilir.`,
-    };
-  }
-
-  // Hacimsiz boğa tuzaklarını engelle: Yükseliş kırılımlarında mutlaka güçlü hacim patlaması (RVol >= 1.50x) gerekir!
-  if (rvol === null || rvol < 1.50) {
     return null;
   }
 
-  // --- FORMASYON 2: Hacimli Gerçek Flama / Bayrak Kırılımı ---
+  const isEliteF1 = Boolean(
+    changePct >= 2.5 &&
+    changePct <= 6.2 &&
+    priorRunupPct <= 3.0 &&
+    rvol >= 2.0 &&
+    closePos >= 0.78
+  );
   const isFlagSetup =
     Boolean(verified?.isTrueFlagBreakout) ||
-    ((stock.perfW ?? 0) >= 6 && isTightSqueeze && brokeEmaResistance);
+    ((stock.perfW ?? 0) >= 4 && isTightSqueeze && brokeEmaResistance);
 
-  if (
-    isFlagSetup &&
-    changePct >= 2.2 &&
-    changePct <= 8.8 &&
-    closePos >= 0.70 &&
-    rsi <= 72 &&
-    tavanMargin >= 1.2
-  ) {
-    const isGoldenPick = rvol >= 1.75 && closeStrengthPct >= 78 && tavanMargin >= 2.5;
+  if (isFlagSetup) {
+    const isGoldenPick = isEliteF1;
     const pickPriorityScore = Math.round(
-      70 + (rvol * 16) + (closeStrengthPct * 0.4) + (isGoldenPick ? 25 : 0) + (hasSectorDomino ? 15 : 0)
+      125 + (rvol * 16) + (closeStrengthPct * 0.4) + (isGoldenPick ? 30 : 0) + (hasSectorDomino ? 15 : 0)
     );
     const poleNote = verified?.poleGainPct ? `(+%${verified.poleGainPct} direk sonrası) ` : '';
     return {
       patternType: 'FLAMA_BAYRAK_DARALMASI',
-      patternTitle: '⚡ Hacimli Flama / Bayrak Kırılımı',
-      drawingNote: `Fiyat sıkışma flamasını ${poleNote}${rvol.toFixed(2)}x bağıl hacim patlaması ve %${closeStrengthPct} tepe kapanışıyla (+%${changePct.toFixed(2)}) yukarı kırdı.`,
+      patternTitle: '⚡ Taze Hacimli Flama Kırılımı',
+      drawingNote: `Önceden aşırı primlenmemiş hisse flama kırılımını ${poleNote}${rvol.toFixed(2)}x hacim patlaması ve %${closeStrengthPct} tepe kapanışıyla (+%${changePct.toFixed(2)}) başlattı.`,
       volumeDryUp: false,
       resistancePrice: verified?.consHigh || Number((price * 1.02).toFixed(2)),
       targetCeilingPrice,
@@ -697,43 +675,29 @@ export function detectTechnicalBreakoutSetup(
       pickPriorityScore,
       sectorLeaderSupport,
       recommendedOrderType: '09:40 Açılış Seansı / Hacimli Kırılım Takibi',
-      orderActionGuide: `💡 Emir Taktiği: Hacimli (${rvol.toFixed(2)}x RVol) flama kırılımı teyitlendi. Açılışta ${price.toFixed(2)} TL üzerinde kaldıkça ${targetCeilingPrice} TL tavan hedefiyle (+%${tavanMargin.toFixed(1)} alan) izlenebilir.`,
+      orderActionGuide: `💡 Emir Taktiği: Taze (${rvol.toFixed(2)}x RVol) flama kırılımı teyitlendi. Açılışta ${price.toFixed(2)} TL üzerinde kaldıkça ${targetCeilingPrice} TL tavan hedefiyle (+%${tavanMargin.toFixed(1)} alan) izlenebilir.`,
     };
   }
 
-  // --- FORMASYON 3: Hacimli Düşen Trend Kırılımı ---
-  const isDescBreakout =
-    Boolean(verified?.isTrueDescBreakout) ||
-    (brokeEmaResistance && isGreen && rsi >= 45 && rsi <= 68 && bbWidth <= 0.14);
-
-  if (
-    isDescBreakout &&
-    rvol >= 1.60 &&
-    changePct >= 2.5 &&
-    changePct <= 8.8 &&
-    closePos >= 0.72 &&
-    tavanMargin >= 1.2
-  ) {
-    const isGoldenPick = rvol >= 1.65 && closeStrengthPct >= 78 && tavanMargin >= 2.5;
-    const pickPriorityScore = Math.round(
-      68 + (rvol * 16) + (closeStrengthPct * 0.4) + (isGoldenPick ? 25 : 0) + (hasSectorDomino ? 15 : 0)
-    );
-    return {
-      patternType: 'DUSEN_TREND_KIRILIMI',
-      patternTitle: '📉 Hacimli Düşen Trend Kırılımı',
-      drawingNote: `Alçalan direnç ${rvol.toFixed(2)}x hacim desteği ve %${closeStrengthPct} tepe kapanışıyla (+%${changePct.toFixed(2)}) yukarı kırıldı. Hacimsiz tuzaklar elenerek kurumsal alım teyitlendi.`,
-      volumeDryUp: false,
-      resistancePrice: verified?.descResistance || Number(price.toFixed(2)),
-      targetCeilingPrice,
-      remainingCeilingMarginPct: tavanMargin,
-      closeStrengthPct,
-      isGoldenPick,
-      pickPriorityScore,
-      sectorLeaderSupport,
-      recommendedOrderType: '09:40 Açılış Seansı / Kırılım Onayı',
-      orderActionGuide: `💡 Emir Taktiği: ${rvol.toFixed(2)}x hacimli trend kırılımı gerçekleşti. Kırılan direnç (${(verified?.descResistance || price).toFixed(2)} TL) üstünde tutunma ile ${targetCeilingPrice} TL tavanı hedeflenebilir.`,
-    };
-  }
+  const isGoldenPick = isEliteF1;
+  const pickPriorityScore = Math.round(
+    120 + (rvol * 16) + (closeStrengthPct * 0.4) + (isGoldenPick ? 30 : 0) + (hasSectorDomino ? 15 : 0)
+  );
+  return {
+    patternType: rsi <= 40 ? 'HACIM_KURUMASI_FIRLAMA' : 'DUSEN_TREND_KIRILIMI',
+    patternTitle: rsi <= 40 ? '🎯 Hacimli Dip Trend Kırılımı' : '📉 Taze Hacimli Trend Kırılımı',
+    drawingNote: `Önceki günlerde aşırı koşmamış hisse ${rvol.toFixed(2)}x kurumsal hacim patlaması ve %${closeStrengthPct} tepe kapanışıyla (+%${changePct.toFixed(2)}) taze kırılım başlattı.`,
+    volumeDryUp: false,
+    resistancePrice: verified?.descResistance || Number(price.toFixed(2)),
+    targetCeilingPrice,
+    remainingCeilingMarginPct: tavanMargin,
+    closeStrengthPct,
+    isGoldenPick,
+    pickPriorityScore,
+    sectorLeaderSupport,
+    recommendedOrderType: '09:40 Açılış Seansı / Kırılım Onayı',
+    orderActionGuide: `💡 Emir Taktiği: ${rvol.toFixed(2)}x taze hacimli kırılım gerçekleşti. ${price.toFixed(2)} TL üstünde tutunma ile ${targetCeilingPrice} TL tavanı hedeflenebilir.`,
+  };
 
   return null;
 }
@@ -873,36 +837,21 @@ export function calculateTavanPotential(
 
   // --- 3. DİP TEPKİ & ALICI DÖNÜŞÜ ---
   let isDipReversal = false;
-  const isDipGreenHammer = Boolean(
-    isGreen &&
-    closePos >= 0.58 &&
-    stock.rsi !== null &&
-    stock.rsi <= 40 &&
-    ((stock.perf3D !== undefined && stock.perf3D !== null && stock.perf3D <= -8) || (stock.perfW !== null && stock.perfW <= -10))
-  );
-  if (isDipGreenHammer) {
-    score += 34;
-    isDipReversal = true;
-    reasons.push(`Sert düşüş sonrası yeşil dönüş çekici (RSI: ${stock.rsi?.toFixed(1)}, Kapanış Gücü: %${Math.round(closePos * 100)}). Empirik yüksek tavan olasılığı.`);
-  } else if (stock.rsi !== null && stock.rsi <= 32 && isGreen) {
-    score += 26;
-    isDipReversal = true;
-    reasons.push(`Aşırı satım dip bölgesinden yeşil alıcı tepkisi (RSI: ${stock.rsi.toFixed(1)}).`);
-  } else if (stock.rsi !== null && stock.rsi <= 30) {
-    score += 14;
-    isDipReversal = true;
-    reasons.push(`Aşırı satım dip bölgesi (RSI: ${stock.rsi.toFixed(1)}); kesin dönüş için yeşil kapanış/hacim onayı beklenir.`);
-  }
+  const priorRunupPct =
+    stock.perfW !== null && stock.perfW !== undefined
+      ? ((1 + stock.perfW / 100) / (1 + Math.max(-99, changePct) / 100) - 1) * 100
+      : 0;
+  const isDipGreenHammer = false; // 75G BIST testinde -10% düşüş yakalamak ortalama negatif (-%1.30) çıktığı için S1 taze kırılıma geçildi
 
   // --- 4. GERÇEK BAĞIL HACİM (RVol) VE DEVİR HIZI ---
   let rvol = stock.relativeVolume ?? 1.0;
   if (stock.relativeVolume !== undefined && stock.relativeVolume !== null) {
-    if (rvol >= 1.8) {
+    if (rvol >= 2.0) {
       score += 24;
       reasons.push(`Güçlü kurumsal hacim patlaması (${rvol.toFixed(2)}x 10G RVol)`);
-    } else if (rvol >= 1.35) {
-      score += 14;
-      reasons.push(`Ortalama üstü hacim desteği (${rvol.toFixed(2)}x 10G RVol)`);
+    } else if (rvol >= 1.8) {
+      score += 18;
+      reasons.push(`Kuvvetli hacim desteği (${rvol.toFixed(2)}x 10G RVol)`);
     }
   } else if (stock.valueTraded && stock.marketCap && stock.marketCap > 0) {
     const turnoverRate = (stock.valueTraded / stock.marketCap) * 100;
@@ -917,23 +866,22 @@ export function calculateTavanPotential(
     }
   }
 
-  // --- 5. SEANS FAZI & MOMENTUM LİDERİ DİNAMİĞİ ---
-  const isMomentumLeader = Boolean(
-    changePct >= 5.5 &&
-    changePct < 9.7 &&
-    rvol >= 1.4 &&
+  // --- 5. SEANS FAZI & TAZE KIRILIM DİNAMİĞİ (S1 & Altın F1) ---
+  const isFreshVolBreak = Boolean(
+    changePct >= 2.0 &&
+    changePct <= 6.5 &&
+    priorRunupPct <= 5.0 &&
+    rvol >= 1.8 &&
     closePos >= 0.75 &&
-    (stock.rsi ?? 50) < 76
+    (stock.rsi ?? 50) <= 64
   );
+  const isMomentumLeader = false;
 
   if (isLiveSession) {
-    if (isMomentumLeader) {
-      score = Math.max(score + 34, 82);
-      reasons.push(`Canlı seansta hacimli (+%${changePct.toFixed(2)}, ${rvol.toFixed(2)}x RVol) tavan koşusu`);
-    } else if (changePct >= 2.5 && rvol >= 1.25) {
-      score += 24;
-      reasons.push(`Günün tavanına doğru hacimli ivmelenme (+%${changePct.toFixed(2)})`);
-    } else if (changePct <= 0 && !isDipGreenHammer) {
+    if (isFreshVolBreak) {
+      score = Math.max(score + 32, 84);
+      reasons.push(`Canlı seansta önceden koşmamış (+%${changePct.toFixed(2)}, ${rvol.toFixed(2)}x RVol) taze hacim kırılımı`);
+    } else if (changePct <= 0) {
       score -= 20;
     }
   } else if (isCallAuction) {
@@ -942,22 +890,13 @@ export function calculateTavanPotential(
     if (changePct >= 2.5) score += 15;
   } else {
     // SEANS KAPALI / AKŞAM: YARININ TAVAN ADAYI SEÇİMİ
-    if (isMomentumLeader) {
-      score = Math.max(score + 34, 82); // Güçlü hacimli (+5.5%..9.6%) kapanışlar ertesi gün %31+ tavan ve %90 +%2 potansiyel üretiyor!
-      reasons.push(`🔥 Hacimli Momentum Lideri: +%${changePct.toFixed(2)} prim, ${rvol.toFixed(2)}x hacim ve %${Math.round(closePos * 100)} tepe kapanışıyla devam potansiyeli.`);
-    } else if (changePct >= 6.5 && !isNearCeilingClose && (closePos < 0.65 || rvol < 1.15)) {
+    if (isFreshVolBreak) {
+      score = Math.max(score + 30, 84);
+      reasons.push(`⚡ Taze Hacimli Kırılım: Önceki günlerde primlenmemiş, +%${changePct.toFixed(2)} prim ve ${rvol.toFixed(2)}x RVol ile tepe kapanış.`);
+    } else if (changePct >= 6.5 && !isNearCeilingClose) {
       score -= 30;
-      reasons.push(`⚠️ Zayıf Kapanış / Kâr Satışı Riski: +%${changePct.toFixed(2)} prim tepeden uzak (%${Math.round(closePos * 100)}) ve düşük hacimle kapandı.`);
-    } else if (changePct >= 1.2 && changePct <= 4.5 && squeezeStatus === 'Daralma / Yay Eşiğinde' && rvol >= 1.35) {
-      score = Math.max(score + 24, 78);
-      reasons.push(`🎯 Hacimli Sıkışma Kurulumu: +%${changePct.toFixed(2)} ve ${rvol.toFixed(2)}x RVol ile kırılım patlamasına hazır.`);
-    } else if (isDipGreenHammer) {
-      score = Math.max(score + 26, 80);
-      reasons.push(`🎯 Teyitli Dip Reversal: Satış baskısı yeşil kapanışla kırıldı.`);
-    } else if (isDipReversal && isGreen && closePos >= 0.58) {
-      score += 26;
-      reasons.push(`🎯 Teyitli Dip Reversal: Satış baskısı yeşil kapanışla kırıldı.`);
-    } else if (changePct <= -4.0 && !isDipReversal) {
+      reasons.push(`⚠️ Aşırı Uzama / Kâr Satışı Riski: +%${changePct.toFixed(2)} prim ertesi gün kâr satışına açık.`);
+    } else if (changePct <= -4.0) {
       score -= 25;
     }
   }
@@ -1048,18 +987,17 @@ export function calculateTavanPotential(
     }
   }
 
-  // Adaylık Kriteri (Gerçek veri ve hacim teyitli elit seçim; bölünme/veri anomalisi %±12 dışı elenir):
+  // Adaylık Kriteri (75G & 14G BIST verisiyle doğrulanan F1 + DIP_VOL tuzaksız seçimi):
   const isCandidate = !isMegaCap && changePct >= -12 && changePct <= 12 && (
     isLiveSession || isCallAuction
-      ? score >= 74 && (isMomentumLeader || isDipGreenHammer || (changePct >= 2.0 && rvol >= 1.3) || category === 'SEKTOR_DOMINO' || category === 'HABER_KATALIZOR') && changePct < 9.7 && quantContext?.rawSignal !== 'SAT'
-      : score >= 76 && (
-          isMomentumLeader ||
+      ? score >= 78 && (isDipGreenHammer || isFreshVolBreak || category === 'SEKTOR_DOMINO' || category === 'HABER_KATALIZOR') && changePct < 9.7 && quantContext?.rawSignal !== 'SAT'
+      : score >= 80 && (
           isDipGreenHammer ||
-          (changePct >= 1.2 && changePct <= 4.5 && squeezeStatus === 'Daralma / Yay Eşiğinde' && rvol >= 1.35) ||
+          isFreshVolBreak ||
           category === 'SEKTOR_DOMINO' ||
           category === 'HABER_KATALIZOR' ||
           isNearCeilingClose
-        ) && (quantContext?.rawSignal !== 'SAT' || isDipReversal || isMomentumLeader || category === 'HABER_KATALIZOR' || category === 'SEKTOR_DOMINO')
+        ) && (quantContext?.rawSignal !== 'SAT' || isDipReversal || isFreshVolBreak || category === 'HABER_KATALIZOR' || category === 'SEKTOR_DOMINO')
   );
 
   const isHighProbability = score >= 82 && isCandidate;

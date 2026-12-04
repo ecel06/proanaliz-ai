@@ -1387,20 +1387,29 @@ function evaluateCandlesBreakoutFeatures(candles, liveStock) {
   const perf3D = prev3Close > 0 ? Number((((close - prev3Close) / prev3Close) * 100).toFixed(2)) : null;
   const perf5D = prev5Close > 0 ? Number((((close - prev5Close) / prev5Close) * 100).toFixed(2)) : null;
 
+  const prev1Close = candles[idx - 1]?.close || 0;
+  const prev5FromPrev = candles[idx - 6]?.close || candles[idx - 5]?.close || 0;
+  const priorRunupPct = prev1Close > 0 && prev5FromPrev > 0
+    ? Number((((prev1Close - prev5FromPrev) / prev5FromPrev) * 100).toFixed(2))
+    : 0;
+
+  // 75G BIST testinde -10% düşüş yakalamak ortalama negatif (-%1.30) çıktığı için sadece hacimli taze kırılımda dip dönüşü tut
   const isDipReversalHammer = Boolean(
-    ((perf3D !== null && perf3D <= -8) || (perf5D !== null && perf5D <= -10)) &&
-    rsi <= 40 &&
+    perf5D !== null &&
+    perf5D <= -10 &&
+    rsi <= 35 &&
     isGreen &&
-    closePos >= 0.60 &&
-    chg >= -1.2 &&
-    rvol >= 0.75
+    closePos >= 0.78 &&
+    rvol >= 2.0 &&
+    chg >= 2.0 &&
+    chg <= 6.5
   );
 
-  // True Flag / Pennant breakout: pole >= 8% in prior 9 bars, tight consolidation <= 55% retrace, volume >= 1.35x breakout
+  // True Flag / Pennant breakout: pole >= 8% in prior 9 bars, tight consolidation <= 55% retrace, un-chased fresh RVol >= 1.8x breakout
   let isTrueFlagBreakout = false;
   let poleGainPct = 0;
   let consHigh = null;
-  if (chg >= 1.5 && chg <= 8.8 && rvol >= 1.35 && closePos >= 0.65 && idx >= 15) {
+  if (chg >= 2.0 && chg <= 6.5 && rvol >= 1.8 && closePos >= 0.75 && rsi <= 64 && priorRunupPct <= 5.0 && idx >= 15) {
     let poleHigh = 0;
     let poleIdx = idx - 3;
     for (let k = idx - 9; k <= idx - 2; k++) {
@@ -1428,10 +1437,10 @@ function evaluateCandlesBreakoutFeatures(candles, liveStock) {
     }
   }
 
-  // True Descending Trendline breakout: lower highs broken upward with RVol >= 1.4x
+  // True Descending Trendline breakout: lower highs broken upward with fresh RVol >= 1.8x (un-chased)
   let isTrueDescBreakout = false;
   let descResistance = null;
-  if (chg >= 1.5 && chg <= 8.8 && rvol >= 1.4 && closePos >= 0.65 && idx >= 21) {
+  if (chg >= 2.0 && chg <= 6.5 && rvol >= 1.8 && closePos >= 0.75 && rsi <= 64 && priorRunupPct <= 5.0 && idx >= 21) {
     const startIdx = Math.max(0, idx - 22);
     const midIdx = Math.max(startIdx + 2, idx - 9);
     let p1Idx = startIdx, p1Val = 0;
@@ -2863,111 +2872,76 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
   const targetCeiling = prev.close * 1.1;
   const tavanMargin = ((targetCeiling - bar.close) / (bar.close || 1)) * 100;
 
-  // --- A) Düşen Kırılımı / Flama / Dip Çekici ---
+  const prev5BeforePrev = candles[sIdx - 6]?.close || candles[sIdx - 5]?.close || 0;
+  const priorRunupPct = prev.close > 0 && prev5BeforePrev > 0
+    ? ((prev.close - prev5BeforePrev) / prev5BeforePrev) * 100
+    : 0;
+
+  // --- A) Düşen Kırılımı / Flama (75G & 14G Her İki Pencerede Pozitif Getirili S1 + Altın F1 Kuralı) ---
   let breakoutInfo = null;
-  const isDipHammer = Boolean(verified?.isDipReversalHammer);
-  if (isDipHammer && changePct >= -1.2 && rvol >= 0.75 && tavanMargin >= 1.0) {
-    const closeStrengthPct = Math.round(closePos * 100);
-    const isGoldenPick = closeStrengthPct >= 65 && changePct >= 0 && tavanMargin >= 3.0;
-    breakoutInfo = {
-      patternKey: 'DIP_KIRILIM',
-      patternLabel: 'Dip Kırılımı Çekici',
-      priorityScore: Math.round(110 + closeStrengthPct * 0.45 + (rvol >= 1.2 ? 20 : 0) + (isGoldenPick ? 25 : 0)),
-      isGoldenPick,
-    };
-  } else if (rvol >= 1.5) {
-    const isFlagSetup =
-      Boolean(verified?.isTrueFlagBreakout) ||
-      ((perf5D ?? 0) >= 6 && bbWidth <= 0.12 && brokeEmaResistance);
-    const isDescSetup =
-      Boolean(verified?.isTrueDescBreakout) ||
-      (brokeEmaResistance && isGreen && rsi >= 45 && rsi <= 68 && bbWidth <= 0.14);
-
-    if (
-      isFlagSetup &&
-      changePct >= 2.2 &&
-      changePct <= 8.8 &&
-      closePos >= 0.7 &&
-      rsi <= 72 &&
-      tavanMargin >= 1.2
-    ) {
-      const closeStrengthPct = Math.round(closePos * 100);
-      const isGoldenPick = rvol >= 1.75 && closeStrengthPct >= 78 && tavanMargin >= 2.5;
-      breakoutInfo = {
-        patternKey: 'FLAMA_BAYRAK',
-        patternLabel: 'Hacimli Flama / Bayrak',
-        priorityScore: Math.round(70 + rvol * 16 + closeStrengthPct * 0.4 + (isGoldenPick ? 25 : 0)),
-        isGoldenPick,
-      };
-    } else if (
-      isDescSetup &&
-      rvol >= 1.6 &&
-      changePct >= 2.5 &&
-      changePct <= 8.8 &&
-      closePos >= 0.72 &&
-      tavanMargin >= 1.2
-    ) {
-      const closeStrengthPct = Math.round(closePos * 100);
-      const isGoldenPick = rvol >= 1.9 && closeStrengthPct >= 80 && tavanMargin >= 2.5;
-      breakoutInfo = {
-        patternKey: 'DUSEN_KIRILIM',
-        patternLabel: 'Hacimli Düşen Kırılımı',
-        priorityScore: Math.round(68 + rvol * 16 + closeStrengthPct * 0.35 + (isGoldenPick ? 22 : 0)),
-        isGoldenPick,
-      };
-    }
-  }
-
-  // --- B) Yarının Tavan Adayı (Post-Close Model) ---
-  let tavanScore = 30;
-  if (closePos >= 0.85) tavanScore += 18;
-  else if (closePos >= 0.65) tavanScore += 8;
-  else if (closePos < 0.35 && changePct < 3) tavanScore -= 12;
-
-  const isTightSqueeze = bbWidth <= 0.085;
-  if (isTightSqueeze) tavanScore += 22;
-  else if (bb.upper && bar.close >= bb.upper * 0.99 && changePct >= 2.5) tavanScore += 18;
-
-  if (isDipHammer) tavanScore += 34;
-  else if (rsi <= 32 && isGreen) tavanScore += 26;
-
-  if (rvol >= 1.8) tavanScore += 24;
-  else if (rvol >= 1.35) tavanScore += 14;
-
-  const isMomentumLeader = Boolean(
-    changePct >= 5.5 &&
-    changePct < 9.7 &&
-    rvol >= 1.4 &&
+  const isFreshVolBreak = Boolean(
+    changePct >= 2.0 &&
+    changePct <= 6.5 &&
+    priorRunupPct <= 5.0 &&
+    rvol >= 1.8 &&
     closePos >= 0.75 &&
-    rsi < 76
+    rsi <= 64 &&
+    tavanMargin >= 1.5
+  );
+  const isEliteF1 = Boolean(
+    changePct >= 2.5 &&
+    changePct <= 6.2 &&
+    priorRunupPct <= 3.0 &&
+    rvol >= 2.0 &&
+    closePos >= 0.78 &&
+    rsi <= 64
   );
 
-  if (isMomentumLeader) {
-    tavanScore = Math.max(tavanScore + 34, 82);
-  } else if (changePct >= 1.2 && changePct <= 4.5 && isTightSqueeze && rvol >= 1.35) {
-    tavanScore = Math.max(tavanScore + 24, 78);
-  } else if (isDipHammer) {
-    tavanScore = Math.max(tavanScore + 26, 80);
-  } else if (changePct >= 6.5 && (closePos < 0.65 || rvol < 1.15)) {
+  if (isFreshVolBreak) {
+    const closeStrengthPct = Math.round(closePos * 100);
+    const isGoldenPick = isEliteF1;
+    breakoutInfo = {
+      patternKey: verified?.isTrueFlagBreakout ? 'FLAMA_BAYRAK' : 'DUSEN_KIRILIM',
+      patternLabel: verified?.isTrueFlagBreakout
+        ? 'Taze Hacimli Flama Kırılımı'
+        : rsi <= 40
+        ? 'Hacimli Dip Trend Kırılımı'
+        : 'Taze Hacimli Trend Kırılımı',
+      priorityScore: Math.round(120 + rvol * 16 + closeStrengthPct * 0.4 + (isGoldenPick ? 30 : 0)),
+      isGoldenPick,
+    };
+  }
+
+  // --- B) Yarının Tavan Adayı (Sadece 14G ve 75G Testinde Pozitif Getirili Taze Kırılım Adayları) ---
+  let tavanScore = 30;
+  if (closePos >= 0.85) tavanScore += 20;
+  else if (closePos >= 0.75) tavanScore += 14;
+  else if (closePos < 0.5) tavanScore -= 15;
+
+  if (isFreshVolBreak) tavanScore += 32;
+  if (isEliteF1) tavanScore += 8;
+
+  if (rvol >= 2.0) tavanScore += 24;
+  else if (rvol >= 1.8) tavanScore += 18;
+
+  if (isEliteF1) {
+    tavanScore = Math.max(tavanScore, 88);
+  } else if (isFreshVolBreak) {
+    tavanScore = Math.max(tavanScore, 82);
+  } else if (changePct >= 6.5) {
     tavanScore -= 30;
   }
 
   tavanScore = Math.max(0, Math.min(92, Math.round(tavanScore)));
-  const qualifiesTavan =
-    tavanScore >= 76 &&
-    (isMomentumLeader ||
-      isDipHammer ||
-      (changePct >= 1.2 && changePct <= 4.5 && isTightSqueeze && rvol >= 1.35));
+  const qualifiesTavan = tavanScore >= 80 && isFreshVolBreak;
 
   let tavanInfo = null;
   if (qualifiesTavan) {
-    if (isMomentumLeader) {
-      tavanInfo = { patternKey: 'TAVAN_MOMENTUM', patternLabel: 'Hacimli Momentum Adayı', tavanScore };
-    } else if (isDipHammer) {
-      tavanInfo = { patternKey: 'TAVAN_DIP', patternLabel: 'Dip Tepki Tavan Adayı', tavanScore };
-    } else {
-      tavanInfo = { patternKey: 'TAVAN_SIKISMA', patternLabel: 'Sıkışma Patlaması Adayı', tavanScore };
-    }
+    tavanInfo = {
+      patternKey: 'TAVAN_SIKISMA',
+      patternLabel: isEliteF1 ? 'Altın Taze Kırılım Tavan Adayı' : 'Taze Hacimli Kırılım Adayı',
+      tavanScore,
+    };
   }
 
   if (!breakoutInfo && !tavanInfo) return null;
