@@ -29,6 +29,7 @@ export interface EditorMatch {
   odds: number;
   confidence: number;
   reason?: string;
+  matchIsoDate?: string;
   status?: 'pending' | 'live' | 'won' | 'lost';
   homeScore?: number;
   awayScore?: number;
@@ -43,9 +44,11 @@ export interface EditorCoupon {
   confidence: number;
   totalOdds: number;
   isVipOnly: boolean;
-  status: 'pending' | 'won' | 'lost';
+  status: 'pending' | 'won' | 'lost' | 'archived';
   author: string;
   createdAt: number;
+  targetDate?: string;
+  dayBucket?: 'today' | 'yesterday' | 'older';
   systemSuggestion?: string;
   matches: EditorMatch[];
 }

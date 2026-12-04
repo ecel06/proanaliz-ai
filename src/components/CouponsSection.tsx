@@ -81,17 +81,25 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
 
   const filteredEditorCoupons = useMemo(() => {
     return editorCoupons.filter((c) => {
-      if ((c as { status?: string }).status === 'archived') return false;
-      const isPastCoupon = c.matches.some(
-        (m) => m.matchDate === 'Dün' || (c.createdAt && Date.now() - c.createdAt > 30 * 60 * 60 * 1000)
-      );
+      if (c.id === 'ed_cp_today') return false;
+      const isMatchPast = (m: EditorMatch) => {
+        const md = (m.matchDate || '').toLowerCase();
+        return md === 'dün' || (/^\d{1,2}\s+/.test(md) && md !== 'bugün' && md !== 'yarın');
+      };
+      const inferredBucket = c.dayBucket
+        ? c.dayBucket
+        : c.matches.some(isMatchPast)
+        ? 'yesterday'
+        : 'today';
+
       if (selectedDay === 'today') {
-        return !isPastCoupon;
+        if (c.status === 'archived') return false;
+        return inferredBucket === 'today' && !c.matches.some((m) => (m.matchDate || '').toLowerCase() === 'dün');
       }
       if (selectedDay === 'yesterday') {
-        return isPastCoupon;
+        return inferredBucket === 'yesterday';
       }
-      return true;
+      return inferredBucket === 'today' || inferredBucket === 'yesterday';
     });
   }, [editorCoupons, selectedDay]);
 

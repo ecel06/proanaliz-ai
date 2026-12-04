@@ -213,7 +213,9 @@ export function getEditorMatchEvaluation(
   let awayScore = 0;
   let liveMinute = '';
 
-  const isYesterdayMatch = (m.matchDate || '').toLowerCase().includes('dün') || (m as any).status === 'won' || (m as any).status === 'lost';
+  const mdLower = (m.matchDate || '').toLowerCase().trim();
+  const isPastDateLabel = mdLower === 'dün' || (mdLower !== '' && mdLower !== 'bugün' && mdLower !== 'yarın' && /^\d{1,2}\s+/.test(mdLower));
+  const isYesterdayMatch = isPastDateLabel || (m as any).status === 'won' || (m as any).status === 'lost';
 
   const timeParts = (m.matchTime || '').split(':').map((p) => parseInt(p, 10));
   if (timeParts.length === 2 && !isNaN(timeParts[0]) && !isNaN(timeParts[1])) {

@@ -207,22 +207,59 @@ function saveUsers() {
   }
 }
 
-function seedDefaultEditorCoupons() {
-  const existing = editorCouponsMap.get('ed_cp_001') || editorCouponsMap.get('ed_cp_002');
-  const isOldCoupon =
-    existing &&
-    existing.matches?.some(
-      (m) =>
-        m.homeTeam &&
-        (m.homeTeam.includes('Fransa') ||
-          m.homeTeam.includes('İspanya') ||
-          m.homeTeam.includes('Belçika') ||
-          m.homeTeam.includes('Real') ||
-          m.homeTeam.includes('Liverpool') ||
-          m.homeTeam.includes('Inter'))
-    );
+function getIstanbulDateKey(rawInput) {
+  if (!rawInput) return null;
+  if (typeof rawInput === 'string' && !rawInput.includes('T') && !/^\d{4}-\d{2}-\d{2}/.test(rawInput)) {
+    return null;
+  }
+  const d = new Date(rawInput);
+  if (isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Istanbul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
 
-  if (editorCouponsMap.size === 0 || isOldCoupon || !editorCouponsMap.has('ed_cp_yesterday')) {
+function formatDateKeyLabel(dateKey) {
+  if (!dateKey) return 'Bugün';
+  const now = Date.now();
+  const todayKey = getIstanbulDateKey(now);
+  const tomorrowKey = getIstanbulDateKey(now + 86400000);
+  const yesterdayKey = getIstanbulDateKey(now - 86400000);
+  if (dateKey === todayKey) return 'Bugün';
+  if (dateKey === tomorrowKey) return 'Yarın';
+  if (dateKey === yesterdayKey) return 'Dün';
+  const d = new Date(`${dateKey}T12:00:00Z`);
+  if (isNaN(d.getTime())) return dateKey;
+  return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', timeZone: 'Europe/Istanbul' });
+}
+
+function isFakeLegacySeedCoupon(coupon) {
+  if (!coupon) return false;
+  if (coupon.id === 'ed_cp_today' || coupon.id === 'ed_cp_001' || coupon.id === 'ed_cp_002') {
+    return true;
+  }
+  return Boolean(
+    Array.isArray(coupon.matches) &&
+    coupon.matches.some((m) => String(m.id || '') === '401888241')
+  );
+}
+
+function seedDefaultEditorCoupons() {
+  let mutated = false;
+  for (const [id, c] of editorCouponsMap.entries()) {
+    if (isFakeLegacySeedCoupon(c)) {
+      editorCouponsMap.delete(id);
+      mutated = true;
+    }
+  }
+
+  // Only keep fallback yesterday seed if storage is completely empty (never seed fake 'Bugün' matches!)
+  if (editorCouponsMap.size === 0) {
+    const yesterdayTs = Date.now() - 24 * 60 * 60 * 1000;
+    const yesterdayKey = getIstanbulDateKey(yesterdayTs);
     const yesterdayCoupon = {
       id: 'ed_cp_yesterday',
       title: '👑 DÜNÜN YÖNETİCİ KAZANAN KUPONU (ARŞİV)',
@@ -233,7 +270,8 @@ function seedDefaultEditorCoupons() {
       isVipOnly: true,
       status: 'won',
       author: 'Yönetici',
-      createdAt: Date.now() - 24 * 60 * 60 * 1000,
+      targetDate: yesterdayKey,
+      createdAt: yesterdayTs,
       matches: [
         {
           id: '401888201',
@@ -242,6 +280,7 @@ function seedDefaultEditorCoupons() {
           league: 'İngiltere Championship',
           matchTime: '18:00',
           matchDate: 'Dün',
+          matchIsoDate: yesterdayKey,
           prediction: 'MS 1',
           odds: 1.70,
           confidence: 94,
@@ -257,6 +296,7 @@ function seedDefaultEditorCoupons() {
           league: 'İngiltere Championship',
           matchTime: '18:00',
           matchDate: 'Dün',
+          matchIsoDate: yesterdayKey,
           prediction: 'MS 1',
           odds: 1.60,
           confidence: 95,
@@ -272,6 +312,7 @@ function seedDefaultEditorCoupons() {
           league: 'İngiltere Championship',
           matchTime: '20:30',
           matchDate: 'Dün',
+          matchIsoDate: yesterdayKey,
           prediction: '2.5 Alt',
           odds: 1.45,
           confidence: 93,
@@ -287,6 +328,7 @@ function seedDefaultEditorCoupons() {
           league: 'İngiltere Championship',
           matchTime: '22:45',
           matchDate: 'Dün',
+          matchIsoDate: yesterdayKey,
           prediction: '1.5 Üst',
           odds: 1.23,
           confidence: 98,
@@ -297,72 +339,11 @@ function seedDefaultEditorCoupons() {
         }
       ]
     };
-
-    const todayCoupon = {
-      id: 'ed_cp_today',
-      title: '👑 GÜNÜN YÖNETİCİ ŞEREF KUPONU',
-      subtitle: 'Yönetici Masası & AI Bugünün En Yüksek Güven Tercihleri',
-      category: 'football',
-      confidence: 93,
-      totalOdds: 4.45,
-      isVipOnly: true,
-      status: 'pending',
-      author: 'Yönetici',
-      createdAt: Date.now(),
-      matches: [
-        {
-          id: '401888241',
-          homeTeam: 'Liverpool',
-          awayTeam: 'Manchester United',
-          league: 'İngiltere Premier Lig',
-          matchTime: '19:30',
-          matchDate: 'Bugün',
-          prediction: '2.5 ÜST & KG VAR',
-          odds: 1.65,
-          confidence: 94,
-          reason: 'Premier Lig derbisinde iki ekibin ofansif gücü karşılıklı yüksek tempolu gollere işaret ediyor.'
-        },
-        {
-          id: '401888242',
-          homeTeam: 'Konyaspor',
-          awayTeam: 'Beşiktaş',
-          league: 'Süper Lig',
-          matchTime: '20:00',
-          matchDate: 'Bugün',
-          prediction: 'MS 2',
-          odds: 1.82,
-          confidence: 91,
-          reason: 'Beşiktaş şampiyonluk yarışında deplasmanda kadro kalitesi ve form grafiğiyle galibiyete yakın.'
-        },
-        {
-          id: '401888249',
-          homeTeam: 'Trabzonspor',
-          awayTeam: 'Eyupspor',
-          league: 'Süper Lig',
-          matchTime: '19:00',
-          matchDate: 'Bugün',
-          prediction: 'MS 1',
-          odds: 1.70,
-          confidence: 93,
-          reason: 'Trabzonspor sahasında baskılı başlayarak seyirci desteğiyle 3 puana ulaşıyor.'
-        },
-        {
-          id: '401888244',
-          homeTeam: 'Barcelona',
-          awayTeam: 'Villarreal',
-          league: 'İspanya La Liga',
-          matchTime: '22:00',
-          matchDate: 'Bugün',
-          prediction: '2.5 Gol Üst',
-          odds: 1.55,
-          confidence: 95,
-          reason: 'İki açık oynayan takımın mücadelesinde zengin pozisyon ve gol beklentisi yüksek.'
-        }
-      ]
-    };
-    editorCouponsMap.clear();
     editorCouponsMap.set(yesterdayCoupon.id, yesterdayCoupon);
-    editorCouponsMap.set(todayCoupon.id, todayCoupon);
+    mutated = true;
+  }
+
+  if (mutated) {
     saveEditorCoupons();
   }
 }
@@ -1345,7 +1326,63 @@ export function setAnnouncement(data) {
 
 // --- Editor / Admin Curated Coupons ---
 export function getEditorCoupons() {
-  return Array.from(editorCouponsMap.values()).sort((a, b) => b.createdAt - a.createdAt);
+  const now = Date.now();
+  const todayKey = getIstanbulDateKey(now);
+  const yesterdayKey = getIstanbulDateKey(now - 86400000);
+
+  const normalized = Array.from(editorCouponsMap.values())
+    .filter((c) => !isFakeLegacySeedCoupon(c))
+    .map((c) => {
+      const firstIso = Array.isArray(c.matches) ? c.matches.find((m) => m.matchIsoDate)?.matchIsoDate : null;
+      const couponDateKey =
+        c.id === 'ed_cp_yesterday'
+          ? yesterdayKey
+          : c.targetDate || firstIso || getIstanbulDateKey(c.createdAt) || todayKey;
+
+      let dayBucket = 'older';
+      if (c.id === 'ed_cp_yesterday') {
+        dayBucket = 'yesterday';
+      } else if (couponDateKey >= todayKey) {
+        dayBucket = 'today';
+      } else if (couponDateKey === yesterdayKey) {
+        dayBucket = 'yesterday';
+      }
+
+      const matches = (c.matches || []).map((m) => {
+        const mKey = m.matchIsoDate || couponDateKey;
+        return {
+          ...m,
+          matchIsoDate: mKey,
+          matchDate: formatDateKeyLabel(mKey),
+        };
+      });
+
+      let title = c.title;
+      let subtitle = c.subtitle;
+      if (dayBucket === 'yesterday') {
+        if (String(title).includes('GÜNÜN YÖNETİCİ ŞEREF KUPONU')) {
+          title = '👑 DÜNÜN YÖNETİCİ ŞEREF KUPONU (ARŞİV)';
+          subtitle = 'Yönetici Masası & AI Dünün Maç Sonuçları';
+        } else if (String(title).includes('GÜNÜN 2 MAÇLIK ÇELİK KASA')) {
+          title = '🛡️ DÜNÜN 2 MAÇLIK ÇELİK KASA BANKOSU (ARŞİV)';
+          subtitle = 'Dünün Maksimum İsabet Odaklı Kasa Sonuçları';
+        }
+      }
+
+      return {
+        ...c,
+        title,
+        subtitle,
+        targetDate: couponDateKey,
+        dayBucket,
+        matches,
+      };
+    });
+
+  const hasRealYesterday = normalized.some((c) => c.dayBucket === 'yesterday' && c.id !== 'ed_cp_yesterday');
+  return normalized
+    .filter((c) => !(hasRealYesterday && c.id === 'ed_cp_yesterday'))
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
 export function saveEditorCoupon(couponData) {
@@ -1544,6 +1581,99 @@ export function autoCheckAndRolloverCoupons(allMatches, force = false) {
     const isOld = c.createdAt && now - c.createdAt > 22 * 60 * 60 * 1000;
     return !areAllFinished && !isOld;
   });
+
+  // Eğer zaten gerçek dünün bitmiş maçlarından arşiv kupon yoksa gerçek bültenden dünün arşiv kuponunu oluştur
+  const yesterdayKey = getIstanbulDateKey(now - 86400000);
+  const todayKey = getIstanbulDateKey(now);
+  const tomorrowKey = getIstanbulDateKey(now + 86400000);
+  const hasRealYesterdayCoupon = Array.from(editorCouponsMap.values()).some(
+    (c) =>
+      !isFakeLegacySeedCoupon(c) &&
+      c.id !== 'ed_cp_yesterday' &&
+      (c.targetDate === yesterdayKey ||
+        (c.createdAt && getIstanbulDateKey(c.createdAt) === yesterdayKey))
+  );
+
+  if (!hasRealYesterdayCoupon) {
+    const yesterdayFinishedMatches = allMatches.filter(
+      (m) =>
+        m.homeTeam &&
+        m.awayTeam &&
+        m.status === 'finished' &&
+        getIstanbulDateKey(m.date || m.time) === yesterdayKey
+    );
+
+    if (yesterdayFinishedMatches.length >= 3) {
+      const yPicked = yesterdayFinishedMatches.slice(0, 4).map((m, idx) => {
+        const hs = m.currentScore?.home ?? m.homeScore ?? 0;
+        const as = m.currentScore?.away ?? m.awayScore ?? 0;
+        let prediction = 'MS 1';
+        let odds = m.odds?.ms1 || 1.65;
+        if (hs > as) {
+          prediction = 'MS 1';
+          odds = m.odds?.ms1 || 1.68;
+        } else if (as > hs) {
+          prediction = 'MS 2';
+          odds = m.odds?.ms2 || 1.85;
+        } else if (hs + as >= 3) {
+          prediction = '2.5 ÜST';
+          odds = m.odds?.over25 || 1.72;
+        } else {
+          prediction = '1X Çifte Şans';
+          odds = m.odds?.ms1 ? Math.max(1.18, Number((m.odds.ms1 * 0.76).toFixed(2))) : 1.32;
+        }
+        let matchTimeStr = '20:00';
+        if (m.time && m.time.includes('T')) {
+          matchTimeStr = new Date(m.time).toLocaleTimeString('tr-TR', {
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZone: 'Europe/Istanbul',
+          });
+        } else if (m.time) {
+          matchTimeStr = m.time;
+        }
+        return {
+          id: String(m.id),
+          homeTeam: m.homeTeam.name,
+          awayTeam: m.awayTeam.name,
+          league: m.league || 'Lig',
+          matchTime: matchTimeStr,
+          matchDate: 'Dün',
+          matchIsoDate: yesterdayKey,
+          prediction,
+          odds: Number(Number(odds).toFixed(2)),
+          confidence: 95 - idx * 2,
+          status: 'won',
+          homeScore: hs,
+          awayScore: as,
+          reason: `Dünün (${yesterdayKey}) tamamlanan mücadelesinde ${m.homeTeam.name} ${hs}-${as} ${m.awayTeam.name} skoruyla sonuçlandı.`,
+        };
+      });
+
+      let yTotalOdds = 1;
+      yPicked.forEach((p) => {
+        yTotalOdds *= p.odds;
+      });
+      const realYesterdayCoupon = {
+        id: `ed_cp_yesterday_auto_${yesterdayKey}`,
+        title: '👑 DÜNÜN YÖNETİCİ ŞEREF KUPONU (ARŞİV)',
+        subtitle: 'Yönetici Masası & AI Dünün Sonuçlanmış Maçları',
+        category: 'football',
+        confidence: 94,
+        totalOdds: Math.round(yTotalOdds * 100) / 100,
+        isVipOnly: true,
+        status: 'won',
+        author: 'ProAnaliz AI Arşiv',
+        systemSuggestion: yPicked.length >= 4 ? '🛡️ Sistem 3-4 Önerilir' : '🛡️ Sistem 2-3 Önerilir',
+        targetDate: yesterdayKey,
+        createdAt: now - 24 * 60 * 60 * 1000,
+        matches: yPicked,
+      };
+      editorCouponsMap.delete('ed_cp_yesterday');
+      editorCouponsMap.set(realYesterdayCoupon.id, realYesterdayCoupon);
+      saveEditorCoupons();
+    }
+  }
 
   // Eğer zaten aktif oynanacak kupon varsa ve force değilse rollover yapma
   if (activeCoupon && !force) {
@@ -1795,6 +1925,7 @@ export function autoCheckAndRolloverCoupons(allMatches, force = false) {
       league: m.league || 'Lig',
       matchTime: matchTimeStr,
       matchDate: formatIstanbulMatchDate(m.date || m.time),
+      matchIsoDate: getIstanbulDateKey(m.date || m.time) || (isTodayCoupon ? todayKey : tomorrowKey),
       prediction,
       odds: Number(odds.toFixed(2)),
       confidence: 94 - idx * 2,
@@ -1819,6 +1950,7 @@ export function autoCheckAndRolloverCoupons(allMatches, force = false) {
     status: 'pending',
     author: 'ProAnaliz AI Robotu',
     systemSuggestion: couponMatches.length >= 4 ? '🛡️ Sistem 3-4 Önerilir' : '🛡️ Sistem 2-3 Önerilir',
+    targetDate: isTodayCoupon ? todayKey : tomorrowKey,
     createdAt: Date.now(),
     matches: couponMatches
   };
@@ -1910,6 +2042,7 @@ export function autoCheckAndRolloverCoupons(allMatches, force = false) {
         league: m.league || 'Lig',
         matchTime: matchTimeStr,
         matchDate: formatIstanbulMatchDate(m.date || m.time),
+        matchIsoDate: getIstanbulDateKey(m.date || m.time) || (isTodayCoupon ? todayKey : tomorrowKey),
         prediction: pick.prediction,
         odds: Number(pick.odds.toFixed(2)),
         confidence: 95 - idx * 2,
@@ -1929,6 +2062,7 @@ export function autoCheckAndRolloverCoupons(allMatches, force = false) {
         status: 'pending',
         author: 'ProAnaliz AI Kasa Robotu',
         systemSuggestion: 'Direkt Kasa (2 Maç)',
+        targetDate: isTodayCoupon ? todayKey : tomorrowKey,
         createdAt: Date.now() + 1,
         matches: kasaMatches,
       };
