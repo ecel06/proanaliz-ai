@@ -8,6 +8,7 @@ import { getMatchLiveState } from './liveMatchHelper';
 import { resolveMarketOdd } from './oddsHelper';
 
 export type PickStatus = 'upcoming' | 'live' | 'won' | 'lost';
+export type LiveTendency = 'winning' | 'losing';
 export type CouponStatus = 'won' | 'lost' | 'pending';
 export type CouponDayFilter = 'today' | 'yesterday' | 'all';
 
@@ -28,6 +29,7 @@ export interface CouponMatchItem {
   // Dynamic Live / Finished Outcome
   matchStatus: 'upcoming' | 'live' | 'finished';
   pickStatus: PickStatus;
+  liveTendency?: LiveTendency;
   currentScore: { home: number; away: number };
   liveMinute?: string;
 }
@@ -66,6 +68,7 @@ export function evaluatePickStatus(
 ): {
   matchStatus: 'upcoming' | 'live' | 'finished';
   pickStatus: PickStatus;
+  liveTendency?: LiveTendency;
   score: { home: number; away: number; htHome?: number; htAway?: number };
   liveMinute?: string;
 } {
@@ -83,6 +86,7 @@ export function evaluatePickStatus(
   }
 
   let pickStatus: PickStatus = 'upcoming';
+  let liveTendency: LiveTendency | undefined;
 
   if (isUpcoming) {
     pickStatus = 'upcoming';
@@ -93,6 +97,7 @@ export function evaluatePickStatus(
           pickStatus = home > away ? 'won' : 'lost';
         } else {
           pickStatus = 'live';
+          liveTendency = home > away ? 'winning' : 'losing';
         }
         break;
 
@@ -101,6 +106,7 @@ export function evaluatePickStatus(
           pickStatus = away > home ? 'won' : 'lost';
         } else {
           pickStatus = 'live';
+          liveTendency = away > home ? 'winning' : 'losing';
         }
         break;
 
@@ -109,6 +115,7 @@ export function evaluatePickStatus(
           pickStatus = home === away ? 'won' : 'lost';
         } else {
           pickStatus = 'live';
+          liveTendency = home === away ? 'winning' : 'losing';
         }
         break;
 
@@ -120,6 +127,7 @@ export function evaluatePickStatus(
           pickStatus = 'lost';
         } else {
           pickStatus = 'live';
+          liveTendency = 'losing';
         }
         break;
 
@@ -130,6 +138,7 @@ export function evaluatePickStatus(
           pickStatus = 'lost';
         } else {
           pickStatus = 'live';
+          liveTendency = 'losing';
         }
         break;
 
@@ -140,6 +149,7 @@ export function evaluatePickStatus(
           pickStatus = 'won';
         } else {
           pickStatus = 'live';
+          liveTendency = 'winning';
         }
         break;
 
@@ -150,6 +160,7 @@ export function evaluatePickStatus(
           pickStatus = 'lost';
         } else {
           pickStatus = 'live';
+          liveTendency = 'losing';
         }
         break;
 
@@ -160,6 +171,7 @@ export function evaluatePickStatus(
           pickStatus = 'won';
         } else {
           pickStatus = 'live';
+          liveTendency = 'winning';
         }
         break;
 
@@ -170,6 +182,7 @@ export function evaluatePickStatus(
           pickStatus = 'won';
         } else {
           pickStatus = 'live';
+          liveTendency = 'winning';
         }
         break;
 
@@ -180,6 +193,7 @@ export function evaluatePickStatus(
           pickStatus = 'lost';
         } else {
           pickStatus = 'live';
+          liveTendency = 'losing';
         }
         break;
 
@@ -190,6 +204,12 @@ export function evaluatePickStatus(
           pickStatus = htDraw && ftHomeWin ? 'won' : 'lost';
         } else {
           pickStatus = 'live';
+          if (displayScore.htHome !== undefined && displayScore.htAway !== undefined) {
+            liveTendency =
+              displayScore.htHome === displayScore.htAway && home > away ? 'winning' : 'losing';
+          } else {
+            liveTendency = home === away ? 'winning' : 'losing';
+          }
         }
         break;
 
@@ -198,6 +218,7 @@ export function evaluatePickStatus(
           pickStatus = home >= away ? 'won' : 'lost';
         } else {
           pickStatus = 'live';
+          liveTendency = home >= away ? 'winning' : 'losing';
         }
         break;
 
@@ -206,6 +227,7 @@ export function evaluatePickStatus(
           pickStatus = away >= home ? 'won' : 'lost';
         } else {
           pickStatus = 'live';
+          liveTendency = away >= home ? 'winning' : 'losing';
         }
         break;
 
@@ -214,17 +236,24 @@ export function evaluatePickStatus(
           pickStatus = home !== away ? 'won' : 'lost';
         } else {
           pickStatus = 'live';
+          liveTendency = home !== away ? 'winning' : 'losing';
         }
         break;
 
       default:
-        pickStatus = isFinished ? (home > away ? 'won' : 'lost') : 'live';
+        if (isFinished) {
+          pickStatus = home > away ? 'won' : 'lost';
+        } else {
+          pickStatus = 'live';
+          liveTendency = home > away ? 'winning' : 'losing';
+        }
     }
   }
 
   return {
     matchStatus,
     pickStatus,
+    liveTendency,
     score: displayScore,
     liveMinute
   };
@@ -415,6 +444,7 @@ function finalizeCoupon(
       reasoning: raw.reasoning,
       matchStatus: outcome.matchStatus,
       pickStatus: outcome.pickStatus,
+      liveTendency: outcome.liveTendency,
       currentScore: { home: outcome.score.home, away: outcome.score.away },
       liveMinute: outcome.liveMinute
     };

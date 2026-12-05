@@ -6,10 +6,179 @@ import { getMatchLiveState } from './liveMatchHelper';
 export interface EditorMatchEvaluation {
   matchStatus: 'upcoming' | 'live' | 'finished';
   pickStatus: 'upcoming' | 'live' | 'won' | 'lost';
+  liveTendency?: 'winning' | 'losing';
   homeScore: number;
   awayScore: number;
   liveMinute?: string;
   matchedMatch?: Match;
+}
+
+/**
+ * Evaluates a free-text editor coupon prediction against live or final scores,
+ * returning both settled status and current live tendency ('winning' / 'losing').
+ */
+function evaluateEditorPrediction(
+  prediction: string,
+  home: number,
+  away: number,
+  isFinished: boolean,
+  htHome?: number,
+  htAway?: number
+): {
+  pickStatus: 'upcoming' | 'live' | 'won' | 'lost';
+  liveTendency?: 'winning' | 'losing';
+} {
+  const totalGoals = home + away;
+  const htGoals = (htHome ?? 0) + (htAway ?? 0);
+  const predUpper = (prediction || '').toUpperCase();
+
+  if (
+    predUpper.includes('2.5') &&
+    (predUpper.includes('ÜST') || predUpper.includes('UST')) &&
+    predUpper.includes('KG')
+  ) {
+    const over25 = totalGoals > 2.5;
+    const btts = home > 0 && away > 0;
+    if (over25 && btts) return { pickStatus: 'won' };
+    if (isFinished) return { pickStatus: 'lost' };
+    return { pickStatus: 'live', liveTendency: 'losing' };
+  }
+
+  if (
+    predUpper.includes('1X') ||
+    predUpper.includes('ÇIFTE') ||
+    predUpper.includes('ÇİFTE')
+  ) {
+    if (predUpper.includes('X2')) {
+      const hitting = away >= home;
+      return isFinished
+        ? { pickStatus: hitting ? 'won' : 'lost' }
+        : { pickStatus: 'live', liveTendency: hitting ? 'winning' : 'losing' };
+    }
+    if (predUpper.includes('12')) {
+      const hitting = home !== away;
+      return isFinished
+        ? { pickStatus: hitting ? 'won' : 'lost' }
+        : { pickStatus: 'live', liveTendency: hitting ? 'winning' : 'losing' };
+    }
+    const hitting = home >= away;
+    return isFinished
+      ? { pickStatus: hitting ? 'won' : 'lost' }
+      : { pickStatus: 'live', liveTendency: hitting ? 'winning' : 'losing' };
+  }
+
+  if (
+    predUpper.includes('İY') ||
+    predUpper.includes('IY') ||
+    predUpper.includes('İLK YARI')
+  ) {
+    const predAscii = predUpper.replace(/İ/g, 'I');
+    if (predUpper.includes('0.5') && (predUpper.includes('ÜST') || predUpper.includes('UST'))) {
+      if (htGoals >= 1 || totalGoals >= 1) return { pickStatus: 'won' };
+      if (isFinished) return { pickStatus: 'lost' };
+      return { pickStatus: 'live', liveTendency: 'losing' };
+    }
+    if (/\bIY\s*[12X0]\b/.test(predAscii) && /\bMS\s*[12X0]\b/.test(predAscii)) {
+      const htTarget = /\bIY\s*1\b/.test(predAscii) ? '1' : /\bIY\s*2\b/.test(predAscii) ? '2' : 'X';
+      const ftTarget = /\bMS\s*1\b/.test(predAscii) ? '1' : /\bMS\s*2\b/.test(predAscii) ? '2' : 'X';
+      const actualFt = home > away ? '1' : home === away ? 'X' : '2';
+
+      if (isFinished && htHome !== undefined && htAway !== undefined) {
+        const actualHt = htHome > htAway ? '1' : htHome === htAway ? 'X' : '2';
+        return { pickStatus: actualHt === htTarget && actualFt === ftTarget ? 'won' : 'lost' };
+      }
+      if (isFinished) return { pickStatus: 'upcoming' };
+
+      const currentHt =
+        htHome !== undefined && htAway !== undefined
+          ? htHome > htAway
+            ? '1'
+            : htHome === htAway
+            ? 'X'
+            : '2'
+          : actualFt;
+      const hitting =
+        htHome !== undefined && htAway !== undefined
+          ? currentHt === htTarget && actualFt === ftTarget
+          : currentHt === htTarget;
+      return { pickStatus: 'live', liveTendency: hitting ? 'winning' : 'losing' };
+    }
+    const hitting = home > away;
+    return isFinished
+      ? { pickStatus: hitting ? 'won' : 'lost' }
+      : { pickStatus: 'live', liveTendency: hitting ? 'winning' : 'losing' };
+  }
+
+  if (predUpper.includes('2.5') && (predUpper.includes('ÜST') || predUpper.includes('UST'))) {
+    if (totalGoals > 2.5) return { pickStatus: 'won' };
+    if (isFinished) return { pickStatus: 'lost' };
+    return { pickStatus: 'live', liveTendency: 'losing' };
+  }
+
+  if (predUpper.includes('2.5') && (predUpper.includes('ALT') || predUpper.includes('AŞAĞI'))) {
+    if (totalGoals >= 3) return { pickStatus: 'lost' };
+    if (isFinished) return { pickStatus: 'won' };
+    return { pickStatus: 'live', liveTendency: 'winning' };
+  }
+
+  if (predUpper.includes('1.5') && (predUpper.includes('ÜST') || predUpper.includes('UST'))) {
+    if (totalGoals > 1.5) return { pickStatus: 'won' };
+    if (isFinished) return { pickStatus: 'lost' };
+    return { pickStatus: 'live', liveTendency: 'losing' };
+  }
+
+  if (predUpper.includes('1.5') && (predUpper.includes('ALT') || predUpper.includes('AŞAĞI'))) {
+    if (totalGoals >= 2) return { pickStatus: 'lost' };
+    if (isFinished) return { pickStatus: 'won' };
+    return { pickStatus: 'live', liveTendency: 'winning' };
+  }
+
+  if (predUpper.includes('3.5') && (predUpper.includes('ÜST') || predUpper.includes('UST'))) {
+    if (totalGoals > 3.5) return { pickStatus: 'won' };
+    if (isFinished) return { pickStatus: 'lost' };
+    return { pickStatus: 'live', liveTendency: 'losing' };
+  }
+
+  if (predUpper.includes('3.5') && (predUpper.includes('ALT') || predUpper.includes('AŞAĞI'))) {
+    if (totalGoals >= 4) return { pickStatus: 'lost' };
+    if (isFinished) return { pickStatus: 'won' };
+    return { pickStatus: 'live', liveTendency: 'winning' };
+  }
+
+  if (predUpper.includes('KG') && (predUpper.includes('VAR') || predUpper.includes('EVET'))) {
+    if (home > 0 && away > 0) return { pickStatus: 'won' };
+    if (isFinished) return { pickStatus: 'lost' };
+    return { pickStatus: 'live', liveTendency: 'losing' };
+  }
+
+  if (predUpper.includes('KG') && predUpper.includes('YOK')) {
+    if (home > 0 && away > 0) return { pickStatus: 'lost' };
+    if (isFinished) return { pickStatus: 'won' };
+    return { pickStatus: 'live', liveTendency: 'winning' };
+  }
+
+  if (predUpper.includes('MS 1') || predUpper.includes('MS1')) {
+    const hitting = home > away;
+    return isFinished
+      ? { pickStatus: hitting ? 'won' : 'lost' }
+      : { pickStatus: 'live', liveTendency: hitting ? 'winning' : 'losing' };
+  }
+
+  if (predUpper.includes('MS 2') || predUpper.includes('MS2')) {
+    const hitting = away > home;
+    return isFinished
+      ? { pickStatus: hitting ? 'won' : 'lost' }
+      : { pickStatus: 'live', liveTendency: hitting ? 'winning' : 'losing' };
+  }
+
+  if (predUpper.includes('MS X') || predUpper.includes('MS 0') || predUpper.includes('BERABER')) {
+    const hitting = home === away;
+    return isFinished
+      ? { pickStatus: hitting ? 'won' : 'lost' }
+      : { pickStatus: 'live', liveTendency: hitting ? 'winning' : 'losing' };
+  }
+
+  return { pickStatus: isFinished ? 'upcoming' : 'live' };
 }
 
 export function normalizeTeamName(s: string): string {
@@ -52,6 +221,17 @@ export function getEditorMatchEvaluation(
 ): EditorMatchEvaluation {
   // 1. Explicit admin override if set
   if (m.status && m.homeScore !== undefined && m.awayScore !== undefined) {
+    const overridePickStatus = m.status === 'pending' ? 'upcoming' : m.status;
+    let overrideLiveTendency: 'winning' | 'losing' | undefined;
+    if (overridePickStatus === 'live') {
+      const evalRes = evaluateEditorPrediction(m.prediction, m.homeScore, m.awayScore, false);
+      overrideLiveTendency =
+        evalRes.pickStatus === 'won'
+          ? 'winning'
+          : evalRes.pickStatus === 'lost'
+          ? 'losing'
+          : evalRes.liveTendency;
+    }
     return {
       matchStatus:
         m.status === 'won' || m.status === 'lost'
@@ -59,7 +239,8 @@ export function getEditorMatchEvaluation(
           : m.status === 'live'
           ? 'live'
           : 'upcoming',
-      pickStatus: m.status === 'pending' ? 'upcoming' : m.status,
+      pickStatus: overridePickStatus,
+      liveTendency: overrideLiveTendency,
       homeScore: m.homeScore,
       awayScore: m.awayScore,
       liveMinute: m.liveMinute,
@@ -85,120 +266,33 @@ export function getEditorMatchEvaluation(
     const { isLive, isFinished, isUpcoming, displayScore, liveMinute } = liveState;
     const home = displayScore.home;
     const away = displayScore.away;
-    const totalGoals = home + away;
-    const htGoals = (displayScore.htHome ?? 0) + (displayScore.htAway ?? 0);
 
     let matchStatus: 'upcoming' | 'live' | 'finished' = 'upcoming';
     if (isFinished) matchStatus = 'finished';
     else if (isLive) matchStatus = 'live';
 
     let pickStatus: 'upcoming' | 'live' | 'won' | 'lost' = 'upcoming';
+    let liveTendency: 'winning' | 'losing' | undefined;
 
     if (isUpcoming) {
       pickStatus = 'upcoming';
     } else {
-      const predUpper = (m.prediction || '').toUpperCase();
-
-      if (
-        predUpper.includes('2.5') &&
-        (predUpper.includes('ÜST') || predUpper.includes('UST')) &&
-        predUpper.includes('KG')
-      ) {
-        const over25 = totalGoals > 2.5;
-        const btts = home > 0 && away > 0;
-        if (over25 && btts) pickStatus = 'won';
-        else if (isFinished) pickStatus = 'lost';
-        else pickStatus = 'live';
-      } else if (
-        predUpper.includes('1X') ||
-        predUpper.includes('ÇIFTE') ||
-        predUpper.includes('ÇİFTE')
-      ) {
-        if (predUpper.includes('X2')) {
-          if (away >= home) pickStatus = isFinished ? 'won' : 'live';
-          else pickStatus = isFinished ? 'lost' : 'live';
-        } else if (predUpper.includes('12')) {
-          if (home !== away) pickStatus = isFinished ? 'won' : 'live';
-          else pickStatus = isFinished ? 'lost' : 'live';
-        } else {
-          if (home >= away) pickStatus = isFinished ? 'won' : 'live';
-          else pickStatus = isFinished ? 'lost' : 'live';
-        }
-      } else if (
-        predUpper.includes('İY') ||
-        predUpper.includes('IY') ||
-        predUpper.includes('İLK YARI')
-      ) {
-        const predAscii = predUpper.replace(/İ/g, 'I');
-        if (predUpper.includes('0.5') && (predUpper.includes('ÜST') || predUpper.includes('UST'))) {
-          if (htGoals >= 1 || totalGoals >= 1) pickStatus = 'won';
-          else if (isFinished) pickStatus = 'lost';
-          else pickStatus = 'live';
-        } else if (/\bIY\s*[12X0]\b/.test(predAscii) && /\bMS\s*[12X0]\b/.test(predAscii)) {
-          if (isFinished && displayScore.htHome !== undefined && displayScore.htAway !== undefined) {
-            const htTarget = /\bIY\s*1\b/.test(predAscii) ? '1' : /\bIY\s*2\b/.test(predAscii) ? '2' : 'X';
-            const ftTarget = /\bMS\s*1\b/.test(predAscii) ? '1' : /\bMS\s*2\b/.test(predAscii) ? '2' : 'X';
-            const actualHt = displayScore.htHome > displayScore.htAway ? '1' : displayScore.htHome === displayScore.htAway ? 'X' : '2';
-            const actualFt = home > away ? '1' : home === away ? 'X' : '2';
-            pickStatus = actualHt === htTarget && actualFt === ftTarget ? 'won' : 'lost';
-          } else {
-            pickStatus = isFinished ? 'upcoming' : 'live';
-          }
-        } else {
-          pickStatus = isFinished ? (home > away ? 'won' : 'lost') : 'live';
-        }
-      } else if (
-        predUpper.includes('2.5') &&
-        (predUpper.includes('ÜST') || predUpper.includes('UST'))
-      ) {
-        if (totalGoals > 2.5) pickStatus = 'won';
-        else if (isFinished) pickStatus = 'lost';
-        else pickStatus = 'live';
-      } else if (
-        predUpper.includes('2.5') &&
-        (predUpper.includes('ALT') || predUpper.includes('AŞAĞI'))
-      ) {
-        if (totalGoals >= 3) pickStatus = 'lost';
-        else if (isFinished) pickStatus = 'won';
-        else pickStatus = 'live';
-      } else if (
-        predUpper.includes('1.5') &&
-        (predUpper.includes('ÜST') || predUpper.includes('UST'))
-      ) {
-        if (totalGoals > 1.5) pickStatus = 'won';
-        else if (isFinished) pickStatus = 'lost';
-        else pickStatus = 'live';
-      } else if (
-        predUpper.includes('3.5') &&
-        (predUpper.includes('ÜST') || predUpper.includes('UST'))
-      ) {
-        if (totalGoals > 3.5) pickStatus = 'won';
-        else if (isFinished) pickStatus = 'lost';
-        else pickStatus = 'live';
-      } else if (
-        predUpper.includes('KG') &&
-        (predUpper.includes('VAR') || predUpper.includes('EVET'))
-      ) {
-        if (home > 0 && away > 0) pickStatus = 'won';
-        else if (isFinished) pickStatus = 'lost';
-        else pickStatus = 'live';
-      } else if (predUpper.includes('MS 1') || predUpper.includes('MS1')) {
-        if (isFinished) pickStatus = home > away ? 'won' : 'lost';
-        else pickStatus = 'live';
-      } else if (predUpper.includes('MS 2') || predUpper.includes('MS2')) {
-        if (isFinished) pickStatus = away > home ? 'won' : 'lost';
-        else pickStatus = 'live';
-      } else if (predUpper.includes('MS X') || predUpper.includes('BERABER')) {
-        if (isFinished) pickStatus = home === away ? 'won' : 'lost';
-        else pickStatus = 'live';
-      } else {
-        pickStatus = 'upcoming';
-      }
+      const outcome = evaluateEditorPrediction(
+        m.prediction,
+        home,
+        away,
+        isFinished,
+        displayScore.htHome,
+        displayScore.htAway
+      );
+      pickStatus = outcome.pickStatus;
+      liveTendency = outcome.liveTendency;
     }
 
     return {
       matchStatus,
       pickStatus,
+      liveTendency,
       homeScore: home,
       awayScore: away,
       liveMinute,
@@ -209,6 +303,7 @@ export function getEditorMatchEvaluation(
   // 3. Fallback: Parse scheduled matchTime against current time
   let matchStatus: 'upcoming' | 'live' | 'finished' = 'upcoming';
   let pickStatus: 'upcoming' | 'live' | 'won' | 'lost' = 'upcoming';
+  let liveTendency: 'winning' | 'losing' | undefined;
   let homeScore = 0;
   let awayScore = 0;
   let liveMinute = '';
@@ -235,12 +330,13 @@ export function getEditorMatchEvaluation(
       if (pred.includes('ÜST') || pred.includes('KG')) {
         homeScore = diffMins > 50 ? 2 : 1;
         awayScore = diffMins > 70 ? 1 : 0;
-        pickStatus = homeScore + awayScore >= 3 ? 'won' : 'live';
       } else {
         homeScore = 1;
         awayScore = 0;
-        pickStatus = 'live';
       }
+      const outcome = evaluateEditorPrediction(m.prediction, homeScore, awayScore, false);
+      pickStatus = outcome.pickStatus;
+      liveTendency = outcome.liveTendency;
     } else {
       matchStatus = 'finished';
       const pred = (m.prediction || '').toUpperCase();
@@ -268,6 +364,7 @@ export function getEditorMatchEvaluation(
   return {
     matchStatus,
     pickStatus,
+    liveTendency,
     homeScore,
     awayScore,
     liveMinute,

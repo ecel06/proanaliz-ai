@@ -9,6 +9,7 @@ import {
   CuratedCoupon,
   CouponMatchItem,
   CouponDayFilter,
+  LiveTendency,
   generateCuratedCoupons
 } from '../utils/couponEngine';
 import {
@@ -52,6 +53,107 @@ interface CouponsSectionProps {
   onAddCouponToBetslip?: (coupon: CuratedCoupon) => void;
   onShareCoupon?: (coupon: any) => void;
 }
+
+function getMatchVisualFlags(pickStatus: string, liveTendency?: LiveTendency) {
+  const isWon = pickStatus === 'won';
+  const isLost = pickStatus === 'lost';
+  const isLive = pickStatus === 'live';
+  const isGreen = isWon || (isLive && liveTendency === 'winning');
+  const isRed = isLost || (isLive && liveTendency === 'losing');
+  return { isWon, isLost, isLive, isGreen, isRed };
+}
+
+interface MatchStatusBadgeProps {
+  matchStatus: 'upcoming' | 'live' | 'finished';
+  pickStatus: string;
+  liveTendency?: LiveTendency;
+  homeScore: number;
+  awayScore: number;
+  liveMinute?: string;
+}
+
+const CouponMatchStatusBadge: React.FC<MatchStatusBadgeProps> = ({
+  matchStatus,
+  pickStatus,
+  liveTendency,
+  homeScore,
+  awayScore,
+  liveMinute
+}) => {
+  const isWon = pickStatus === 'won';
+  const isLost = pickStatus === 'lost';
+  const isLive = pickStatus === 'live';
+
+  return (
+    <div className="flex flex-col items-end text-right shrink-0">
+      {isWon && (
+        <>
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md bg-emerald-500/25 border border-emerald-400/60 text-emerald-300 font-black text-[11px] tracking-wide whitespace-nowrap shadow-sm">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>TUTTU</span>
+          </span>
+          <span className="text-[11px] font-mono font-black text-emerald-400 mt-1 whitespace-nowrap bg-emerald-950/80 border border-emerald-500/30 px-2 py-0.5 rounded-md shadow-inner">
+            {matchStatus === 'live' ? 'Skor' : 'MS'}: {homeScore} - {awayScore}
+          </span>
+        </>
+      )}
+
+      {isLost && (
+        <>
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md bg-rose-500/25 border border-rose-400/60 text-rose-300 font-black text-[11px] tracking-wide whitespace-nowrap shadow-sm">
+            <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            <span>YATTI</span>
+          </span>
+          <span className="text-[11px] font-mono font-black text-rose-400 mt-1 whitespace-nowrap bg-rose-950/80 border border-rose-500/30 px-2 py-0.5 rounded-md shadow-inner">
+            {matchStatus === 'live' ? 'Skor' : 'MS'}: {homeScore} - {awayScore}
+          </span>
+        </>
+      )}
+
+      {isLive && liveTendency === 'winning' && (
+        <>
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md bg-emerald-500/25 border border-emerald-400/60 text-emerald-300 font-black text-[11px] tracking-wide whitespace-nowrap shadow-sm">
+            <Radio className="w-3 h-3 text-emerald-400 shrink-0 animate-pulse" />
+            <span>TUTUYOR</span>
+          </span>
+          <span className="text-[11px] font-mono font-black text-emerald-400 mt-1 whitespace-nowrap bg-emerald-950/80 border border-emerald-500/30 px-2 py-0.5 rounded-md shadow-inner">
+            {liveMinute ? `${liveMinute} • ` : 'CANLI • '}Skor: {homeScore} - {awayScore}
+          </span>
+        </>
+      )}
+
+      {isLive && liveTendency === 'losing' && (
+        <>
+          <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md bg-rose-500/25 border border-rose-400/60 text-rose-300 font-black text-[11px] tracking-wide whitespace-nowrap shadow-sm">
+            <Radio className="w-3 h-3 text-rose-400 shrink-0 animate-pulse" />
+            <span>ŞUAN TUTMUYOR</span>
+          </span>
+          <span className="text-[11px] font-mono font-black text-rose-400 mt-1 whitespace-nowrap bg-rose-950/80 border border-rose-500/30 px-2 py-0.5 rounded-md shadow-inner">
+            {liveMinute ? `${liveMinute} • ` : 'CANLI • '}Skor: {homeScore} - {awayScore}
+          </span>
+        </>
+      )}
+
+      {isLive && !liveTendency && (
+        <>
+          <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/40 text-rose-300 font-extrabold text-[10px] whitespace-nowrap animate-pulse">
+            <Radio className="w-3 h-3 text-rose-400 shrink-0" />
+            <span>CANLI {liveMinute ? `• ${liveMinute}` : ''}</span>
+          </span>
+          <span className="text-[11px] font-mono font-black text-rose-400 mt-1 whitespace-nowrap bg-slate-900 border border-rose-500/30 px-2 py-0.5 rounded-md">
+            Skor: {homeScore} - {awayScore}
+          </span>
+        </>
+      )}
+
+      {!isWon && !isLost && !isLive && (
+        <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-slate-800/80 border border-slate-700 text-slate-300 font-bold text-[10px] whitespace-nowrap">
+          <span>Başlamadı</span>
+        </span>
+      )}
+    </div>
+  );
+};
 
 export const CouponsSection: React.FC<CouponsSectionProps> = ({
   coupons: initialCoupons,
@@ -139,7 +241,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
           : item.pickStatus === 'lost'
           ? ` [❌ YATTI - Skor: ${item.currentScore.home}-${item.currentScore.away}]`
           : item.pickStatus === 'live'
-          ? ` [🔴 CANLI ${item.liveMinute || ''} - Skor: ${item.currentScore.home}-${item.currentScore.away}]`
+          ? ` [${item.liveTendency === 'winning' ? '🟢 TUTUYOR' : item.liveTendency === 'losing' ? '🔴 ŞUAN TUTMUYOR' : '🔴 CANLI'} ${item.liveMinute || ''} - Skor: ${item.currentScore.home}-${item.currentScore.away}]`
           : ` [📅 ${item.matchTimeText}]`;
 
       text += `${idx + 1}. ⚽ ${item.homeTeamName} vs ${item.awayTeamName} (KOD: ${item.iddaaCode})${outcomeText}\n`;
@@ -383,10 +485,10 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
                 {/* Match Cards List */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                   {evaluatedMatches.map(({ match: m, evaluation: matchEval }, mIdx) => {
-                    const isMatchWon = matchEval.pickStatus === 'won';
-                    const isMatchLost = matchEval.pickStatus === 'lost';
-                    const isMatchLive = matchEval.pickStatus === 'live';
-                    const isMatchUpcoming = matchEval.pickStatus === 'upcoming';
+                    const { isLive: isMatchLive, isGreen, isRed } = getMatchVisualFlags(
+                      matchEval.pickStatus,
+                      matchEval.liveTendency
+                    );
 
                     return (
                       <div
@@ -397,9 +499,9 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
                           }
                         }}
                         className={`p-3.5 rounded-2xl transition-all space-y-2 relative overflow-hidden ${
-                          isMatchWon
+                          isGreen
                             ? 'border-2 border-emerald-500/80 bg-emerald-950/40 shadow-sm shadow-emerald-500/20 ring-1 ring-emerald-500/30'
-                            : isMatchLost
+                            : isRed
                             ? 'border-2 border-rose-500/80 bg-rose-950/35 shadow-sm shadow-rose-500/20 ring-1 ring-rose-500/30'
                             : isMatchLive
                             ? 'border border-rose-500/50 bg-slate-950/90 shadow-sm'
@@ -417,61 +519,42 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
                             </div>
                           </div>
 
-                          {/* Dynamic Match Status Badge (TUTTU / YATTI ÜSTTE, Skor KESİNLİKLE ALTINDA) */}
-                          <div className="flex flex-col items-end text-right shrink-0">
-                            {isMatchWon && (
-                              <>
-                                <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md bg-emerald-500/25 border border-emerald-400/60 text-emerald-300 font-black text-[11px] tracking-wide whitespace-nowrap shadow-sm">
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                                  <span>TUTTU</span>
-                                </span>
-                                <span className="text-[11px] font-mono font-black text-emerald-400 mt-1 whitespace-nowrap bg-emerald-950/80 border border-emerald-500/30 px-2 py-0.5 rounded-md shadow-inner">
-                                  {matchEval.matchStatus === 'live' ? 'Skor' : 'MS'}: {matchEval.homeScore} - {matchEval.awayScore}
-                                </span>
-                              </>
-                            )}
-
-                            {isMatchLost && (
-                              <>
-                                <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md bg-rose-500/25 border border-rose-400/60 text-rose-300 font-black text-[11px] tracking-wide whitespace-nowrap shadow-sm">
-                                  <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                                  <span>YATTI</span>
-                                </span>
-                                <span className="text-[11px] font-mono font-black text-rose-400 mt-1 whitespace-nowrap bg-rose-950/80 border border-rose-500/30 px-2 py-0.5 rounded-md shadow-inner">
-                                  {matchEval.matchStatus === 'live' ? 'Skor' : 'MS'}: {matchEval.homeScore} - {matchEval.awayScore}
-                                </span>
-                              </>
-                            )}
-
-                            {isMatchLive && (
-                              <>
-                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/40 text-rose-300 font-extrabold text-[10px] whitespace-nowrap animate-pulse">
-                                  <Radio className="w-3 h-3 text-rose-400 shrink-0" />
-                                  <span>CANLI {matchEval.liveMinute ? `• ${matchEval.liveMinute}` : ''}</span>
-                                </span>
-                                <span className="text-[11px] font-mono font-black text-rose-400 mt-1 whitespace-nowrap bg-slate-900 border border-rose-500/30 px-2 py-0.5 rounded-md">
-                                  Skor: {matchEval.homeScore} - {matchEval.awayScore}
-                                </span>
-                              </>
-                            )}
-
-                            {isMatchUpcoming && (
-                              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-slate-800/80 border border-slate-700 text-slate-300 font-bold text-[10px] whitespace-nowrap">
-                                <span>Başlamadı</span>
-                              </span>
-                            )}
-                          </div>
+                          {/* Dynamic Match Status Badge (TUTTU / YATTI / TUTUYOR / ŞUAN TUTMUYOR ÜSTTE, Skor KESİNLİKLE ALTINDA) */}
+                          <CouponMatchStatusBadge
+                            matchStatus={matchEval.matchStatus}
+                            pickStatus={matchEval.pickStatus}
+                            liveTendency={matchEval.liveTendency}
+                            homeScore={matchEval.homeScore}
+                            awayScore={matchEval.awayScore}
+                            liveMinute={matchEval.liveMinute}
+                          />
                         </div>
 
-                        <div className="font-bold text-white text-xs sm:text-sm truncate">
+                        <div
+                          className={`font-bold text-xs sm:text-sm truncate ${
+                            isGreen ? 'text-emerald-200' : isRed ? 'text-rose-200' : 'text-white'
+                          }`}
+                        >
                           {m.homeTeam} vs {m.awayTeam}
                         </div>
 
                         <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
-                          <span className="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400/40 text-amber-300 font-black text-xs">
+                          <span
+                            className={`px-2 py-0.5 rounded-lg border font-black text-xs ${
+                              isGreen
+                                ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                                : isRed
+                                ? 'bg-rose-950/40 border-rose-500/40 text-rose-300'
+                                : 'bg-amber-400/20 border-amber-400/40 text-amber-300'
+                            }`}
+                          >
                             {m.prediction}
                           </span>
-                          <span className="font-mono font-black text-emerald-400 text-xs">
+                          <span
+                            className={`font-mono font-black text-xs ${
+                              isRed ? 'text-rose-300' : 'text-emerald-400'
+                            }`}
+                          >
                             {Number(m.odds).toFixed(2)}
                           </span>
                         </div>
@@ -795,19 +878,19 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
                   </div>
 
                   {(isLocked ? coupon.items.slice(0, 1) : coupon.items).map((item) => {
-                    const isMatchWon = item.pickStatus === 'won';
-                    const isMatchLost = item.pickStatus === 'lost';
-                    const isMatchLive = item.pickStatus === 'live';
-                    const isMatchUpcoming = item.pickStatus === 'upcoming';
+                    const { isLive: isMatchLive, isGreen, isRed } = getMatchVisualFlags(
+                      item.pickStatus,
+                      item.liveTendency
+                    );
 
                     // Dynamic match card styling
                     let matchCardClasses = 'border-slate-800 bg-slate-950/60 hover:bg-slate-950 hover:border-slate-700';
-                    if (isMatchWon) {
-                      // TUTAN MAÇ: Yeşil yanar
+                    if (isGreen) {
+                      // TUTAN veya ŞU AN TUTAN CANLI MAÇ: Yeşil yanar
                       matchCardClasses =
                         'border-2 border-emerald-500/80 bg-emerald-950/40 shadow-sm shadow-emerald-500/20 ring-1 ring-emerald-500/30';
-                    } else if (isMatchLost) {
-                      // TUTMAYAN MAÇ: Kırmızı yanar
+                    } else if (isRed) {
+                      // TUTMAYAN veya ŞU AN TUTMAYAN CANLI MAÇ: Kırmızı yanar
                       matchCardClasses =
                         'border-2 border-rose-500/80 bg-rose-950/35 shadow-sm shadow-rose-500/20 ring-1 ring-rose-500/30';
                     } else if (isMatchLive) {
@@ -837,59 +920,24 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
                             </div>
                           </div>
 
-                          {/* Dynamic Match Status Badge (TUTTU / YATTI ÜSTTE, Skor KESİNLİKLE ALTINDA) */}
-                          <div className="flex flex-col items-end text-right shrink-0">
-                            {isMatchWon && (
-                              <>
-                                <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md bg-emerald-500/25 border border-emerald-400/60 text-emerald-300 font-black text-[11px] tracking-wide whitespace-nowrap shadow-sm">
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                                  <span>TUTTU</span>
-                                </span>
-                                <span className="text-[11px] font-mono font-black text-emerald-400 mt-1 whitespace-nowrap bg-emerald-950/80 border border-emerald-500/30 px-2 py-0.5 rounded-md shadow-inner">
-                                  MS: {item.currentScore.home} - {item.currentScore.away}
-                                </span>
-                              </>
-                            )}
-
-                            {isMatchLost && (
-                              <>
-                                <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md bg-rose-500/25 border border-rose-400/60 text-rose-300 font-black text-[11px] tracking-wide whitespace-nowrap shadow-sm">
-                                  <XCircle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                                  <span>YATTI</span>
-                                </span>
-                                <span className="text-[11px] font-mono font-black text-rose-400 mt-1 whitespace-nowrap bg-rose-950/80 border border-rose-500/30 px-2 py-0.5 rounded-md shadow-inner">
-                                  MS: {item.currentScore.home} - {item.currentScore.away}
-                                </span>
-                              </>
-                            )}
-
-                            {isMatchLive && (
-                              <>
-                                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/40 text-rose-300 font-extrabold text-[10px] whitespace-nowrap animate-pulse">
-                                  <Radio className="w-3 h-3 text-rose-400 shrink-0" />
-                                  <span>CANLI {item.liveMinute ? `• ${item.liveMinute}` : ''}</span>
-                                </span>
-                                <span className="text-[11px] font-mono font-black text-rose-400 mt-1 whitespace-nowrap bg-slate-900 border border-rose-500/30 px-2 py-0.5 rounded-md">
-                                  Skor: {item.currentScore.home} - {item.currentScore.away}
-                                </span>
-                              </>
-                            )}
-
-                            {isMatchUpcoming && (
-                              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-md bg-slate-800/80 border border-slate-700 text-slate-300 font-bold text-[10px] whitespace-nowrap">
-                                <span>Başlamadı</span>
-                              </span>
-                            )}
-                          </div>
+                          {/* Dynamic Match Status Badge (TUTTU / YATTI / TUTUYOR / ŞUAN TUTMUYOR ÜSTTE, Skor KESİNLİKLE ALTINDA) */}
+                          <CouponMatchStatusBadge
+                            matchStatus={item.matchStatus}
+                            pickStatus={item.pickStatus}
+                            liveTendency={item.liveTendency}
+                            homeScore={item.currentScore.home}
+                            awayScore={item.currentScore.away}
+                            liveMinute={item.liveMinute}
+                          />
                         </div>
 
                         {/* Teams */}
                         <div className="text-xs sm:text-sm font-black text-white mb-2 flex items-center justify-between group-hover:text-emerald-300 transition-colors">
-                          <span className={`truncate ${isMatchWon ? 'text-emerald-200' : isMatchLost ? 'text-rose-200' : ''}`}>
+                          <span className={`truncate ${isGreen ? 'text-emerald-200' : isRed ? 'text-rose-200' : ''}`}>
                             {item.homeTeamName}
                           </span>
                           <span className="text-slate-500 text-[10px] font-normal px-1.5">vs</span>
-                          <span className={`truncate ${isMatchWon ? 'text-emerald-200' : isMatchLost ? 'text-rose-200' : ''}`}>
+                          <span className={`truncate ${isGreen ? 'text-emerald-200' : isRed ? 'text-rose-200' : ''}`}>
                             {item.awayTeamName}
                           </span>
                         </div>
@@ -897,9 +945,9 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
                         {/* Prediction & Odds Pill */}
                         <div
                           className={`flex items-center justify-between p-2 rounded-xl border mb-1.5 ${
-                            isMatchWon
+                            isGreen
                               ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
-                              : isMatchLost
+                              : isRed
                               ? 'bg-rose-950/40 border-rose-500/40 text-rose-300'
                               : 'bg-slate-900 border-slate-800'
                           }`}
@@ -907,7 +955,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
                           <div className="flex items-center space-x-2">
                             <span
                               className={`text-xs font-black ${
-                                isMatchWon ? 'text-emerald-300' : isMatchLost ? 'text-rose-300' : 'text-emerald-400'
+                                isGreen ? 'text-emerald-300' : isRed ? 'text-rose-300' : 'text-emerald-400'
                               }`}
                             >
                               {item.pickLabel}
@@ -920,9 +968,9 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
                             </span>
                             <span
                               className={`text-xs font-black font-mono px-2 py-0.5 rounded-md ${
-                                isMatchWon
+                                isGreen
                                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                  : isMatchLost
+                                  : isRed
                                   ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
                                   : 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
                               }`}
