@@ -343,6 +343,10 @@ export const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(() => getStoredUser());
   const [isWelcomeOpen, setIsWelcomeOpen] = useState<boolean>(() => {
     try {
+      if (sessionStorage.getItem('proanaliz_reopen_welcome') === '1') {
+        sessionStorage.removeItem('proanaliz_reopen_welcome');
+        return true;
+      }
       if (getStoredUser()) return false;
       if (localStorage.getItem('proanaliz_welcome_seen_v1')) return false;
       return !sessionStorage.getItem('proanaliz_welcome_shown');
@@ -350,6 +354,10 @@ export const App: React.FC = () => {
       return false;
     }
   });
+  const isWelcomeOpenRef = useRef<boolean>(isWelcomeOpen);
+  useEffect(() => {
+    isWelcomeOpenRef.current = isWelcomeOpen;
+  }, [isWelcomeOpen]);
   const [welcomeDefaultMenuOpen, setWelcomeDefaultMenuOpen] = useState(false);
 
   // Team & Custom Theme State (Active only inside Football; At Yarışı & Borsa stay clean eye-resting dark slate)
@@ -486,9 +494,9 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.226';
+  const CLIENT_BUILD_VERSION = '2026.11.20.227';
 
-  // Capture viral referral link if accessed via ?ref=...
+  // Clean up one-time cache-buster query param (?_t=...) after update reload & capture referral (?ref=...)
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -496,14 +504,18 @@ export const App: React.FC = () => {
       if (refParam && refParam.trim()) {
         const cleanRef = refParam.trim().toLowerCase();
         localStorage.setItem('proanaliz_referred_by', cleanRef);
-        // Clean URL parameter without reloading
-        const newUrl = window.location.pathname + window.location.hash;
-        window.history.replaceState({}, document.title, newUrl || '/');
         // If not logged in, proactively open auth modal
         const savedToken = localStorage.getItem('proanaliz_auth_token');
         if (!savedToken) {
           setIsAuthModalOpen(true);
         }
+      }
+      if (refParam || params.has('_t')) {
+        params.delete('ref');
+        params.delete('_t');
+        const remaining = params.toString();
+        const newUrl = window.location.pathname + (remaining ? `?${remaining}` : '') + window.location.hash;
+        window.history.replaceState({}, document.title, newUrl || '/');
       }
     } catch {
       // ignore
@@ -524,34 +536,52 @@ export const App: React.FC = () => {
     };
   }, []);
   useEffect(() => {
-    const checkVersion = async () => {
+    const clearAllCachesAndSW = async () => {
+      if ('serviceWorker' in navigator) {
+        try {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const reg of regs) {
+            if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            await reg.unregister();
+          }
+        } catch {}
+      }
+      if ('caches' in window) {
+        try {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        } catch {}
+      }
+    };
+
+    const reloadPreservingScreen = async () => {
+      try {
+        if (isWelcomeOpenRef.current) {
+          sessionStorage.setItem('proanaliz_reopen_welcome', '1');
+        }
+      } catch {}
+      await clearAllCachesAndSW();
+      window.location.replace(window.location.origin + window.location.pathname + '?_t=' + Date.now());
+    };
+
+    const checkVersion = async (isInitialMount = false) => {
       try {
         const res = await fetch(`/api/version?_t=${Date.now()}`, { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           if (data.version && data.version !== CLIENT_BUILD_VERSION) {
+            // On initial cold open only: auto-evict stale cached HTML/SW on PC while keeping active screen
+            const autoReloadKey = `proanaliz_auto_reloaded_${data.version}`;
+            if (isInitialMount && !sessionStorage.getItem(autoReloadKey)) {
+              try {
+                sessionStorage.setItem(autoReloadKey, '1');
+              } catch {}
+              await reloadPreservingScreen();
+              return;
+            }
             const dismissed = localStorage.getItem('proanaliz_dismissed_version');
             if (dismissed === data.version) {
               setNewVersionAvailable(false);
-              return;
-            }
-            const autoReloadKey = `proanaliz_auto_reloaded_${data.version}`;
-            if (!sessionStorage.getItem(autoReloadKey)) {
-              try {
-                sessionStorage.setItem(autoReloadKey, '1');
-                if ('caches' in window) {
-                  const keys = await caches.keys();
-                  await Promise.all(keys.map(k => caches.delete(k)));
-                }
-                if ('serviceWorker' in navigator) {
-                  const regs = await navigator.serviceWorker.getRegistrations();
-                  for (const reg of regs) {
-                    if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-                    await reg.update().catch(() => {});
-                  }
-                }
-              } catch {}
-              window.location.replace(window.location.origin + window.location.pathname + '?_t=' + Date.now());
               return;
             }
             setServerVersion(data.version);
@@ -579,22 +609,22 @@ export const App: React.FC = () => {
         try {
           sessionStorage.setItem(key, '1');
         } catch {}
-        window.location.replace(window.location.origin + window.location.pathname + '?_t=' + Date.now());
+        reloadPreservingScreen();
       }
     };
     window.addEventListener('vite:preloadError', handleChunkOrStyleError);
     window.addEventListener('error', handleChunkOrStyleError, true);
 
-    // Immediate check on mount
-    checkVersion();
+    // Immediate check on mount (evicts stale SW/HTML once on initial load if outdated)
+    checkVersion(true);
 
-    // Efficient 60-second polling while tab is open (checks instantly on tab switch/focus)
-    const verTimer = setInterval(checkVersion, 60000);
+    // Efficient 60-second polling while tab is open (shows update banner instead of hijacking active view)
+    const verTimer = setInterval(() => checkVersion(false), 60000);
 
     // Instant check when user switches back to tab, unlocks device, or reconnects
     const handleActive = () => {
       if (document.visibilityState === 'visible') {
-        checkVersion();
+        checkVersion(false);
         if ('serviceWorker' in navigator) {
           navigator.serviceWorker.ready.then(reg => reg.update()).catch(() => { });
         }
@@ -617,6 +647,9 @@ export const App: React.FC = () => {
   const handleUpdateApp = async () => {
     try {
       localStorage.setItem('proanaliz_active_section', activeSection);
+      if (isWelcomeOpenRef.current) {
+        sessionStorage.setItem('proanaliz_reopen_welcome', '1');
+      }
       if (serverVersion) {
         localStorage.setItem('proanaliz_dismissed_version', serverVersion);
       }

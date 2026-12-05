@@ -51,7 +51,8 @@
       // Register Progressive Web App (PWA) Service Worker for mobile installation
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function() {
-          navigator.serviceWorker.register('/sw.js').then(function(reg) {
+          navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function(reg) {
+            reg.update().catch(function() {});
             console.log('✅ ProAnaliz AI PWA Service Worker devrede:', reg.scope);
           }).catch(function(err) {
             console.warn('Service Worker kayıt bilgisi:', err);

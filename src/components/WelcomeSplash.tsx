@@ -428,8 +428,8 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       </header>
 
       {/* Main Split Stage (Fixed Full-Page Viewport Fit) */}
-      <main className="relative z-10 flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-1.5 pb-2.5 sm:py-4 flex items-start lg:items-center">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-10 items-center my-auto lg:my-0">
+      <main className="relative z-10 flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-0.5 pb-2 sm:py-4 flex items-start lg:items-center">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-6 lg:gap-10 items-center">
           {/* Left Column: Bold Top-Anchored Brand & Greeting */}
           <div className="lg:col-span-6 flex flex-col items-center text-center lg:items-start lg:text-left space-y-3 sm:space-y-4">
             <div className="flex items-center justify-center lg:justify-start gap-3 sm:gap-4 w-full max-w-lg">
