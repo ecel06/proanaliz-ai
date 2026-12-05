@@ -428,11 +428,11 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       </header>
 
       {/* Main Split Stage (Fixed Full-Page Viewport Fit) */}
-      <main className="relative z-10 flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-1.5 pb-2 sm:py-4 flex items-start lg:items-center">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 lg:gap-10 items-center">
-          {/* Left Column: Top-Aligned Brand Emblem + Larger Greeting */}
-          <div className="lg:col-span-6 flex flex-col items-start text-left space-y-2 sm:space-y-3.5">
-            <div className="flex items-center gap-3 sm:gap-4 w-full">
+      <main className="relative z-10 flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-8 py-2 sm:py-4 flex items-center">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-6 lg:gap-10 items-center">
+          {/* Left Column: Centered Mobile / Editorial Desktop Brand & Greeting */}
+          <div className="lg:col-span-6 flex flex-col items-center text-center lg:items-start lg:text-left space-y-2.5 sm:space-y-3.5">
+            <div className="flex items-center justify-center lg:justify-start gap-3 sm:gap-3.5 w-full max-w-lg">
               <div className="relative shrink-0">
                 <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-emerald-400/45 via-teal-300/25 to-cyan-400/45 blur-md animate-pulse pointer-events-none" />
                 <div className="relative p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/85 via-teal-300/40 to-cyan-400/85 shadow-[0_0_28px_rgba(16,185,129,0.38)]">
@@ -441,8 +441,8 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                   </div>
                 </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <h1 className="text-[1.95rem] sm:text-5xl xl:text-[3.6rem] font-black uppercase tracking-[0.05em] leading-none bg-gradient-to-r from-emerald-300 via-white to-emerald-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_32px_rgba(16,185,129,0.42)] truncate">
+              <div className="min-w-0 text-left">
+                <h1 className="text-[1.9rem] sm:text-5xl xl:text-[3.6rem] font-black uppercase tracking-[0.05em] leading-none bg-gradient-to-r from-emerald-300 via-white to-emerald-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_32px_rgba(16,185,129,0.42)]">
                   PROANALİZ AI
                 </h1>
                 <span className="block mt-1 text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-slate-400 truncate">
@@ -451,20 +451,20 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
               </div>
             </div>
 
-            <div className="space-y-1.5 sm:space-y-2 w-full">
-              <div className="h-[3px] w-44 sm:w-64 rounded-full bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 shadow-[0_0_18px_rgba(16,185,129,0.7)]" />
-              <div className="pt-0.5 flex flex-wrap items-center justify-between gap-2 max-w-lg">
+            <div className="space-y-1.5 sm:space-y-2 w-full max-w-lg">
+              <div className="h-[2.5px] w-full rounded-full bg-gradient-to-r from-emerald-400/15 via-emerald-300 to-cyan-400/15 lg:from-emerald-400 lg:via-teal-300 lg:to-cyan-400/20 shadow-[0_0_18px_rgba(16,185,129,0.55)]" />
+              <div className="pt-0.5 flex flex-col sm:flex-row items-center justify-center lg:justify-between gap-1.5 sm:gap-2 w-full">
                 <h2 className="text-2xl sm:text-3xl xl:text-[2.25rem] font-black tracking-tight text-emerald-300 leading-tight">
                   Hoş Geldiniz
                 </h2>
                 {isLoggedIn && userName && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-[11px] sm:text-xs font-bold text-slate-200">
-                    <span className="text-slate-400 font-medium">Üye:</span>
+                    <span className="text-slate-400 font-medium">Keyifli analizler,</span>
                     <span className="text-emerald-300">{userName}</span>
                   </span>
                 )}
               </div>
-              <p className="text-[11px] sm:text-sm text-slate-400 leading-snug max-w-md">
+              <p className="text-[11px] sm:text-sm text-slate-400 leading-snug max-w-md mx-auto lg:mx-0">
                 Canlı futbol bülteni, TJK hipodrom yarışları ve BIST hisse piyasaları tek şeffaf
                 ekranda.
               </p>
@@ -472,7 +472,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
 
             {/* Fixed-Height 3-Column Live Telemetry Strip (zero vertical jump) */}
             <div className="w-full max-w-lg grid grid-cols-3 gap-2 py-2 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-white/[0.03] border border-white/[0.08] backdrop-blur-md">
-              <div className="flex flex-col min-w-0">
+              <div className="flex flex-col items-center lg:items-start min-w-0">
                 <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400 truncate">
                   Futbol AI
                 </span>
@@ -488,7 +488,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-col min-w-0 border-l border-white/10 pl-2.5 sm:pl-3">
+              <div className="flex flex-col items-center lg:items-start min-w-0 border-l border-white/10 pl-2.5 sm:pl-3">
                 <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400 truncate">
                   TJK AI (İlk 3)
                 </span>
@@ -504,7 +504,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-col min-w-0 border-l border-white/10 pl-2.5 sm:pl-3">
+              <div className="flex flex-col items-center lg:items-start min-w-0 border-l border-white/10 pl-2.5 sm:pl-3">
                 <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400 truncate">
                   BIST 7G Zirve
                 </span>
