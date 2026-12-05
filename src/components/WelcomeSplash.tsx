@@ -428,36 +428,33 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       </header>
 
       {/* Main Split Stage (Fixed Full-Page Viewport Fit) */}
-      <main className="relative z-10 flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-8 py-1.5 sm:py-4 flex items-center">
+      <main className="relative z-10 flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-1.5 pb-2 sm:py-4 flex items-start lg:items-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 lg:gap-10 items-center">
-          {/* Left Column: Dominant Brand Title & Greeting Hero */}
-          <div className="lg:col-span-6 flex flex-col items-start text-left space-y-2.5 sm:space-y-4">
-            <div className="flex items-center gap-2.5 sm:gap-3 w-full">
+          {/* Left Column: Top-Aligned Brand Emblem + Larger Greeting */}
+          <div className="lg:col-span-6 flex flex-col items-start text-left space-y-2 sm:space-y-3.5">
+            <div className="flex items-center gap-3 sm:gap-4 w-full">
               <div className="relative shrink-0">
                 <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-emerald-400/45 via-teal-300/25 to-cyan-400/45 blur-md animate-pulse pointer-events-none" />
-                <div className="relative p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/85 via-teal-300/40 to-cyan-400/85 shadow-[0_0_28px_rgba(16,185,129,0.35)]">
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-[14px] bg-slate-950/90 backdrop-blur-md flex items-center justify-center">
-                    <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 animate-pulse drop-shadow-[0_0_12px_rgba(52,211,153,0.85)]" />
+                <div className="relative p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/85 via-teal-300/40 to-cyan-400/85 shadow-[0_0_28px_rgba(16,185,129,0.38)]">
+                  <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-[14px] bg-slate-950/90 backdrop-blur-md flex items-center justify-center">
+                    <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400 animate-pulse drop-shadow-[0_0_12px_rgba(52,211,153,0.85)]" />
                   </div>
                 </div>
               </div>
-              <div className="min-w-0">
-                <span className="block text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.18em] text-emerald-300/95 truncate">
+              <div className="min-w-0 flex-1">
+                <h1 className="text-[1.95rem] sm:text-5xl xl:text-[3.6rem] font-black uppercase tracking-[0.05em] leading-none bg-gradient-to-r from-emerald-300 via-white to-emerald-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_32px_rgba(16,185,129,0.42)] truncate">
+                  PROANALİZ AI
+                </h1>
+                <span className="block mt-1 text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-slate-400 truncate">
                   Yapay Zeka &amp; Quant Platformu
-                </span>
-                <span className="block text-[10px] sm:text-[11px] font-medium text-slate-400 truncate">
-                  Şeffaf Olasılık &amp; Çoklu Piyasa Motoru
                 </span>
               </div>
             </div>
 
             <div className="space-y-1.5 sm:space-y-2 w-full">
-              <h1 className="text-[2rem] sm:text-5xl xl:text-[4rem] font-black uppercase tracking-[0.06em] leading-[1.03] bg-gradient-to-r from-emerald-300 via-white to-emerald-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_32px_rgba(16,185,129,0.42)] pb-0.5">
-                PROANALİZ AI
-              </h1>
-              <div className="h-[3px] w-36 sm:w-64 rounded-full bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 shadow-[0_0_18px_rgba(16,185,129,0.7)]" />
+              <div className="h-[3px] w-44 sm:w-64 rounded-full bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 shadow-[0_0_18px_rgba(16,185,129,0.7)]" />
               <div className="pt-0.5 flex flex-wrap items-center justify-between gap-2 max-w-lg">
-                <h2 className="text-base sm:text-2xl xl:text-[1.65rem] font-extrabold tracking-tight text-emerald-300">
+                <h2 className="text-2xl sm:text-3xl xl:text-[2.25rem] font-black tracking-tight text-emerald-300 leading-tight">
                   Hoş Geldiniz
                 </h2>
                 {isLoggedIn && userName && (
