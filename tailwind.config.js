@@ -8,6 +8,9 @@ export default {
   theme: {
     extend: {
       colors: {
+        slate: {
+          750: '#293548',
+        },
         brand: {
           dark: '#030712',
           card: '#0B132B',

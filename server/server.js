@@ -30,6 +30,11 @@ import {
   fetchLiveViopContracts,
   fetchBistRadarHistory
 } from './stockService.js';
+import {
+  startAutoTrackingScheduler,
+  runAutoTrackingCycle,
+  getTrackingHistory
+} from './aiTrackingService.js';
 import { getLiveStandings } from './standingsService.js';
 import {
   registerUser,
@@ -651,6 +656,27 @@ app.get('/api/stocks/radar-history', async (req, res) => {
     const force = req.query.force === '1' || req.query.force === 'true';
     const data = await fetchBistRadarHistory(days, force);
     res.json(data);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/ai/tracking-history', async (req, res) => {
+  try {
+    const days = Number(req.query.days || 14);
+    const data = getTrackingHistory(days);
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/ai/tracking-run', async (_req, res) => {
+  try {
+    const matches = Array.isArray(cachedBulletin?.matches) ? cachedBulletin.matches : [];
+    const runInfo = await runAutoTrackingCycle(matches);
+    const data = getTrackingHistory(14);
+    res.json({ ...data, runInfo });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -1673,7 +1699,7 @@ TEMEL İLKE (ÇOK ÖNEMLİ):
 });
 
 // 5. Mobil ve Yerel Ağ Bağlantı Bilgisi (PWA Kurulumu için)
-const APP_VERSION = '2026.11.20.213';
+const APP_VERSION = '2026.11.20.214';
 
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -1794,6 +1820,9 @@ app.listen(PORT, '0.0.0.0', () => {
   setInterval(() => {
     fetchBistRadarHistory(14, true).catch(() => {});
   }, 15 * 60 * 1000);
+
+  // Built-in Automatic AI Performance Tracking Scheduler (every 5 minutes)
+  startAutoTrackingScheduler(() => (Array.isArray(cachedBulletin?.matches) ? cachedBulletin.matches : []));
 
   // Dual-port bridge: also serve on port 5173 if not in use (handles legacy bookmarks, PWA desktop shortcuts and browser tabs)
   if (String(PORT) !== '5173') {

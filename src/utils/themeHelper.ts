@@ -166,28 +166,32 @@ const STORAGE_KEY = 'proanaliz_active_team_theme';
 
 import { saveUserFullAppSyncApi } from './authHelper';
 
+export function resolveCanonicalTheme(rawTheme: any): TeamTheme {
+  if (!rawTheme || !rawTheme.id) return DEFAULT_THEME;
+  const preset = PRESET_THEMES.find((p) => p.id === rawTheme.id);
+  return preset || rawTheme;
+}
+
 export function getStoredTheme(): TeamTheme {
   if (typeof window === 'undefined') return DEFAULT_THEME;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_THEME;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.id) return DEFAULT_THEME;
-    // Hazır tema ise daima PRESET_THEMES içindeki güncel renkleri kullan
-    const preset = PRESET_THEMES.find(p => p.id === parsed.id);
-    if (preset) return preset;
-    return parsed;
+    return resolveCanonicalTheme(JSON.parse(raw));
   } catch {
     return DEFAULT_THEME;
   }
 }
 
-export function saveStoredTheme(theme: TeamTheme): void {
+export function saveStoredTheme(theme: TeamTheme, syncToCloud = true): void {
   if (typeof window === 'undefined') return;
+  const canonical = resolveCanonicalTheme(theme);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(theme));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(canonical));
   } catch {}
-  saveUserFullAppSyncApi({ activeTheme: theme });
+  if (syncToCloud) {
+    saveUserFullAppSyncApi({ activeTheme: canonical });
+  }
 }
 
 /**

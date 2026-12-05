@@ -64,6 +64,7 @@ import {
   TeamTheme,
   getStoredTheme,
   saveStoredTheme,
+  resolveCanonicalTheme,
   applyThemeToDOM,
   removeThemeFromDOM
 } from './utils/themeHelper';
@@ -338,17 +339,30 @@ export const App: React.FC = () => {
     } catch { }
   };
 
+  // User Authentication & Welcome State
+  const [currentUser, setCurrentUser] = useState<User | null>(() => getStoredUser());
+  const [isWelcomeOpen, setIsWelcomeOpen] = useState<boolean>(() => {
+    try {
+      if (getStoredUser()) return false;
+      if (localStorage.getItem('proanaliz_welcome_seen_v1')) return false;
+      return !sessionStorage.getItem('proanaliz_welcome_shown');
+    } catch {
+      return false;
+    }
+  });
+  const [welcomeDefaultMenuOpen, setWelcomeDefaultMenuOpen] = useState(false);
+
   // Team & Custom Theme State (Active only inside Football; At Yarışı & Borsa stay clean eye-resting dark slate)
   const [activeTheme, setActiveTheme] = useState<TeamTheme>(() => getStoredTheme());
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
 
   useEffect(() => {
-    if (activeSection === 'football') {
+    if (activeSection === 'football' && !isWelcomeOpen) {
       applyThemeToDOM(activeTheme);
     } else {
       removeThemeFromDOM();
     }
-  }, [activeTheme, activeSection]);
+  }, [activeTheme, activeSection, isWelcomeOpen]);
 
   // Completely hide browser window scrollbar on home page
   useEffect(() => {
@@ -366,29 +380,17 @@ export const App: React.FC = () => {
   }, [activeSection]);
 
   const handleSelectTheme = (theme: TeamTheme) => {
-    setActiveTheme(theme);
-    saveStoredTheme(theme);
-    if (activeSection === 'football') {
-      applyThemeToDOM(theme);
+    const canonical = resolveCanonicalTheme(theme);
+    setActiveTheme(canonical);
+    saveStoredTheme(canonical, false);
+    if (activeSection === 'football' && !isWelcomeOpen) {
+      applyThemeToDOM(canonical);
     }
     if (currentUser?.id) {
       lastSyncedAppAtRef.current = Date.now();
-      saveUserFullAppSyncApi({ activeTheme: theme });
+      saveUserFullAppSyncApi({ activeTheme: canonical });
     }
   };
-
-  // User Authentication & VIP Subscription State
-  const [currentUser, setCurrentUser] = useState<User | null>(() => getStoredUser());
-  const [isWelcomeOpen, setIsWelcomeOpen] = useState<boolean>(() => {
-    try {
-      if (getStoredUser()) return false;
-      if (localStorage.getItem('proanaliz_welcome_seen_v1')) return false;
-      return !sessionStorage.getItem('proanaliz_welcome_shown');
-    } catch {
-      return false;
-    }
-  });
-  const [welcomeDefaultMenuOpen, setWelcomeDefaultMenuOpen] = useState(false);
 
   const handleCloseWelcome = () => {
     try {
@@ -483,7 +485,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.213';
+  const CLIENT_BUILD_VERSION = '2026.11.20.214';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -774,9 +776,9 @@ export const App: React.FC = () => {
             if (Array.isArray(d.hrCoupons)) localStorage.setItem('proanaliz_hr_coupons', JSON.stringify(d.hrCoupons));
             if (Array.isArray(d.breakoutLedger)) localStorage.setItem('proanaliz_breakout_ledger_v1', JSON.stringify(d.breakoutLedger));
             if (d.activeTheme) {
-              setActiveTheme(d.activeTheme);
-              saveStoredTheme(d.activeTheme);
-              if (activeSection === 'football') applyThemeToDOM(d.activeTheme);
+              const canonical = resolveCanonicalTheme(d.activeTheme);
+              setActiveTheme(canonical);
+              saveStoredTheme(canonical, false);
             }
           } catch {}
           setTimeout(() => { isApplyingCloudAppSyncRef.current = false; }, 0);
@@ -1826,7 +1828,7 @@ export const App: React.FC = () => {
     <div
       className="min-h-screen text-slate-100 flex flex-col pb-20 md:pb-12 transition-colors duration-300 w-full overflow-x-clip max-w-[100vw]"
       style={{
-        backgroundColor: activeSection === 'football' ? (activeTheme?.bgDark || '#0b0f19') : '#020617'
+        backgroundColor: activeSection === 'football' ? (activeTheme?.bgDark || '#020617') : '#020617'
       }}
     >
       <WelcomeSplash isOpen={isWelcomeOpen} onClose={handleCloseWelcome} userName={currentUser?.name} isLoggedIn={Boolean(currentUser)} onOpenAuth={() => setIsAuthModalOpen(true)} defaultMenuOpen={welcomeDefaultMenuOpen} footballHighlight={allMatches[0] ? { title: `${allMatches[0].homeTeam.name} - ${allMatches[0].awayTeam.name}`, subtitle: matchAnalysesMap.get(allMatches[0].id)?.primaryPrediction?.label || allMatches[0].league || 'Canlı Analiz', badge: allMatches[0].status === 'live' ? `CANLI ${allMatches[0].liveMinute || ''}'` : `%${Math.round(matchAnalysesMap.get(allMatches[0].id)?.primaryPrediction?.confidence || 75)} Güven`, league: allMatches[0].league || 'Futbol', isLive: allMatches[0].status === 'live' } : null} aiPerformanceReport={aiPerformanceReport} onOpenAIPerformance={() => { setAiPerformanceInitialTab('overall'); setIsAIPerformanceOpen(true); }} onJumpToSection={(sec) => handleNavigateSection(sec)} />

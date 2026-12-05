@@ -3,10 +3,27 @@
 @tailwind utilities;
 
 @layer base {
+  html, body {
+    background-color: #020617;
+    color: #f1f5f9;
+  }
   body {
     @apply bg-slate-950 text-slate-100 font-sans selection:bg-emerald-500/20 selection:text-emerald-300;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Improved dark-surface typography & hairline contrast balance */
+@layer utilities {
+  .text-slate-400 {
+    color: #a3b3c6;
+  }
+  .text-slate-500 {
+    color: #7c8ea4;
+  }
+  .border-slate-800 {
+    border-color: rgba(51, 65, 85, 0.58);
   }
 }
 

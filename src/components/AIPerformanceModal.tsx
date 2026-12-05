@@ -61,6 +61,26 @@ interface HorseBulletinAudit {
   races: HorseRaceAuditItem[];
 }
 
+interface AutoTrackDayRow {
+  dateKey: string;
+  football: { total: number; won: number; preMatchLocked: number; pending: number; rate: number | null };
+  horseRacing: { total: number; top1Wins: number; top3Hits: number; preRaceLocked: number; pending: number; top1Rate: number | null; top3Rate: number | null };
+  bist: { totalSignals7d: number; plus2HitRate7d: number; positiveCloseRate7d: number; avgNextHighPct7d: number } | null;
+}
+
+interface AutoTrackingHistoryResponse {
+  success: boolean;
+  schedulerActive: boolean;
+  intervalMinutes: number;
+  lastRunAt: string | null;
+  nextRunAt: string | null;
+  cumulative: {
+    football: { settled: number; won: number; rate: number | null; preMatchLocked: number; totalTracked: number };
+    horseRacing: { settled: number; top1Wins: number; top3Hits: number; top1Rate: number | null; top3Rate: number | null; preRaceLocked: number; totalTracked: number };
+  };
+  days: AutoTrackDayRow[];
+}
+
 export const AIPerformanceModal: React.FC<AIPerformanceModalProps> = ({
   isOpen,
   onClose,
@@ -75,6 +95,24 @@ export const AIPerformanceModal: React.FC<AIPerformanceModalProps> = ({
   const [loadingLive, setLoadingLive] = useState(false);
   const [horseAudit, setHorseAudit] = useState<HorseBulletinAudit | null>(null);
   const [radarHist, setRadarHist] = useState<RadarHistoryResponse | null>(null);
+  const [trackingHist, setTrackingHist] = useState<AutoTrackingHistoryResponse | null>(null);
+  const [runningManualTrack, setRunningManualTrack] = useState(false);
+
+  const handleRunManualTracking = async () => {
+    if (runningManualTrack) return;
+    setRunningManualTrack(true);
+    try {
+      const res = await fetch('/api/ai/tracking-run', { method: 'POST' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.success) setTrackingHist(data);
+      }
+    } catch {
+      // ignore network glitches
+    } finally {
+      setRunningManualTrack(false);
+    }
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -92,8 +130,14 @@ export const AIPerformanceModal: React.FC<AIPerformanceModalProps> = ({
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
       fetchBistRadarHistory(14, false).catch(() => null),
-    ]).then(([hrData, stockData]) => {
+      fetch('/api/ai/tracking-history?days=14')
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]).then(([hrData, stockData, autoTrackData]) => {
       if (!active) return;
+      if (autoTrackData?.success) {
+        setTrackingHist(autoTrackData);
+      }
 
       if (hrData) {
         const detail: ProgramDetail | null = hrData.activeProgramDetail || null;
@@ -469,6 +513,136 @@ export const AIPerformanceModal: React.FC<AIPerformanceModalProps> = ({
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Automated Background Multi-Day Tracking Ledger */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-slate-950/75 border border-cyan-500/25 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <h3 className="text-xs sm:text-sm font-black text-white">
+                        Otomatik Günlük AI Takip Defteri
+                      </h3>
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
+                        Her {trackingHist?.intervalMinutes || 5} dk aktif
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Sunucu maç/koşu başlamadan tahminleri otomatik kilitler ve sonuçlandıkça günlük karnelere işler
+                      {trackingHist?.lastRunAt
+                        ? ` • Son kontrol: ${new Date(trackingHist.lastRunAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`
+                        : ''}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleRunManualTracking}
+                    disabled={runningManualTrack}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/35 text-xs font-bold text-cyan-300 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${runningManualTrack ? 'animate-spin' : ''}`} />
+                    <span>{runningManualTrack ? 'Taranıyor...' : 'Şimdi Güncelle'}</span>
+                  </button>
+                </div>
+
+                {trackingHist && (
+                  <div className="grid grid-cols-3 gap-2 text-[11px]">
+                    <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                      <div className="text-[10px] text-slate-400 font-semibold">Kilitli Futbol Maçı</div>
+                      <div className="font-mono font-black text-emerald-400 text-sm">
+                        {trackingHist.cumulative?.football?.totalTracked || 0} maç
+                        {trackingHist.cumulative?.football?.rate !== null
+                          ? ` • %${trackingHist.cumulative.football.rate}`
+                          : ''}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                      <div className="text-[10px] text-slate-400 font-semibold">Kilitli TJK Koşusu</div>
+                      <div className="font-mono font-black text-amber-300 text-sm">
+                        {trackingHist.cumulative?.horseRacing?.totalTracked || 0} koşu
+                        {trackingHist.cumulative?.horseRacing?.top3Rate !== null
+                          ? ` • %${trackingHist.cumulative.horseRacing.top3Rate}`
+                          : ''}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                      <div className="text-[10px] text-slate-400 font-semibold">Takip Edilen Gün</div>
+                      <div className="font-mono font-black text-cyan-300 text-sm">
+                        {trackingHist.days?.length || 0} gün
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {trackingHist && trackingHist.days && trackingHist.days.length > 0 ? (
+                  <div className="overflow-x-auto rounded-xl border border-slate-800">
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="bg-slate-900 text-slate-400 uppercase text-[10px]">
+                        <tr>
+                          <th className="px-3 py-2">Tarih</th>
+                          <th className="px-3 py-2">⚽ Futbol AI</th>
+                          <th className="px-3 py-2">🏇 TJK AI (İlk 3 / #1)</th>
+                          <th className="px-3 py-2">📈 BIST 7G Zirve</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/70 bg-slate-950/60">
+                        {trackingHist.days.map((day) => (
+                          <tr key={day.dateKey} className="hover:bg-slate-900/40">
+                            <td className="px-3 py-2 font-mono font-bold text-white whitespace-nowrap">
+                              {day.dateKey}
+                            </td>
+                            <td className="px-3 py-2 font-mono">
+                              {day.football.total > 0 ? (
+                                <span className="text-emerald-400 font-bold">
+                                  %{day.football.rate}{' '}
+                                  <span className="text-slate-400 font-normal">
+                                    ({day.football.won}/{day.football.total})
+                                  </span>
+                                </span>
+                              ) : day.football.pending > 0 ? (
+                                <span className="text-slate-400">{day.football.pending} maç bekliyor</span>
+                              ) : (
+                                <span className="text-slate-600">—</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2 font-mono">
+                              {day.horseRacing.total > 0 ? (
+                                <span className="text-amber-300 font-bold">
+                                  %{day.horseRacing.top3Rate}{' '}
+                                  <span className="text-slate-400 font-normal">
+                                    ({day.horseRacing.top3Hits}/{day.horseRacing.total} • #1: {day.horseRacing.top1Wins})
+                                  </span>
+                                </span>
+                              ) : day.horseRacing.pending > 0 ? (
+                                <span className="text-slate-400">{day.horseRacing.pending} koşu bekliyor</span>
+                              ) : (
+                                <span className="text-slate-600">—</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2 font-mono">
+                              {day.bist ? (
+                                <span className="text-cyan-300 font-bold">
+                                  %{day.bist.plus2HitRate7d}{' '}
+                                  <span className="text-slate-400 font-normal">
+                                    ({day.bist.totalSignals7d} sinyal)
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="text-slate-600">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="text-xs text-slate-400 py-2">
+                    Otomatik takip döngüsü ilk gün verilerini topluyor... Dilerseniz “Şimdi Güncelle” butonuna basabilirsiniz.
+                  </div>
+                )}
               </div>
             </div>
           )}
