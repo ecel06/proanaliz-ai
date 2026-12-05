@@ -465,36 +465,20 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="relative min-w-0 text-left">
+                  <div className="relative min-w-0 flex-1 text-left">
                     <span
                       aria-hidden="true"
                       className="pointer-events-none absolute -inset-x-3 -inset-y-1 rounded-full bg-gradient-to-r from-emerald-500/20 via-cyan-400/20 to-emerald-500/20 blur-xl animate-brand-aura"
                     />
-                    <div className="relative inline-block">
-                      {/* Cast ambient floor shadow underneath elevated 3D text */}
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-2 -bottom-1.5 h-2.5 rounded-full bg-black/75 blur-md"
-                      />
-                      {/* Back 3D Extruded Depth Layer */}
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none select-none absolute inset-0 translate-y-[1px] text-[clamp(1.68rem,6.6vw,2.5rem)] sm:text-[3.05rem] xl:text-[3.65rem] font-black uppercase tracking-[0.04em] leading-none flex items-baseline gap-1.5 sm:gap-2"
-                      >
-                        <span className="brand-3d-extrude">PROANALİZ</span>
-                        <span className="brand-3d-extrude-ai">AI</span>
+                    <h1 className="relative text-[clamp(1.58rem,6.1vw,2.3rem)] sm:text-[2.45rem] xl:text-[2.85rem] font-black uppercase tracking-[0.03em] leading-none flex items-baseline gap-1.5 sm:gap-2 whitespace-nowrap">
+                      <span className="bg-gradient-to-r from-white via-emerald-300 to-cyan-200 bg-clip-text text-transparent animate-brand-aurora drop-shadow-[0_0_24px_rgba(16,185,129,0.4)]">
+                        PROANALİZ
                       </span>
-                      {/* Elevated Foreground Aurora Layer */}
-                      <h1 className="relative z-10 -translate-y-[1.5px] text-[clamp(1.68rem,6.6vw,2.5rem)] sm:text-[3.05rem] xl:text-[3.65rem] font-black uppercase tracking-[0.04em] leading-none flex items-baseline gap-1.5 sm:gap-2">
-                        <span className="bg-gradient-to-b from-white via-emerald-200 to-emerald-400 bg-clip-text text-transparent animate-brand-aurora drop-shadow-[0_0_16px_rgba(52,211,153,0.4)]">
-                          PROANALİZ
-                        </span>
-                        <span className="bg-gradient-to-b from-white via-cyan-200 to-emerald-300 bg-clip-text text-transparent animate-ai-neon">
-                          AI
-                        </span>
-                      </h1>
-                    </div>
-                    <span className="relative z-0 block mt-1.5 text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-slate-400/85 truncate">
+                      <span className="bg-gradient-to-r from-emerald-300 via-cyan-300 to-white bg-clip-text text-transparent animate-ai-neon">
+                        AI
+                      </span>
+                    </h1>
+                    <span className="relative block mt-1 text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-slate-300/90 truncate">
                       Yapay Zeka &amp; Quant Platformu
                     </span>
                   </div>

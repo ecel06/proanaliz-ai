@@ -381,27 +381,3 @@ body.no-scrollbar *::-webkit-scrollbar-thumb {
 .animate-ai-neon {
   animation: aiNeonGlow 2.8s ease-in-out infinite;
 }
-
-/* Layered 3D Extrusion + Elevated Floating Depth for PROANALİZ AI */
-.brand-3d-extrude {
-  color: #065f46;
-  text-shadow:
-    0 1px 0 #047857,
-    0 2px 0 #065f46,
-    0 3px 0 #064e3b,
-    0 4px 0 #022c22,
-    0 5px 0 #021814,
-    0 12px 24px rgba(0, 0, 0, 0.92),
-    0 6px 18px rgba(16, 185, 129, 0.35);
-}
-.brand-3d-extrude-ai {
-  color: #0e7490;
-  text-shadow:
-    0 1px 0 #0891b2,
-    0 2px 0 #0e7490,
-    0 3px 0 #155e75,
-    0 4px 0 #164e63,
-    0 5px 0 #083344,
-    0 12px 24px rgba(0, 0, 0, 0.92),
-    0 6px 20px rgba(34, 211, 238, 0.45);
-}
