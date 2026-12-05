@@ -191,8 +191,19 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
           setHorseStat(directStat);
         } else if (Array.isArray(data.programs)) {
           const activeId = activeDetail?.program?.id;
-          for (const p of data.programs.slice(0, 4)) {
-            if (!active || p.id === activeId) continue;
+          // Prioritize completed TR programs first, then any completed program, then latest ones
+          const orderedCandidates = [...data.programs]
+            .filter((p: any) => p.id !== activeId)
+            .sort((a: any, b: any) => {
+              const aScore = (a.isCompleted ? 2 : 0) + (!a.isForeign ? 1 : 0);
+              const bScore = (b.isCompleted ? 2 : 0) + (!b.isForeign ? 1 : 0);
+              return bScore - aScore;
+            })
+            .slice(0, 6);
+
+          let foundStat = null;
+          for (const p of orderedCandidates) {
+            if (!active) break;
             try {
               const pRes = await fetch(`/api/horse-racing/program/${p.id}`).then((x) =>
                 x.ok ? x.json() : null
@@ -200,11 +211,30 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
               const pDetail = pRes?.detail || pRes?.programDetail;
               const stat = computeHorseHitStat(pDetail?.races);
               if (stat && active) {
+                foundStat = stat;
                 setHorseStat(stat);
                 break;
               }
             } catch {
               // continue checking next program
+            }
+          }
+
+          if (!foundStat && active) {
+            try {
+              const trackRes = await fetch('/api/ai/tracking-history?days=7').then((x) =>
+                x.ok ? x.json() : null
+              );
+              const hrCum = trackRes?.cumulative?.horseRacing;
+              if (active && hrCum?.settled > 0 && typeof hrCum.top3Rate === 'number') {
+                setHorseStat({
+                  rate: hrCum.top3Rate,
+                  hits: hrCum.top3Hits,
+                  total: hrCum.settled,
+                });
+              }
+            } catch {
+              // ignore tracking fallback error
             }
           }
         }
@@ -512,14 +542,26 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                   </button>
                 </>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => dismiss(() => onJumpToSection?.('home'))}
-                  className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 font-black text-xs sm:text-sm shadow-[0_0_24px_rgba(16,185,129,0.3)] transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <span>Terminale Geç</span>
-                  <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => dismiss(() => onJumpToSection?.('home'))}
+                    className="flex-1 px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 font-black text-xs sm:text-sm shadow-[0_0_24px_rgba(16,185,129,0.28)] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>Analize Başla</span>
+                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                  </button>
+                  {onOpenAIPerformance && (
+                    <button
+                      type="button"
+                      onClick={onOpenAIPerformance}
+                      className="px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-slate-200 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                      <span>AI Karnesi</span>
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -594,7 +636,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center justify-between pt-1.5 border-t border-white/[0.06] text-[10px]">
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06] text-[10px]">
                   <span className="text-slate-400 truncate">
                     {bestHorse ? bestHorse.place : horseProgramName || 'TJK Bugün'}
                   </span>
@@ -642,7 +684,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center justify-between pt-1.5 border-t border-white/[0.06] text-[10px]">
+                <div className="flex items-center justify-between gap-2.5 pt-1.5 border-t border-white/[0.06] text-[10px]">
                   <span className="text-slate-400 truncate">
                     {bestStock ? bestStock.name : 'Borsa İstanbul'}
                   </span>
