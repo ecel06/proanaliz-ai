@@ -344,7 +344,6 @@ export const App: React.FC = () => {
   const [isWelcomeOpen, setIsWelcomeOpen] = useState<boolean>(() => {
     try {
       if (sessionStorage.getItem('proanaliz_reopen_welcome') === '1') {
-        sessionStorage.removeItem('proanaliz_reopen_welcome');
         return true;
       }
       if (getStoredUser()) return false;
@@ -402,6 +401,7 @@ export const App: React.FC = () => {
 
   const handleCloseWelcome = () => {
     try {
+      sessionStorage.removeItem('proanaliz_reopen_welcome');
       sessionStorage.setItem('proanaliz_welcome_shown', '1');
       localStorage.setItem('proanaliz_welcome_seen_v1', '1');
     } catch {
@@ -412,6 +412,9 @@ export const App: React.FC = () => {
   };
 
   const handleOpenWelcome = () => {
+    try {
+      sessionStorage.setItem('proanaliz_reopen_welcome', '1');
+    } catch {}
     setWelcomeDefaultMenuOpen(false);
     setIsWelcomeOpen(true);
   };
@@ -494,7 +497,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.227';
+  const CLIENT_BUILD_VERSION = '2026.11.20.228';
 
   // Clean up one-time cache-buster query param (?_t=...) after update reload & capture referral (?ref=...)
   useEffect(() => {
@@ -650,9 +653,7 @@ export const App: React.FC = () => {
       if (isWelcomeOpenRef.current) {
         sessionStorage.setItem('proanaliz_reopen_welcome', '1');
       }
-      if (serverVersion) {
-        localStorage.setItem('proanaliz_dismissed_version', serverVersion);
-      }
+      localStorage.removeItem('proanaliz_dismissed_version');
     } catch (e) { }
 
     // 1. Unregister and notify service worker
