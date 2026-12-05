@@ -804,7 +804,22 @@ export function getAllUsers() {
 }
 
 export function updateUserVip(userId, planDays = 30, planName = 'Yönetici VIP') {
-  return activateUserVip(userId, planDays, planName);
+  const days = Number(planDays);
+  if (days <= 0) {
+    const user = usersMap.get(userId);
+    if (!user) return { success: false, error: 'Kullanıcı bulunamadı.' };
+    user.isVip = false;
+    user.vipPlan = null;
+    user.vipExpiresAt = null;
+    saveUsers();
+    logActivity('VIP_REVOKE', `${user.name} (${user.email}) VIP yetkisi yönetici tarafından kaldırıldı`, { userId });
+    return { success: true, user: sanitizeUser(user) };
+  }
+  const result = activateUserVip(userId, days, planName);
+  if (result.success && result.user) {
+    logActivity('VIP_GRANT', `${result.user.name} için +${days} Gün VIP tanımlandı (${planName})`, { userId, days, planName });
+  }
+  return result;
 }
 
 export function updateUserDetails(userId, { name, phone, planDays, planName }) {

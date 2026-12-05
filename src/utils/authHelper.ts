@@ -16,6 +16,7 @@ export interface User {
   referralCount?: number;
   referredBy?: string | null;
   createdAt?: number;
+  lastLoginAt?: number;
 }
 
 export interface EditorMatch {
@@ -92,15 +93,25 @@ export function getStoredUser(): User | null {
   }
 }
 
-export function saveAuthSession(token: string, user: User, rememberMe: boolean = true): void {
+export function saveAuthSession(token: string, user: User, rememberMe?: boolean): void {
   if (typeof window === 'undefined') return;
   try {
-    // Always persist to localStorage so mobile pull-to-refresh or tab reload never drops the session
-    localStorage.setItem(TOKEN_KEY, token);
-    localStorage.setItem(USER_KEY, JSON.stringify(user));
-    if (!rememberMe) {
+    // When rememberMe is omitted (e.g. token refresh), preserve current storage mode
+    const resolvedRemember =
+      rememberMe !== undefined
+        ? rememberMe
+        : Boolean(localStorage.getItem(TOKEN_KEY) || !sessionStorage.getItem(TOKEN_KEY));
+
+    if (resolvedRemember) {
+      localStorage.setItem(TOKEN_KEY, token);
+      localStorage.setItem(USER_KEY, JSON.stringify(user));
+      sessionStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(USER_KEY);
+    } else {
       sessionStorage.setItem(TOKEN_KEY, token);
       sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
     }
   } catch {}
 }
