@@ -428,43 +428,43 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       </header>
 
       {/* Main Split Stage (Fixed Full-Page Viewport Fit) */}
-      <main className="relative z-10 flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-8 py-2 sm:py-4 flex items-center">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-6 lg:gap-10 items-center">
-          {/* Left Column: Centered Mobile / Editorial Desktop Brand & Greeting */}
-          <div className="lg:col-span-6 flex flex-col items-center text-center lg:items-start lg:text-left space-y-2.5 sm:space-y-3.5">
-            <div className="flex items-center justify-center lg:justify-start gap-3 sm:gap-3.5 w-full max-w-lg">
+      <main className="relative z-10 flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-1.5 pb-2.5 sm:py-4 flex items-start lg:items-center">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-10 items-center my-auto lg:my-0">
+          {/* Left Column: Bold Top-Anchored Brand & Greeting */}
+          <div className="lg:col-span-6 flex flex-col items-center text-center lg:items-start lg:text-left space-y-3 sm:space-y-4">
+            <div className="flex items-center justify-center lg:justify-start gap-3 sm:gap-4 w-full max-w-lg">
               <div className="relative shrink-0">
-                <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-emerald-400/45 via-teal-300/25 to-cyan-400/45 blur-md animate-pulse pointer-events-none" />
-                <div className="relative p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/85 via-teal-300/40 to-cyan-400/85 shadow-[0_0_28px_rgba(16,185,129,0.38)]">
-                  <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-[14px] bg-slate-950/90 backdrop-blur-md flex items-center justify-center">
-                    <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400 animate-pulse drop-shadow-[0_0_12px_rgba(52,211,153,0.85)]" />
+                <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-emerald-400/50 via-teal-300/30 to-cyan-400/50 blur-md animate-pulse pointer-events-none" />
+                <div className="relative p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/90 via-teal-300/45 to-cyan-400/90 shadow-[0_0_32px_rgba(16,185,129,0.42)]">
+                  <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-[14px] bg-slate-950/90 backdrop-blur-md flex items-center justify-center">
+                    <Sparkles className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-400 animate-pulse drop-shadow-[0_0_14px_rgba(52,211,153,0.9)]" />
                   </div>
                 </div>
               </div>
               <div className="min-w-0 text-left">
-                <h1 className="text-[1.9rem] sm:text-5xl xl:text-[3.6rem] font-black uppercase tracking-[0.05em] leading-none bg-gradient-to-r from-emerald-300 via-white to-emerald-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_32px_rgba(16,185,129,0.42)]">
+                <h1 className="text-[clamp(1.95rem,7.4vw,2.75rem)] sm:text-[3.35rem] xl:text-[4.1rem] font-black uppercase tracking-[0.04em] leading-none bg-gradient-to-r from-emerald-300 via-white to-emerald-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_36px_rgba(16,185,129,0.45)]">
                   PROANALİZ AI
                 </h1>
-                <span className="block mt-1 text-[10px] sm:text-xs font-bold uppercase tracking-[0.16em] text-slate-400 truncate">
+                <span className="block mt-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-[0.18em] text-slate-300/90 truncate">
                   Yapay Zeka &amp; Quant Platformu
                 </span>
               </div>
             </div>
 
-            <div className="space-y-1.5 sm:space-y-2 w-full max-w-lg">
-              <div className="h-[2.5px] w-full rounded-full bg-gradient-to-r from-emerald-400/15 via-emerald-300 to-cyan-400/15 lg:from-emerald-400 lg:via-teal-300 lg:to-cyan-400/20 shadow-[0_0_18px_rgba(16,185,129,0.55)]" />
+            <div className="space-y-2 sm:space-y-2.5 w-full max-w-lg">
+              <div className="h-[3px] w-full rounded-full bg-gradient-to-r from-emerald-400/20 via-emerald-300 to-cyan-400/20 lg:from-emerald-400 lg:via-teal-300 lg:to-cyan-400/20 shadow-[0_0_20px_rgba(16,185,129,0.6)]" />
               <div className="pt-0.5 flex flex-col sm:flex-row items-center justify-center lg:justify-between gap-1.5 sm:gap-2 w-full">
-                <h2 className="text-2xl sm:text-3xl xl:text-[2.25rem] font-black tracking-tight text-emerald-300 leading-tight">
+                <h2 className="text-[1.7rem] sm:text-[2.15rem] xl:text-[2.45rem] font-black tracking-tight text-emerald-300 leading-tight">
                   Hoş Geldiniz
                 </h2>
                 {isLoggedIn && userName && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-[11px] sm:text-xs font-bold text-slate-200">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-xs font-bold text-slate-200">
                     <span className="text-slate-400 font-medium">Keyifli analizler,</span>
                     <span className="text-emerald-300">{userName}</span>
                   </span>
                 )}
               </div>
-              <p className="text-[11px] sm:text-sm text-slate-400 leading-snug max-w-md mx-auto lg:mx-0">
+              <p className="text-xs sm:text-sm text-slate-300/90 leading-snug max-w-md mx-auto lg:mx-0">
                 Canlı futbol bülteni, TJK hipodrom yarışları ve BIST hisse piyasaları tek şeffaf
                 ekranda.
               </p>
