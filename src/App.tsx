@@ -485,7 +485,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.217';
+  const CLIENT_BUILD_VERSION = '2026.11.20.218';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {

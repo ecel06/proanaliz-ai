@@ -386,13 +386,16 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
 
       {/* Minimal Top Navigation Bar */}
       <header className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-3 sm:pt-5 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-400/20 to-cyan-400/10 border border-emerald-400/30 flex items-center justify-center shadow-inner">
-            <Sparkles className="w-4 h-4 text-emerald-400" />
+        <div className="flex items-center gap-3">
+          <div className="relative shrink-0">
+            <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-emerald-400/45 to-cyan-400/35 blur-sm animate-pulse pointer-events-none" />
+            <div className="relative w-9 h-9 rounded-xl bg-slate-950/90 border border-emerald-400/40 flex items-center justify-center shadow-[0_0_16px_rgba(16,185,129,0.28)]">
+              <Sparkles className="w-4 h-4 text-emerald-400 animate-pulse" />
+            </div>
           </div>
           <div>
-            <div className="text-[11px] font-black tracking-[0.26em] text-white uppercase">
-              PROANALİZ <span className="text-emerald-400">AI</span>
+            <div className="text-sm sm:text-base font-black tracking-[0.2em] uppercase bg-gradient-to-r from-white via-emerald-300 to-cyan-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_14px_rgba(16,185,129,0.3)]">
+              PROANALİZ AI
             </div>
             <div className="flex items-center gap-1.5 text-[10px] text-slate-400 font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -442,17 +445,26 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-10 items-center">
           {/* Left Column: Grand Flashy "Hoş Geldiniz" Hero & Primary Actions */}
           <div className="lg:col-span-6 flex flex-col items-start text-left space-y-2.5 sm:space-y-4">
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <div className="p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/80 via-teal-300/35 to-cyan-400/80 shadow-[0_0_32px_rgba(16,185,129,0.35)]">
-                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-[14px] bg-slate-950/90 backdrop-blur-md flex items-center justify-center">
-                  <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 drop-shadow-[0_0_12px_rgba(52,211,153,0.8)]" />
+            <div className="flex items-center gap-3 sm:gap-3.5">
+              <div className="relative shrink-0">
+                <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-emerald-400/45 via-teal-300/25 to-cyan-400/45 blur-md animate-pulse pointer-events-none" />
+                <div className="relative p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/85 via-teal-300/40 to-cyan-400/85 shadow-[0_0_32px_rgba(16,185,129,0.38)]">
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-[14px] bg-slate-950/90 backdrop-blur-md flex items-center justify-center">
+                    <Sparkles className="w-5 h-5 sm:w-5.5 sm:h-5.5 text-emerald-400 animate-pulse drop-shadow-[0_0_12px_rgba(52,211,153,0.85)]" />
+                  </div>
                 </div>
               </div>
-              <div>
-                <span className="block text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.32em] text-emerald-400">
-                  PROANALİZ AI TERMİNALİ
-                </span>
-                <span className="text-[10px] sm:text-[11px] font-medium text-slate-400">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xl sm:text-2xl xl:text-[1.85rem] font-black uppercase tracking-[0.18em] leading-none bg-gradient-to-r from-emerald-300 via-white to-cyan-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_18px_rgba(16,185,129,0.35)]">
+                    PROANALİZ AI
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-300 bg-emerald-500/12 border border-emerald-400/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                    TERMİNAL
+                  </span>
+                </div>
+                <span className="block mt-1 text-[10px] sm:text-[11px] font-medium text-slate-400">
                   Bağımsız Yapay Zeka &amp; Quant Platformu
                 </span>
               </div>
