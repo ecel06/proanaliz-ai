@@ -448,7 +448,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
               </div>
 
               <div className="relative rounded-[14.5px] bg-[#060b16]/90 backdrop-blur-md px-3.5 py-2.5 sm:px-5 sm:py-3.5">
-                <div className="flex items-center justify-center lg:justify-start gap-3 sm:gap-4 w-full">
+                <div className="flex items-center justify-center gap-3 sm:gap-4 w-full">
                   <div className="relative shrink-0">
                     <div className="absolute -inset-1.5 rounded-2xl bg-gradient-to-r from-emerald-400/45 via-teal-300/25 to-cyan-400/45 blur-md animate-brand-aura pointer-events-none" />
                     <div className="relative w-11 h-11 sm:w-14 sm:h-14 p-[2px] rounded-2xl overflow-hidden shadow-[0_0_24px_rgba(16,185,129,0.4)]">
@@ -465,12 +465,12 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="relative min-w-0 flex-1 text-left">
+                  <div className="relative min-w-0 text-center">
                     <span
                       aria-hidden="true"
                       className="pointer-events-none absolute -inset-x-3 -inset-y-1 rounded-full bg-gradient-to-r from-emerald-500/20 via-cyan-400/20 to-emerald-500/20 blur-xl animate-brand-aura"
                     />
-                    <h1 className="relative text-[clamp(1.58rem,6.1vw,2.3rem)] sm:text-[2.45rem] xl:text-[2.85rem] font-black uppercase tracking-[0.03em] leading-none flex items-baseline gap-1.5 sm:gap-2 whitespace-nowrap">
+                    <h1 className="relative text-[clamp(1.58rem,6.1vw,2.3rem)] sm:text-[2.45rem] xl:text-[2.85rem] font-black uppercase tracking-[0.03em] leading-none flex items-baseline justify-center gap-1.5 sm:gap-2 whitespace-nowrap">
                       <span className="bg-gradient-to-r from-white via-emerald-300 to-cyan-200 bg-clip-text text-transparent animate-brand-aurora drop-shadow-[0_0_24px_rgba(16,185,129,0.4)]">
                         PROANALİZ
                       </span>
