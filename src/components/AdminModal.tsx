@@ -10,10 +10,8 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertCircle,
-  Server,
   MessageCircle,
   Lock,
-  Layers,
   Sparkles,
   DollarSign,
   Radio,
@@ -33,8 +31,11 @@ import {
   User,
   EditorCoupon,
   SupportTicket,
+  PendingVerificationCode,
   fetchAdminStatsApi,
   fetchAdminUsersApi,
+  createAdminUserApi,
+  fetchAdminPendingCodesApi,
   updateUserVipApi,
   updateUserRoleApi,
   updateUserDetailsApi,
@@ -60,6 +61,7 @@ import {
   AdminConfirmDialog,
   AdminUserEditModal,
   AdminOwnPasswordModal,
+  AdminCreateUserModal,
   ConfirmDialogState,
 } from './admin/AdminDialogs';
 import { AdminOverviewTab } from './admin/AdminOverviewTab';
@@ -74,8 +76,7 @@ type AdminTab =
   | 'announcement'
   | 'logs'
   | 'system'
-  | 'promos'
-  | 'tiers';
+  | 'promos';
 
 interface AdminModalProps {
   isOpen: boolean;
@@ -101,12 +102,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [promos, setPromos] = useState<any[]>([]);
   const [editorCoupons, setEditorCoupons] = useState<EditorCoupon[]>([]);
   const [servicesHealth, setServicesHealth] = useState<any>(null);
+  const [pendingCodes, setPendingCodes] = useState<PendingVerificationCode[]>([]);
   const [actionMessage, setActionMessage] = useState<{ text: string; isError: boolean } | null>(null);
 
   // Dialog states (zero browser prompt/confirm/alert)
   const [confirmState, setConfirmState] = useState<ConfirmDialogState | null>(null);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [isOwnPassOpen, setIsOwnPassOpen] = useState(false);
+  const [isCreateUserOpen, setIsCreateUserOpen] = useState(false);
 
   // Support Tickets State
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
@@ -181,7 +184,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const loadData = async () => {
     setLoading(true);
     try {
-      const [statsRes, usersRes, promosRes, couponsRes, healthRes, annRes, ticketsRes] = await Promise.all([
+      const [statsRes, usersRes, promosRes, couponsRes, healthRes, annRes, ticketsRes, codesRes] = await Promise.all([
         fetchAdminStatsApi(),
         fetchAdminUsersApi(),
         fetchAdminPromosApi(),
@@ -189,6 +192,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         fetchServicesHealthApi(),
         fetchAnnouncementApi(),
         fetchAdminSupportTicketsApi(),
+        fetchAdminPendingCodesApi(),
       ]);
       if (statsRes.success) setStats(statsRes.stats);
       if (usersRes.success && usersRes.users) {
@@ -199,6 +203,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       if (couponsRes.success && couponsRes.coupons) setEditorCoupons(couponsRes.coupons);
       if (healthRes.success && healthRes.health) setServicesHealth(healthRes.health);
       if (ticketsRes?.success && Array.isArray(ticketsRes.tickets)) setTickets(ticketsRes.tickets);
+      if (codesRes?.success && Array.isArray(codesRes.codes)) setPendingCodes(codesRes.codes);
       if (annRes?.success && annRes.announcement) {
         setAnnouncementMode(annRes.announcement.mode || 'auto');
         setAnnouncementText(annRes.announcement.mode === 'manual' ? annRes.announcement.text || '' : '');
@@ -333,6 +338,26 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     } else {
       showFeedback(res.error || 'Şifre güncellenemedi', true);
     }
+  };
+
+  const handleCreateUserSubmit = async (payload: {
+    name: string;
+    email: string;
+    password: string;
+    phone?: string;
+    planDays?: number;
+    planName?: string;
+    role?: 'admin' | 'user';
+  }) => {
+    const res = await createAdminUserApi(payload);
+    if (res.success && res.user) {
+      setUsers((prev) => [res.user!, ...prev]);
+      showFeedback(`"${res.user.name}" üye hesabı oluşturuldu.`);
+      loadData();
+      return true;
+    }
+    showFeedback(res.error || 'Kullanıcı oluşturulamadı.', true);
+    return false;
   };
 
   const handleChangeOwnPasswordSubmit = async (currentPassword: string, newPassword: string) => {
@@ -608,7 +633,6 @@ export const AdminModal: React.FC<AdminModalProps> = ({
           badge: String(stats?.activityLogs?.length || 0),
           badgeTone: 'slate',
         },
-        { id: 'tiers', label: 'Paket Kuralları', icon: <Layers className="w-4 h-4" /> },
       ],
     },
   ];
@@ -626,7 +650,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         <div className="pointer-events-none absolute -bottom-32 -right-32 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl" />
 
         {/* Top Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800/80 shrink-0 relative z-10 gap-3">
+        <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-800/80 shrink-0 relative z-10 gap-3">
           <div className="flex items-center space-x-2.5 min-w-0">
             <div className="p-2 rounded-xl bg-gradient-to-br from-rose-500/20 to-amber-500/20 border border-rose-500/40 text-amber-400 shrink-0">
               <ShieldCheck className="w-5 h-5 text-rose-400" />
@@ -637,6 +661,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-black border border-rose-500/30">
                   KURUCU &amp; ADMİN
                 </span>
+                {avgSystemHealth !== null && (
+                  <span className="hidden lg:inline-flex items-center gap-1.5 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold border border-emerald-500/30">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>%{avgSystemHealth} Çevrimiçi</span>
+                  </span>
+                )}
               </div>
               <p className="text-[11px] text-slate-400 truncate hidden sm:block">
                 Finans &amp; Gelir, Yönetici Kuponları, Canlı Bot Sağlığı ve Üye CRM Yönetimi
@@ -687,7 +717,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         {/* Action Feedback Toast */}
         {actionMessage && (
           <div
-            className={`mt-2.5 p-2.5 rounded-xl text-xs font-bold text-center flex items-center justify-center gap-2 shrink-0 relative z-10 ${
+            className={`mb-2.5 p-2.5 rounded-xl text-xs font-bold text-center flex items-center justify-center gap-2 shrink-0 relative z-10 ${
               actionMessage.isError
                 ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
                 : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
@@ -697,60 +727,6 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             <span>{actionMessage.text}</span>
           </div>
         )}
-
-        {/* Quick KPI Bar */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 my-3 shrink-0 relative z-10">
-          <div className="p-2.5 rounded-2xl bg-slate-950/70 border border-slate-800/80">
-            <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-blue-400" />
-              <span>Toplam Kayıtlı</span>
-            </div>
-            <div className="text-lg sm:text-xl font-black text-white mt-0.5 font-mono">
-              {stats?.totalUsers || users.length || 0}
-            </div>
-          </div>
-
-          <div className="p-2.5 rounded-2xl bg-slate-950/70 border border-slate-800/80">
-            <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1.5">
-              <Crown className="w-3.5 h-3.5 text-amber-400" />
-              <span>Aktif VIP Üye</span>
-            </div>
-            <div className="text-lg sm:text-xl font-black text-amber-400 mt-0.5 font-mono">
-              {stats?.vipUsers || users.filter((u) => u.isVip).length || 0}
-            </div>
-          </div>
-
-          <div className="p-2.5 rounded-2xl bg-slate-950/70 border border-slate-800/80">
-            <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1.5">
-              <DollarSign className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Tahmini Aylık MRR</span>
-            </div>
-            <div className="text-lg sm:text-xl font-black text-emerald-400 font-mono mt-0.5">
-              ₺{(stats?.estimatedMrr || 0).toLocaleString('tr-TR')}
-            </div>
-          </div>
-
-          <div className="p-2.5 rounded-2xl bg-slate-950/70 border border-slate-800/80">
-            <div className="text-[10px] font-bold text-slate-400 flex items-center gap-1.5">
-              <Server className="w-3.5 h-3.5 text-purple-400" />
-              <span>Sistem Sağlığı</span>
-            </div>
-            <div className="text-xs font-mono font-bold text-emerald-400 mt-1 flex items-center gap-1.5">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  servicesHealth?.status === 'operational' || avgSystemHealth === null
-                    ? 'bg-emerald-400 animate-pulse'
-                    : 'bg-amber-400'
-                }`}
-              />
-              <span>
-                {avgSystemHealth !== null
-                  ? `%${avgSystemHealth} Çevrimiçi • ${servicesHealth?.server?.memoryMb || 0}MB`
-                  : 'Kontrol Ediliyor...'}
-              </span>
-            </div>
-          </div>
-        </div>
 
         {/* Mobile Horizontal Pill Navigation */}
         <div className="flex md:hidden items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5 mb-2.5 border-b border-slate-800 shrink-0 relative z-10">
@@ -781,6 +757,15 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               )}
             </button>
           ))}
+          <a
+            href="/video-ad.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-2.5 py-1.5 rounded-xl font-black text-xs whitespace-nowrap shrink-0 flex items-center gap-1.5 bg-purple-500/20 border border-purple-500/40 text-purple-300"
+          >
+            <Video className="w-3.5 h-3.5" />
+            <span>3D Stüdyo ↗</span>
+          </a>
         </div>
 
         {/* Main Workspace Split: Desktop Left Sidebar + Content */}
@@ -854,6 +839,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 stats={stats}
                 tickets={tickets}
                 servicesHealth={servicesHealth}
+                pendingCodes={pendingCodes}
                 loading={loading}
                 onNavigateTab={setActiveTab}
                 onGenerateTodayCoupon={handleGenerateTodayCoupon}
@@ -882,6 +868,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 users={users}
                 currentUserId={currentUser.id}
                 onExportCsv={handleExportCsv}
+                onOpenCreateModal={() => setIsCreateUserOpen(true)}
                 onGiveVip={handleGiveVip}
                 onOpenEditModal={(u) => setEditingUser(u)}
                 onRequestDeleteUser={handleDeleteUserRequest}
@@ -1035,27 +1022,31 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               <div className="flex-1 overflow-y-auto no-scrollbar space-y-4 pr-1 text-xs text-slate-300">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-500/15 to-slate-950 border border-emerald-500/30 space-y-1">
-                    <span className="text-[10px] font-black uppercase text-emerald-400 tracking-wider">Aylık Tahmini MRR</span>
+                    <span className="text-[10px] font-black uppercase text-emerald-400 tracking-wider">Aylık Gerçekçi MRR</span>
                     <div className="text-2xl font-black text-white font-mono">
                       ₺{(stats?.estimatedMrr || 0).toLocaleString('tr-TR')}
                     </div>
-                    <div className="text-[10px] text-slate-400">Aktif {stats?.vipUsers || 0} VIP aboneden üretilen düzenli ciro</div>
+                    <div className="text-[10px] text-slate-400">
+                      {stats?.paidVipCount ?? stats?.vipUsers ?? 0} ücretli abonelikten hesaplanır (denemeler hariç)
+                    </div>
                   </div>
 
                   <div className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-500/15 to-slate-950 border border-amber-500/30 space-y-1">
-                    <span className="text-[10px] font-black uppercase text-amber-400 tracking-wider">Tahmini Toplam Hacim</span>
+                    <span className="text-[10px] font-black uppercase text-amber-400 tracking-wider">Deneme &amp; Hediye VIP</span>
                     <div className="text-2xl font-black text-amber-300 font-mono">
-                      ₺{(stats?.totalRevenue || 0).toLocaleString('tr-TR')}
+                      {stats?.trialVipCount ?? 0} Üye
                     </div>
-                    <div className="text-[10px] text-slate-400">Kullanıcı başına LTV tahmini ile kümülatif hacim</div>
+                    <div className="text-[10px] text-slate-400">
+                      Dönüşürse +₺{((stats?.trialVipCount || 0) * 990).toLocaleString('tr-TR')} potansiyel aylık gelir
+                    </div>
                   </div>
 
                   <div className="p-3.5 rounded-2xl bg-gradient-to-br from-blue-500/15 to-slate-950 border border-blue-500/30 space-y-1">
                     <span className="text-[10px] font-black uppercase text-blue-400 tracking-wider">VIP Dönüşüm Oranı</span>
                     <div className="text-2xl font-black text-blue-300 font-mono">
-                      %{stats?.totalUsers ? Math.round(((stats?.vipUsers || 0) / stats.totalUsers) * 100) : 0}
+                      %{stats?.totalUsers ? Math.round(((stats?.paidVipCount ?? stats?.vipUsers ?? 0) / stats.totalUsers) * 100) : 0}
                     </div>
-                    <div className="text-[10px] text-slate-400">Toplam {stats?.totalUsers || 0} kayıtlı kullanıcı içindeki payı</div>
+                    <div className="text-[10px] text-slate-400">Toplam {stats?.totalUsers || 0} üye içindeki ücretli VIP oranı</div>
                   </div>
                 </div>
 
@@ -1130,6 +1121,28 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
                       <div className="text-slate-400">Sezonluk / Yıllık VIP:</div>
                       <div className="font-black text-emerald-400 text-sm">4.900 ₺ / Sezon</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Merged Free vs VIP Plan Matrix */}
+                <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
+                  <h3 className="font-black text-white text-xs sm:text-sm flex items-center gap-2">
+                    <Crown className="w-4 h-4 text-amber-400" />
+                    <span>Free (Standart) vs. VIP Paket Erişim Kuralları</span>
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+                    <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1.5 text-slate-400">
+                      <div className="font-black text-white text-xs uppercase mb-1">Free (Ücretsiz) Plan</div>
+                      <div>✓ Tüm liglerin canlı maç bülteni &amp; form tabloları</div>
+                      <div>✓ Günün İdeal Kuponu, TJK bülteni &amp; Döviz/Borsa özeti</div>
+                      <div className="text-rose-400/80">✗ Banko (%85+), Sürpriz Kuponlar &amp; Quant AL Sinyalleri Kilitli</div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-gradient-to-b from-amber-500/10 to-slate-900 border border-amber-400/40 space-y-1.5 text-amber-100">
+                      <div className="font-black text-amber-300 text-xs uppercase mb-1">👑 VIP Kulübü (Full Erişim)</div>
+                      <div>★ Banko (%85+) &amp; Sürpriz Kuponlar + TJK Altılı Robotu</div>
+                      <div>★ Borsa &amp; Kripto Quant &quot;GÜÇLÜ AL&quot; Sinyalleri</div>
+                      <div className="text-emerald-400 font-bold">★ Süresi dolduğunda hesap silinmez, otomatik Free plana geçer</div>
                     </div>
                   </div>
                 </div>
@@ -1696,56 +1709,6 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               </div>
             )}
 
-            {/* FREE VS VIP TIERS */}
-            {activeTab === 'tiers' && (
-              <div className="flex-1 overflow-y-auto no-scrollbar space-y-3 pr-1 text-xs text-slate-300">
-                <div className="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-3">
-                  <h3 className="font-black text-white text-sm flex items-center gap-2">
-                    <Crown className="w-4 h-4 text-amber-400" />
-                    <span>Free (Standart) vs. VIP Üyelik Kullanım Kuralları</span>
-                  </h3>
-                  <p className="text-[11px] text-slate-400 leading-relaxed">
-                    VIP süresi dolan kullanıcıların hesabı silinmez; otomatik olarak Free (Ücretsiz) plana düşürülür.
-                  </p>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                    <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-black text-white text-xs uppercase tracking-wider">Free (Ücretsiz) Plan</span>
-                        <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-bold">Herkes Açık</span>
-                      </div>
-                      <ul className="space-y-1.5 text-[11px] text-slate-400">
-                        <li>✓ Tüm liglerin canlı maç bülteni &amp; skorları</li>
-                        <li>✓ Temel oranlar, form durumları &amp; puan tablosu</li>
-                        <li>✓ <strong>1 Adet Kupon:</strong> Günün İdeal Kuponu açık</li>
-                        <li>✓ TJK yarış bülteni ve at listeleri</li>
-                        <li>✓ Canlı Döviz, Altın &amp; Borsa genel görünümü</li>
-                        <li className="text-rose-400/80">✗ Banko (%85+) &amp; Sürpriz Kuponlar Kilitli</li>
-                        <li className="text-rose-400/80">✗ TJK Altılı Robotu Hazır Kuponu Kilitli</li>
-                        <li className="text-rose-400/80">✗ Borsa Quant &quot;GÜÇLÜ AL&quot; Sinyalleri Kilitli</li>
-                      </ul>
-                    </div>
-
-                    <div className="p-3.5 rounded-xl bg-gradient-to-b from-amber-500/10 to-slate-900 border border-amber-400/40 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-black text-amber-300 text-xs uppercase tracking-wider">👑 VIP Kulübü Üyesi</span>
-                        <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black">Full Erişim</span>
-                      </div>
-                      <ul className="space-y-1.5 text-[11px] text-amber-100">
-                        <li>★ <strong>Günün Banko Kuponu (%85+ Güvenilirlik)</strong></li>
-                        <li>★ <strong>Yüksek Oranlı Sürpriz Kupon</strong></li>
-                        <li>★ <strong>TJK Altılı Robotu:</strong> Günün Cazip Banko Tekleri</li>
-                        <li>★ <strong>Borsa &amp; Kripto:</strong> Quant &quot;GÜÇLÜ AL&quot; Sinyalleri</li>
-                        <li>★ <strong>Sınırsız AI Kupon &amp; Sohbet Robotu</strong></li>
-                        <li>★ <strong>Anlık VIP Push Bildirimleri</strong></li>
-                        <li className="text-emerald-400 font-bold">★ Reklamsız, öncelikli VIP terminal desteği</li>
-                      </ul>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* ANNOUNCEMENT CMS */}
             {activeTab === 'announcement' && (
               <div className="flex-1 overflow-y-auto no-scrollbar space-y-4 pr-1 text-xs text-slate-300">
@@ -2006,6 +1969,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         isOpen={isOwnPassOpen}
         onClose={() => setIsOwnPassOpen(false)}
         onSubmit={handleChangeOwnPasswordSubmit}
+      />
+
+      <AdminCreateUserModal
+        isOpen={isCreateUserOpen}
+        onClose={() => setIsCreateUserOpen(false)}
+        onCreate={handleCreateUserSubmit}
       />
     </div>
   );

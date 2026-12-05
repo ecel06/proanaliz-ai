@@ -348,6 +348,58 @@ export async function deleteUserApi(userId: string): Promise<{ success: boolean;
   }
 }
 
+export interface PendingVerificationCode {
+  id: string;
+  type: 'otp' | 'reset';
+  target: string;
+  name?: string;
+  email?: string;
+  phone?: string | null;
+  code: string;
+  createdAt: number;
+  expiresAt: number;
+}
+
+export async function createAdminUserApi(payload: {
+  name: string;
+  email: string;
+  password: string;
+  phone?: string;
+  planDays?: number;
+  planName?: string;
+  role?: 'admin' | 'user';
+}): Promise<{ success: boolean; user?: User; error?: string }> {
+  const token = getStoredToken();
+  if (!token) return { success: false, error: 'Yetki yok.' };
+  try {
+    const res = await fetch('/api/admin/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
+  } catch {
+    return { success: false, error: 'Kullanıcı oluşturulamadı.' };
+  }
+}
+
+export async function fetchAdminPendingCodesApi(): Promise<{
+  success: boolean;
+  codes?: PendingVerificationCode[];
+  error?: string;
+}> {
+  const token = getStoredToken();
+  if (!token) return { success: false, error: 'Yetki yok.' };
+  try {
+    const res = await fetch('/api/admin/pending-codes', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    return await res.json();
+  } catch {
+    return { success: false, codes: [] };
+  }
+}
+
 export async function fetchAdminPromosApi(): Promise<{ success: boolean; promos?: any[]; error?: string }> {
   const token = getStoredToken();
   if (!token) return { success: false, error: 'Yetki yok.' };

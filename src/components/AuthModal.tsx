@@ -301,7 +301,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           setOtpCode(res.code);
           setOtpSentNotice(`Doğrulama kodu oluşturuldu ve otomatik dolduruldu: ${res.code}`);
         } else {
-          setOtpSentNotice('6 haneli doğrulama kodu telefonunuza iletildi.');
+          setOtpSentNotice('6 haneli kod oluşturuldu. SMS gelmediyse kodu yönetici WhatsApp hattından alabilirsiniz.');
         }
       } else {
         setError(res.error || 'Kod gönderilemedi.');
@@ -354,7 +354,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           setForgotCode(res.code);
           setForgotNotice(`Güvenlik kodu oluşturuldu: ${res.code} (Otomatik dolduruldu)`);
         } else {
-          setForgotNotice('Şifre sıfırlama kodunuz başarıyla iletildi.');
+          setForgotNotice('Sıfırlama kodu oluşturuldu. E-posta/SMS ulaşmazsa yönetici WhatsApp destek hattından kodunuzu alabilirsiniz.');
         }
       } else {
         setError(res.error || 'Şifre sıfırlama kodu gönderilemedi.');
@@ -1133,22 +1133,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
                 )}
 
-                {mode === 'login' && (
-                  <div className="mt-3 text-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmail('admin@proanaliz.ai');
-                        setPassword('Password123!');
-                        setError(null);
-                      }}
-                      className="text-[11px] text-amber-400/90 hover:text-amber-300 underline underline-offset-4 cursor-pointer font-bold transition-colors inline-flex items-center gap-1"
-                    >
-                      <Crown className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Yönetici Hızlı Doldur (admin@proanaliz.ai)</span>
-                    </button>
-                  </div>
-                )}
               </>
             )}
 

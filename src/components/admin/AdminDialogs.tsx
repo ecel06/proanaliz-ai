@@ -13,6 +13,8 @@ import {
   ShieldCheck,
   Wand2,
   Ban,
+  UserPlus,
+  Mail,
 } from 'lucide-react';
 import { User, evaluatePasswordStrength } from '../../utils/authHelper';
 
@@ -569,6 +571,258 @@ export const AdminOwnPasswordModal: React.FC<AdminOwnPasswordModalProps> = ({
             className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black cursor-pointer disabled:opacity-50"
           >
             {busy ? 'Güncelleniyor...' : 'Şifreyi Güncelle'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+interface AdminCreateUserModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onCreate: (payload: {
+    name: string;
+    email: string;
+    password: string;
+    phone?: string;
+    planDays?: number;
+    planName?: string;
+    role?: 'admin' | 'user';
+  }) => Promise<boolean>;
+}
+
+export const AdminCreateUserModal: React.FC<AdminCreateUserModalProps> = ({
+  isOpen,
+  onClose,
+  onCreate,
+}) => {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [planDays, setPlanDays] = useState(30);
+  const [role, setRole] = useState<'user' | 'admin'>('user');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setName('');
+      setEmail('');
+      setPhone('');
+      setPassword('');
+      setPlanDays(30);
+      setRole('user');
+      setError(null);
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const generatePassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789!@#';
+    let out = '';
+    for (let i = 0; i < 10; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+    setPassword(out);
+    setShowPass(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (name.trim().length < 2) {
+      setError('Ad soyad en az 2 karakter olmalıdır.');
+      return;
+    }
+    if (!email.includes('@') || !email.includes('.')) {
+      setError('Geçerli bir e-posta adresi giriniz.');
+      return;
+    }
+    if (password.trim().length < 6) {
+      setError('Şifre en az 6 karakter olmalıdır.');
+      return;
+    }
+    const planLabel =
+      planDays <= 0
+        ? undefined
+        : planDays === 7
+        ? 'Haftalık VIP'
+        : planDays === 30
+        ? 'Aylık VIP'
+        : planDays === 365
+        ? 'Yıllık VIP'
+        : `${planDays} Gün VIP`;
+
+    setBusy(true);
+    try {
+      const ok = await onCreate({
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        password: password.trim(),
+        phone: phone.trim() || undefined,
+        planDays,
+        planName: planLabel,
+        role,
+      });
+      if (ok) onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose();
+      }}
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-md rounded-3xl bg-slate-900 border border-slate-700/80 p-5 sm:p-6 shadow-2xl space-y-3 my-auto"
+      >
+        <div className="flex items-center justify-between pb-2.5 border-b border-slate-800">
+          <div className="flex items-center gap-2 text-emerald-300 font-black text-sm">
+            <UserPlus className="w-4 h-4" />
+            <span>Yeni Üye / VIP Hesap Oluştur</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-bold">
+            {error}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Ad Soyad</label>
+            <div className="relative">
+              <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+              <input
+                type="text"
+                required
+                placeholder="Ahmet Yılmaz"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-hidden focus:border-emerald-400"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Telefon</label>
+            <div className="relative">
+              <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+              <input
+                type="tel"
+                placeholder="05XX XXX XX XX"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-hidden focus:border-emerald-400"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">E-Posta</label>
+          <div className="relative">
+            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+            <input
+              type="email"
+              required
+              placeholder="uye@gmail.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:outline-hidden focus:border-emerald-400"
+            />
+          </div>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-[10px] font-bold uppercase text-slate-400">Başlangıç Şifresi</label>
+            <button
+              type="button"
+              onClick={generatePassword}
+              className="text-[10px] text-cyan-300 hover:text-cyan-200 font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <Wand2 className="w-3 h-3" />
+              <span>Şifre Üret</span>
+            </button>
+          </div>
+          <div className="relative">
+            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500" />
+            <input
+              type={showPass ? 'text' : 'password'}
+              required
+              placeholder="En az 6 karakter"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full pl-8 pr-9 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs font-mono focus:outline-hidden focus:border-emerald-400"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPass(!showPass)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+            >
+              {showPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <div>
+            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Üyelik Paketi</label>
+            <select
+              value={planDays}
+              onChange={(e) => setPlanDays(Number(e.target.value))}
+              className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs cursor-pointer"
+            >
+              <option value={0}>Free (Ücretsiz)</option>
+              <option value={7}>7 Gün VIP</option>
+              <option value={30}>30 Gün (Aylık VIP)</option>
+              <option value={90}>90 Gün (3 Aylık VIP)</option>
+              <option value={365}>365 Gün (Yıllık VIP)</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Rol</label>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value as 'user' | 'admin')}
+              className="w-full px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs cursor-pointer"
+            >
+              <option value="user">Standart Üye</option>
+              <option value="admin">Yönetici (Admin)</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+          >
+            Vazgeç
+          </button>
+          <button
+            type="submit"
+            disabled={busy}
+            className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black cursor-pointer disabled:opacity-50"
+          >
+            {busy ? 'Oluşturuluyor...' : 'Üyeyi Oluştur'}
           </button>
         </div>
       </form>

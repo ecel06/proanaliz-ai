@@ -57,11 +57,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onOpenVIP,
   onLogout,
 }) => {
-  if (!isOpen || !user) return null;
-
   const [activeTab, setActiveTab] = useState<'overview' | 'edit' | 'promo' | 'support'>('overview');
-  const [name, setName] = useState(user.name || '');
-  const [phone, setPhone] = useState(user.phone || '');
+  const [name, setName] = useState(user?.name || '');
+  const [phone, setPhone] = useState(user?.phone || '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -82,9 +80,29 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
   // Security & Account Deletion State
   const [revokingSessions, setRevokingSessions] = useState(false);
+  const [confirmRevokeOtherSessions, setConfirmRevokeOtherSessions] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deletingAccount, setDeletingAccount] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && user) {
+      setName(user.name || '');
+      setPhone(user.phone || '');
+      setConfirmRevokeOtherSessions(false);
+      setShowDeleteConfirm(false);
+      setDeletePassword('');
+    }
+  }, [isOpen, user?.id]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
 
   const showFeedback = (text: string, isError: boolean = false) => {
     setFeedback({ text, isError });
@@ -104,10 +122,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   };
 
   useEffect(() => {
-    if (activeTab === 'support' && isOpen) {
+    if (activeTab === 'support' && isOpen && user) {
       loadUserTickets();
     }
-  }, [activeTab, isOpen]);
+  }, [activeTab, isOpen, user?.id]);
+
+  if (!isOpen || !user) return null;
 
   const handleSendTicket = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,12 +156,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   };
 
   const handleInvalidateSessions = async () => {
-    if (!window.confirm('Mevcut cihazınız hariç diğer tüm cihazlardaki oturumları kapatmak istediğinize emin misiniz?')) return;
     setRevokingSessions(true);
     try {
       const res = await invalidateOtherSessionsApi();
       if (res.success) {
-        showFeedback('Diğer tüm cihazlardaki oturumlar kapatıldı!');
+        setConfirmRevokeOtherSessions(false);
+        showFeedback('Diğer tüm cihazlardaki oturumlar kapatıldı.');
       } else {
         showFeedback(res.error || 'İşlem başarısız.', true);
       }
@@ -152,12 +172,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
 
   const handleDeleteAccount = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!window.confirm('DİKKAT: Hesabınızı kalıcı olarak silmek üzeresiniz. Bu işlem GERİ ALINAMAZ! Onaylıyor musunuz?')) return;
     setDeletingAccount(true);
     try {
       const res = await deleteOwnAccountApi(deletePassword.trim());
       if (res.success) {
-        alert('Hesabınız ve tüm verileriniz başarıyla kalıcı olarak silindi.');
         onClose();
         onLogout();
       } else {
@@ -627,15 +645,40 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               <p className="text-[11px] text-slate-400">
                 Hesabınıza başka bir telefon, tablet veya tarayıcıdan giriş yapıldıysa, şu anki cihazınız hariç diğer tüm açık oturumları anında sonlandırabilirsiniz.
               </p>
-              <button
-                type="button"
-                onClick={handleInvalidateSessions}
-                disabled={revokingSessions}
-                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span>{revokingSessions ? 'İşleniyor...' : 'Diğer Cihazlardaki Oturumları Kapat'}</span>
-              </button>
+              {!confirmRevokeOtherSessions ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmRevokeOtherSessions(true)}
+                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Diğer Cihazlardaki Oturumları Kapat</span>
+                </button>
+              ) : (
+                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-amber-200 font-bold">
+                    Bu cihaz hariç tüm oturumlar kapatılsın mı?
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRevokeOtherSessions(false)}
+                      disabled={revokingSessions}
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px] font-bold cursor-pointer"
+                    >
+                      Vazgeç
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleInvalidateSessions}
+                      disabled={revokingSessions}
+                      className="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black cursor-pointer disabled:opacity-50"
+                    >
+                      {revokingSessions ? 'Kapatılıyor...' : 'Evet, Kapat'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* KVKK / GDPR Tehlikeli Bölge (Hesap Silme) */}

@@ -604,12 +604,42 @@ export function registerUser({ name, email, password, phone, referredBy }) {
   return { success: true, token, user: safeUser };
 }
 
-export function googleAuth({ email, name, phone, sub }) {
-  if (!email) {
-    return { success: false, error: 'Google e-posta bilgisi alınamadı.' };
+export async function googleAuth({ email, name, phone, sub, idToken }) {
+  let verifiedEmail = null;
+  let verifiedName = null;
+  let verifiedSub = sub || null;
+
+  // Verify Google OAuth ID token when supplied
+  if (idToken) {
+    try {
+      const verifyRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(String(idToken))}`
+      );
+      if (!verifyRes.ok) {
+        return { success: false, error: 'Google kimlik doğrulaması başarısız.' };
+      }
+      const tokenInfo = await verifyRes.json();
+      if (tokenInfo.email && tokenInfo.email_verified === 'true') {
+        verifiedEmail = String(tokenInfo.email).trim().toLowerCase();
+        verifiedName = tokenInfo.name || null;
+        verifiedSub = tokenInfo.sub || verifiedSub;
+      } else {
+        return { success: false, error: 'Google hesabınızın e-posta doğrulaması eksik.' };
+      }
+    } catch {
+      return { success: false, error: 'Google doğrulama servisine ulaşılamadı.' };
+    }
   }
-  const cleanEmail = String(email).trim().toLowerCase();
-  const cleanName = String(name || cleanEmail.split('@')[0]).trim();
+
+  const rawEmail = verifiedEmail || email;
+  if (!rawEmail) {
+    return { success: false, error: 'E-posta bilgisi gereklidir.' };
+  }
+  const cleanEmail = String(rawEmail).trim().toLowerCase();
+  if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+    return { success: false, error: 'Geçerli bir e-posta adresi giriniz.' };
+  }
+  const cleanName = String(verifiedName || name || cleanEmail.split('@')[0]).trim();
   const cleanPhone = phone ? String(phone).replace(/[^\d+]/g, '').trim() : null;
 
   let existing = null;
@@ -621,41 +651,44 @@ export function googleAuth({ email, name, phone, sub }) {
   }
 
   if (existing) {
+    // SECURITY: Never allow passwordless login into an existing account without a verified OAuth token
+    if (!verifiedEmail) {
+      return {
+        success: false,
+        error: 'Bu e-posta adresi zaten kayıtlı. Güvenliğiniz için lütfen şifrenizle giriş yapın.'
+      };
+    }
+
     existing.lastLoginAt = Date.now();
     if (cleanPhone && !existing.phone) existing.phone = cleanPhone;
+    if (verifiedSub && !existing.googleId) existing.googleId = verifiedSub;
     saveUsers();
     const safeUser = sanitizeUser(existing);
     const token = createToken({ id: safeUser.id, email: safeUser.email, role: safeUser.role, isVip: safeUser.isVip });
     return { success: true, token, user: safeUser, isNew: false };
   }
 
-  // Create new user from Google signup
+  // Create new non-admin user (default 7-day welcome trial)
   const userId = `usr_g_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-  const isFirstUser = usersMap.size === 0;
-  const isVip = true; // Welcome 7-day VIP for new registrations
-  const vipPlan = isFirstUser ? 'Kurucu Yönetici VIP' : '7 Günlük Deneme VIP';
-  const vipExpiresAt = isFirstUser
-    ? Date.now() + 365 * 24 * 60 * 60 * 1000
-    : Date.now() + 7 * 24 * 60 * 60 * 1000;
-
   const newUser = {
     id: userId,
     name: cleanName,
     email: cleanEmail,
     phone: cleanPhone,
     authProvider: 'google',
-    googleId: sub || null,
+    googleId: verifiedSub,
     passwordHash: null,
-    role: isFirstUser ? 'admin' : 'user',
-    isVip,
-    vipPlan,
-    vipExpiresAt,
+    role: 'user',
+    isVip: true,
+    vipPlan: '7 Günlük Deneme VIP',
+    vipExpiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
     createdAt: Date.now(),
     lastLoginAt: Date.now(),
   };
 
   usersMap.set(userId, newUser);
   saveUsers();
+  logActivity('REGISTER', `${newUser.name} (${newUser.email}) hızlı sosyal kayıt ile katıldı`);
 
   const safeUser = sanitizeUser(newUser);
   const token = createToken({ id: safeUser.id, email: safeUser.email, role: safeUser.role, isVip: safeUser.isVip });
@@ -851,6 +884,59 @@ export function updateUserRole(userId, newRole = 'user') {
   return { success: true, user: sanitizeUser(user) };
 }
 
+export function createUserByAdmin({ name, email, password, phone, planDays = 0, planName, role = 'user' }) {
+  const cleanName = String(name || '').trim();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanPass = String(password || '').trim();
+  const cleanPhone = phone ? String(phone).replace(/[^\d+]/g, '').trim() : null;
+
+  if (cleanName.length < 2) {
+    return { success: false, error: 'Ad soyad en az 2 karakter olmalıdır.' };
+  }
+  if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+    return { success: false, error: 'Geçerli bir e-posta adresi giriniz.' };
+  }
+  if (cleanPass.length < 6) {
+    return { success: false, error: 'Şifre en az 6 karakter olmalıdır.' };
+  }
+
+  for (const existing of usersMap.values()) {
+    if (existing.email && existing.email.toLowerCase() === cleanEmail) {
+      return { success: false, error: 'Bu e-posta adresiyle kayıtlı bir kullanıcı zaten var.' };
+    }
+  }
+
+  const days = Math.max(0, Number(planDays) || 0);
+  const isVip = days > 0;
+  const resolvedPlanName = isVip ? (planName || `${days} Günlük VIP`) : null;
+  const userId = `usr_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+
+  const newUser = {
+    id: userId,
+    name: cleanName,
+    email: cleanEmail,
+    phone: cleanPhone,
+    authProvider: 'local',
+    passwordHash: hashPassword(cleanPass),
+    role: role === 'admin' ? 'admin' : 'user',
+    isVip,
+    vipPlan: resolvedPlanName,
+    vipExpiresAt: isVip ? Date.now() + days * 24 * 60 * 60 * 1000 : null,
+    createdAt: Date.now(),
+    lastLoginAt: null,
+  };
+
+  usersMap.set(userId, newUser);
+  saveUsers();
+  logActivity('ADMIN_USER_CREATE', `Yönetici tarafından yeni üye oluşturuldu: ${cleanName} (${cleanEmail})`, {
+    userId,
+    isVip,
+    days,
+  });
+
+  return { success: true, user: sanitizeUser(newUser) };
+}
+
 export function deleteUser(userId) {
   const user = usersMap.get(userId);
   if (!user) return { success: false, error: 'Kullanıcı bulunamadı.' };
@@ -893,6 +979,11 @@ export function requestPasswordReset(identifier) {
   passwordResetCacheMap.set(resetKey, {
     code: resetCode,
     userId: user.id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone || null,
+    attempts: 0,
+    createdAt: Date.now(),
     expiresAt: Date.now() + 15 * 60 * 1000 // 15 mins
   });
 
@@ -900,7 +991,7 @@ export function requestPasswordReset(identifier) {
 
   return {
     success: true,
-    message: 'Şifre sıfırlama kodunuz başarıyla oluşturuldu. Lütfen gelen SMS / e-posta kodunu giriniz.',
+    message: 'Şifre sıfırlama kodu üretildi. Harici SMS/e-posta servisi bağlı değilse kodu yönetici WhatsApp hattından talep edebilirsiniz.',
     email: user.email,
     phone: user.phone || null,
     userId: user.id
@@ -935,11 +1026,17 @@ export function resetPasswordWithCode({ identifier, code, newPassword }) {
 
   const record = passwordResetCacheMap.get(user.id);
   if (!record || record.expiresAt < Date.now()) {
+    passwordResetCacheMap.delete(user.id);
     return { success: false, error: 'Sıfırlama kodunun süresi dolmuş veya kod istenmemiş.' };
   }
 
   if (record.code !== cleanCode) {
-    return { success: false, error: 'Hatalı sıfırlama kodu! Lütfen size iletilen kodu doğru giriniz.' };
+    record.attempts = (record.attempts || 0) + 1;
+    if (record.attempts >= 5) {
+      passwordResetCacheMap.delete(user.id);
+      return { success: false, error: 'Çok fazla hatalı deneme yapıldı. Lütfen yeni bir sıfırlama kodu isteyin.' };
+    }
+    return { success: false, error: `Hatalı sıfırlama kodu! (${5 - record.attempts} deneme hakkı kaldı)` };
   }
 
   user.passwordHash = hashPassword(cleanPass);
@@ -1022,14 +1119,58 @@ export function requestOtp(phone) {
   const code = Math.floor(100000 + Math.random() * 900000).toString();
   otpCacheMap.set(cleanPhone, {
     code,
+    phone: cleanPhone,
+    attempts: 0,
+    createdAt: Date.now(),
     expiresAt: Date.now() + 5 * 60 * 1000 // 5 minutes
   });
 
   return {
     success: true,
-    message: 'WhatsApp / SMS doğrulama kodu başarıyla oluşturuldu.',
+    message: '6 haneli doğrulama kodu oluşturuldu. SMS/WhatsApp entegrasyonu kapalıysa kodu yönetici destek hattından alabilirsiniz.',
     phone: cleanPhone
   };
+}
+
+export function getPendingVerificationCodes() {
+  const now = Date.now();
+  const items = [];
+
+  for (const [phone, rec] of otpCacheMap.entries()) {
+    if (rec.expiresAt > now) {
+      items.push({
+        id: `otp_${phone}`,
+        type: 'otp',
+        target: phone,
+        phone,
+        code: rec.code,
+        createdAt: rec.createdAt || now,
+        expiresAt: rec.expiresAt,
+      });
+    } else {
+      otpCacheMap.delete(phone);
+    }
+  }
+
+  for (const [userId, rec] of passwordResetCacheMap.entries()) {
+    if (rec.expiresAt > now) {
+      items.push({
+        id: `rst_${userId}`,
+        type: 'reset',
+        target: rec.email || rec.phone || userId,
+        name: rec.name,
+        email: rec.email,
+        phone: rec.phone,
+        code: rec.code,
+        createdAt: rec.createdAt || now,
+        expiresAt: rec.expiresAt,
+      });
+    } else {
+      passwordResetCacheMap.delete(userId);
+    }
+  }
+
+  return items.sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export function verifyOtp(phone, code) {
@@ -1038,10 +1179,16 @@ export function verifyOtp(phone, code) {
 
   const record = otpCacheMap.get(cleanPhone);
   if (!record || record.expiresAt < Date.now()) {
+    otpCacheMap.delete(cleanPhone);
     return { success: false, error: 'Doğrulama kodunun süresi dolmuş veya kod istenmemiş.' };
   }
   if (record.code !== cleanCode) {
-    return { success: false, error: 'Hatalı doğrulama kodu! Lütfen telefonunuza gelen kodu girin.' };
+    record.attempts = (record.attempts || 0) + 1;
+    if (record.attempts >= 5) {
+      otpCacheMap.delete(cleanPhone);
+      return { success: false, error: 'Çok fazla hatalı kod denemesi yapıldı. Lütfen yeni kod isteyin.' };
+    }
+    return { success: false, error: `Hatalı doğrulama kodu! (${5 - record.attempts} deneme hakkı kaldı)` };
   }
   otpCacheMap.delete(cleanPhone);
 
@@ -2121,13 +2268,30 @@ export function getAdminStats() {
     providers[prov] = (providers[prov] || 0) + 1;
   });
 
-  // Financial calculations (MRR & Revenue estimates)
-  const estimatedMrr = activeVipUsers.length * 450;
-  const totalRevenue = activeVipUsers.length * 950;
+  // Separate Paid VIP vs Trial/Promo VIP vs Admin for accurate MRR
+  const trialPattern = /deneme|tanıtım|hediye|promo/i;
+  const nonAdminActiveVips = activeVipUsers.filter((u) => u.role !== 'admin');
+  const paidVipUsersList = nonAdminActiveVips.filter((u) => !trialPattern.test(String(u.vipPlan || '')));
+  const trialVipCount = nonAdminActiveVips.length - paidVipUsersList.length;
+
+  let estimatedMrr = 0;
+  paidVipUsersList.forEach((u) => {
+    const planLower = String(u.vipPlan || '').toLowerCase();
+    if (planLower.includes('yıllık') || planLower.includes('sezon') || planLower.includes('365')) {
+      estimatedMrr += Math.round(4900 / 12);
+    } else if (planLower.includes('haftalık') || planLower.includes('7 gün')) {
+      estimatedMrr += 350;
+    } else {
+      estimatedMrr += 990;
+    }
+  });
+  const totalRevenue = paidVipUsersList.length * 990;
 
   return {
     totalUsers,
     vipUsers: activeVipUsers.length,
+    paidVipCount: paidVipUsersList.length,
+    trialVipCount,
     freeUsers,
     adminUsers,
     expiringSoonCount: expiringSoon.length,

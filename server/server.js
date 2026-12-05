@@ -48,11 +48,13 @@ import {
   updateUserVip,
   updateUserRole,
   updateUserDetails,
+  createUserByAdmin,
   deleteUser,
   getPromoCodesList,
   createPromoCode,
   deletePromoCode,
   getAdminStats,
+  getPendingVerificationCodes,
   requestOtp,
   verifyOtp,
   updateUserPreference,
@@ -819,8 +821,8 @@ app.post('/api/auth/login', loginRateLimiter, (req, res) => {
   res.json(result);
 });
 
-app.post('/api/auth/google', loginRateLimiter, (req, res) => {
-  const result = googleAuth(req.body);
+app.post('/api/auth/google', loginRateLimiter, async (req, res) => {
+  const result = await googleAuth(req.body);
   if (!result.success) {
     return res.status(400).json(result);
   }
@@ -1021,6 +1023,19 @@ app.get('/api/admin/stats', adminMiddleware, (req, res) => {
 app.get('/api/admin/users', adminMiddleware, (req, res) => {
   const users = getAllUsers();
   res.json({ success: true, users });
+});
+
+app.post('/api/admin/users', adminMiddleware, (req, res) => {
+  const result = createUserByAdmin(req.body);
+  if (!result.success) {
+    return res.status(400).json(result);
+  }
+  res.json(result);
+});
+
+app.get('/api/admin/pending-codes', adminMiddleware, (req, res) => {
+  const codes = getPendingVerificationCodes();
+  res.json({ success: true, codes });
 });
 
 app.post('/api/admin/users/:id/vip', adminMiddleware, (req, res) => {
@@ -1757,7 +1772,7 @@ TEMEL İLKE (ÇOK ÖNEMLİ):
 });
 
 // 5. Mobil ve Yerel Ağ Bağlantı Bilgisi (PWA Kurulumu için)
-const APP_VERSION = '2026.11.20.236';
+const APP_VERSION = '2026.11.20.237';
 
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

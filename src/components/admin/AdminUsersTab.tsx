@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Gift,
   Clock,
+  UserPlus,
 } from 'lucide-react';
 import { User } from '../../utils/authHelper';
 
@@ -19,6 +20,7 @@ interface AdminUsersTabProps {
   users: User[];
   currentUserId: string;
   onExportCsv: () => void;
+  onOpenCreateModal: () => void;
   onGiveVip: (userId: string, days: number, label: string) => void;
   onOpenEditModal: (user: User) => void;
   onRequestDeleteUser: (user: User) => void;
@@ -28,6 +30,7 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
   users,
   currentUserId,
   onExportCsv,
+  onOpenCreateModal,
   onGiveVip,
   onOpenEditModal,
   onRequestDeleteUser,
@@ -105,6 +108,15 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
             <option value="vip_expiry">VIP Süresine Göre</option>
             <option value="name">Ada Göre (A-Z)</option>
           </select>
+
+          <button
+            type="button"
+            onClick={onOpenCreateModal}
+            className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 shadow-sm"
+          >
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>Yeni Üye</span>
+          </button>
 
           <button
             type="button"
