@@ -449,8 +449,9 @@ export async function runAutoTrackingCycle(matches = []) {
 
     // 2. Track TJK Horse Racing Programs (lock before race start; settle finished)
     try {
-      const programs = await fetchProgramList(false);
-      const topPrograms = Array.isArray(programs) ? programs.slice(0, 6) : [];
+      const programResp = await fetchProgramList(false);
+      const programs = Array.isArray(programResp) ? programResp : (programResp?.programs || []);
+      const topPrograms = Array.isArray(programs) ? programs.slice(0, 8) : [];
       const details = await Promise.all(topPrograms.map((p) => fetchProgramDetail(p.id, false).catch(() => null)));
 
       for (const det of details) {
@@ -604,6 +605,7 @@ export function getTrackingHistory(daysLimit = 14) {
     ensureDay(dk);
   }
 
+  const todayKey = getIstanbulDateKey(new Date());
   const days = Array.from(dayMap.values())
     .map((d) => ({
       ...d,
@@ -617,6 +619,7 @@ export function getTrackingHistory(daysLimit = 14) {
         top3Rate: d.horseRacing.total > 0 ? Number(((d.horseRacing.top3Hits / d.horseRacing.total) * 100).toFixed(1)) : null,
       },
     }))
+    .filter((d) => d.dateKey <= todayKey || d.football.total > 0 || d.horseRacing.total > 0 || d.bist !== null)
     .sort((a, b) => b.dateKey.localeCompare(a.dateKey))
     .slice(0, Math.max(1, Math.min(30, daysLimit)));
 
