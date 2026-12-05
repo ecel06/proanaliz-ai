@@ -3702,6 +3702,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
                   <StockChart
                     candles={chartData?.candles || []}
                     currency={selectedStock.currency}
+                    symbol={selectedStock.symbol}
                     stopLoss={selectedAnalysis.tradePlan.stopLoss}
                     tp1={selectedAnalysis.tradePlan.tp1}
                     analystTarget={deepData?.financials?.targetMeanPrice ?? null}
