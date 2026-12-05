@@ -542,26 +542,14 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                   </button>
                 </>
               ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => dismiss(() => onJumpToSection?.('home'))}
-                    className="flex-1 px-5 py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 font-black text-xs sm:text-sm shadow-[0_0_24px_rgba(16,185,129,0.28)] transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                  >
-                    <span>Analize Başla</span>
-                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-                  </button>
-                  {onOpenAIPerformance && (
-                    <button
-                      type="button"
-                      onClick={onOpenAIPerformance}
-                      className="px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-slate-200 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-                    >
-                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                      <span>AI Karnesi</span>
-                    </button>
-                  )}
-                </>
+                <button
+                  type="button"
+                  onClick={() => dismiss(() => onJumpToSection?.('home'))}
+                  className="w-full px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 font-black text-xs sm:text-sm shadow-[0_0_24px_rgba(16,185,129,0.28)] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>Analize Başla</span>
+                  <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                </button>
               )}
             </div>
           </div>
