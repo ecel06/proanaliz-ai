@@ -386,22 +386,9 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
 
       {/* Minimal Top Navigation Bar */}
       <header className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-3 sm:pt-5 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="relative shrink-0">
-            <div className="absolute -inset-0.5 rounded-xl bg-gradient-to-r from-emerald-400/45 to-cyan-400/35 blur-sm animate-pulse pointer-events-none" />
-            <div className="relative w-9 h-9 rounded-xl bg-slate-950/90 border border-emerald-400/40 flex items-center justify-center shadow-[0_0_16px_rgba(16,185,129,0.28)]">
-              <Sparkles className="w-4 h-4 text-emerald-400 animate-pulse" />
-            </div>
-          </div>
-          <div>
-            <div className="text-sm sm:text-base font-black tracking-[0.2em] uppercase bg-gradient-to-r from-white via-emerald-300 to-cyan-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_14px_rgba(16,185,129,0.3)]">
-              PROANALİZ AI
-            </div>
-            <div className="flex items-center gap-1.5 text-[10px] text-slate-400 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Canlı Veri &amp; Quant Motoru</span>
-            </div>
-          </div>
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-[11px] text-slate-300 font-medium">
+          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+          <span className="truncate">Canlı Veri &amp; Quant Motoru</span>
         </div>
 
         <div className="flex items-center gap-2">
