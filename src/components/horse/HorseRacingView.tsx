@@ -1249,7 +1249,7 @@ export const LiveRacePlayer: React.FC<{
 
         {/* 🏇 Koşular & Hipodrom Seçici Bar (Yayındaki Koşu ile Anında Eşleştirme) */}
         {allRaces.length > 0 && (
-          <div className="px-3 py-2 bg-slate-950/98 border-t border-slate-800/90 flex items-center justify-between gap-2 overflow-x-auto scrollbar-none shrink-0">
+          <div className="px-3 py-2 bg-slate-950/95 border-t border-slate-800/90 flex items-center justify-between gap-2 overflow-x-auto scrollbar-none shrink-0">
             <div className="flex items-center space-x-1.5 shrink-0">
               <span className="text-[11px] font-black text-amber-400 flex items-center gap-1 shrink-0 mr-1">
                 <Timer className="w-3.5 h-3.5" />

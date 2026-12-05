@@ -769,7 +769,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         {/* 🪙 2-KATLI CANLI ALTIN & DÖVİZ PİYASALARI RADAR BANNER (Full Width Ticker) */}
         <div
           onClick={() => onSelectStocks()}
-          className="relative z-20 w-full rounded-2xl bg-gradient-to-b from-slate-900 via-slate-900/98 to-slate-950 border-2 border-slate-700/80 hover:border-amber-400/80 p-2.5 sm:p-3.5 transition-all shadow-xl space-y-2.5 cursor-pointer group"
+          className="relative z-20 w-full rounded-2xl bg-gradient-to-b from-slate-900 via-slate-900/95 to-slate-950 border-2 border-slate-700/80 hover:border-amber-400/80 p-2.5 sm:p-3.5 transition-all shadow-xl space-y-2.5 cursor-pointer group"
           title="Borsa, Altın ve Döviz Terminaline Git"
         >
           {/* 1. SATIR: SABİT BAŞLIK & KAPALIÇARŞI BUTONU */}
@@ -917,7 +917,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                             }
                           }}
                           className={`relative select-none flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl border text-xs sm:text-sm whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer ${isPressed
-                              ? 'scale-120 z-50 ring-4 ring-amber-400 bg-slate-900 border-2 border-amber-300 shadow-[0_0_35px_rgba(245,158,11,0.85)] -translate-y-0.5'
+                              ? 'scale-110 z-50 ring-4 ring-amber-400 bg-slate-900 border-2 border-amber-300 shadow-[0_0_35px_rgba(245,158,11,0.85)] -translate-y-0.5'
                               : isGold
                                 ? 'bg-amber-500/15 border-amber-500/40 text-amber-200 hover:bg-amber-500/30 hover:border-amber-400 shadow-md'
                                 : isUsd || isEur || isGbp

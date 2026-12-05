@@ -108,8 +108,63 @@ app.use(express.json({ limit: '500kb' }));
 let cachedBulletin = null;
 let lastFetchTime = null;
 let isFetching = false;
+let activeBulletinPromise = null;
 let lastWorkingGeminiModel = null;
 let lastWorkingGeminiKeyPrefix = null;
+
+function getIstanbulDayStr(dateInput) {
+  try {
+    const d = dateInput ? new Date(dateInput) : new Date();
+    if (isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Istanbul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(d);
+  } catch {
+    return '';
+  }
+}
+
+function isBulletinStaleForToday(bulletin) {
+  if (!bulletin || !Array.isArray(bulletin.matches) || bulletin.matches.length === 0) return true;
+  if (!bulletin.updatedAt) return true;
+  const ageMs = Date.now() - new Date(bulletin.updatedAt).getTime();
+  if (!Number.isFinite(ageMs) || ageMs > 6 * 60 * 60 * 1000) return true;
+  const bulletinDay = getIstanbulDayStr(bulletin.updatedAt);
+  const todayDay = getIstanbulDayStr(Date.now());
+  return Boolean(bulletinDay && todayDay && bulletinDay !== todayDay);
+}
+
+function triggerBackgroundBulletinRefresh() {
+  if (activeBulletinPromise) return activeBulletinPromise;
+  isFetching = true;
+  activeBulletinPromise = fetchLiveBulletin()
+    .then((fresh) => {
+      if (fresh && Array.isArray(fresh.matches) && fresh.matches.length > 0) {
+        cachedBulletin = fresh;
+        lastFetchTime = fresh.updatedAt;
+        persistCache(cachedBulletin);
+        try {
+          syncCouponMatchResults(cachedBulletin.matches);
+          autoCheckAndRolloverCoupons(cachedBulletin.matches);
+        } catch (e) {
+          console.warn('[Server] Coupon sync warning:', e.message);
+        }
+      }
+      return cachedBulletin;
+    })
+    .catch((err) => {
+      console.warn('Otomatik bülten yenileme uyarısı:', err.message);
+      return cachedBulletin;
+    })
+    .finally(() => {
+      isFetching = false;
+      activeBulletinPromise = null;
+    });
+  return activeBulletinPromise;
+}
 
 // Load pre-existing cached file if available (pick freshest/largest between public/data/bulletin.json & src/data/liveBulletin.json)
 function loadLocalCache() {
@@ -176,27 +231,27 @@ app.get('/api/health', (req, res) => {
 
 // 2. Get full bulletin with real-time live score updates
 app.get('/api/bulletin', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+
   try {
     const now = Date.now();
     const cacheAgeMs = lastFetchTime ? (now - new Date(lastFetchTime).getTime()) : Infinity;
 
     // If cache is empty or older than 30 seconds, refresh live scoreboard
     if (!cachedBulletin || cacheAgeMs > 30 * 1000) {
-      if (!isFetching) {
-        isFetching = true;
-        fetchLiveBulletin()
-          .then((fresh) => {
-            cachedBulletin = fresh;
-            lastFetchTime = fresh.updatedAt;
-            persistCache(cachedBulletin);
-            isFetching = false;
-          })
-          .catch((err) => {
-            isFetching = false;
-            console.warn('Otomatik bülten yenileme uyarısı:', err.message);
-          });
-      }
+      triggerBackgroundBulletinRefresh();
     }
+
+    // If cold boot cache is from an older calendar day, briefly await active fetch so first visit gets today's data
+    if (isBulletinStaleForToday(cachedBulletin) && activeBulletinPromise) {
+      await Promise.race([
+        activeBulletinPromise,
+        new Promise((resolve) => setTimeout(resolve, 9000))
+      ]);
+    }
+
     res.json(cachedBulletin);
   } catch (err) {
     res.status(500).json({ error: 'Bülten verisi alınamadı', message: err.message });
@@ -890,6 +945,9 @@ app.get('/api/announcement', (req, res) => {
 
 // Public / User Editor Curated Coupons
 app.get('/api/editor-coupons', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
   const coupons = getEditorCoupons();
   res.json({ success: true, coupons });
 });
@@ -1699,7 +1757,7 @@ TEMEL İLKE (ÇOK ÖNEMLİ):
 });
 
 // 5. Mobil ve Yerel Ağ Bağlantı Bilgisi (PWA Kurulumu için)
-const APP_VERSION = '2026.11.20.218';
+const APP_VERSION = '2026.11.20.219';
 
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -1738,22 +1796,36 @@ const distPath = path.resolve(__dirname, '../dist');
 const publicPath = path.resolve(__dirname, '../public');
 
 if (fs.existsSync(publicPath)) {
-  app.use(express.static(publicPath));
-}
-
-if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath, {
+  app.use(express.static(publicPath, {
     setHeaders: (res, filePath) => {
-      if (filePath.endsWith('.html')) {
+      if (filePath.endsWith('sw.js') || filePath.endsWith('bulletin.json') || filePath.endsWith('.html')) {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Pragma', 'no-cache');
         res.setHeader('Expires', '0');
       }
     }
   }));
-  // Express 5 compatible catch-all without route pattern
+}
+
+if (fs.existsSync(distPath)) {
+  app.use(express.static(distPath, {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('bulletin.json')) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+      }
+    }
+  }));
+  // Express 5 compatible catch-all without route pattern (NEVER return index.html for missing JS/CSS/image assets)
   app.use((req, res, next) => {
     if (req.path.startsWith('/api')) return next();
+    if (
+      req.path.startsWith('/assets/') ||
+      /\.(css|js|mjs|map|json|png|jpg|jpeg|webp|svg|ico|woff|woff2)$/i.test(req.path)
+    ) {
+      return res.status(404).end();
+    }
     const indexPath = path.join(distPath, 'index.html');
     if (fs.existsSync(indexPath)) {
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -1779,25 +1851,7 @@ app.listen(PORT, '0.0.0.0', () => {
 
   // Trigger immediate startup live bulletin sync
   const runBulletinSync = async () => {
-    if (isFetching) return;
-    try {
-      isFetching = true;
-      const freshData = await fetchLiveBulletin();
-      if (freshData && Array.isArray(freshData.matches) && freshData.matches.length > 0) {
-        cachedBulletin = freshData;
-        lastFetchTime = freshData.updatedAt;
-        persistCache(cachedBulletin);
-        try {
-          syncCouponMatchResults(cachedBulletin.matches);
-          autoCheckAndRolloverCoupons(cachedBulletin.matches);
-        } catch (e) {
-          console.error('[Server] Coupon sync error:', e.message);
-        }
-      }
-      isFetching = false;
-    } catch (err) {
-      isFetching = false;
-    }
+    await triggerBackgroundBulletinRefresh();
   };
 
   runBulletinSync();

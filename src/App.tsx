@@ -474,6 +474,7 @@ export const App: React.FC = () => {
 
   const [newVersionAvailable, setNewVersionAvailable] = useState(false);
   const [serverVersion, setServerVersion] = useState<string | null>(null);
+  const [couponsRefreshKey, setCouponsRefreshKey] = useState(0);
   const [isFooterInfoOpen, setIsFooterInfoOpen] = useState(false);
   const [isFootballShowcaseModalOpen, setIsFootballShowcaseModalOpen] = useState(false);
   const [isGoalRadarModalOpen, setIsGoalRadarModalOpen] = useState(false);
@@ -485,7 +486,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.218';
+  const CLIENT_BUILD_VERSION = '2026.11.20.219';
 
   // Capture viral referral link if accessed via ?ref=...
   useEffect(() => {
@@ -534,6 +535,25 @@ export const App: React.FC = () => {
               setNewVersionAvailable(false);
               return;
             }
+            const autoReloadKey = `proanaliz_auto_reloaded_${data.version}`;
+            if (!sessionStorage.getItem(autoReloadKey)) {
+              try {
+                sessionStorage.setItem(autoReloadKey, '1');
+                if ('caches' in window) {
+                  const keys = await caches.keys();
+                  await Promise.all(keys.map(k => caches.delete(k)));
+                }
+                if ('serviceWorker' in navigator) {
+                  const regs = await navigator.serviceWorker.getRegistrations();
+                  for (const reg of regs) {
+                    if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                    await reg.update().catch(() => {});
+                  }
+                }
+              } catch {}
+              window.location.replace(window.location.origin + window.location.pathname + '?_t=' + Date.now());
+              return;
+            }
             setServerVersion(data.version);
             setNewVersionAvailable(true);
             if ('serviceWorker' in navigator) {
@@ -547,6 +567,23 @@ export const App: React.FC = () => {
         // offline
       }
     };
+
+    const handleChunkOrStyleError = (e: Event) => {
+      const target = e?.target as HTMLElement | null;
+      const isBrokenAsset =
+        e?.type === 'vite:preloadError' ||
+        (target && (target.tagName === 'LINK' || target.tagName === 'SCRIPT'));
+      if (!isBrokenAsset) return;
+      const key = 'proanaliz_asset_recover_v1';
+      if (!sessionStorage.getItem(key)) {
+        try {
+          sessionStorage.setItem(key, '1');
+        } catch {}
+        window.location.replace(window.location.origin + window.location.pathname + '?_t=' + Date.now());
+      }
+    };
+    window.addEventListener('vite:preloadError', handleChunkOrStyleError);
+    window.addEventListener('error', handleChunkOrStyleError, true);
 
     // Immediate check on mount
     checkVersion();
@@ -572,6 +609,8 @@ export const App: React.FC = () => {
       document.removeEventListener('visibilitychange', handleActive);
       window.removeEventListener('focus', handleActive);
       window.removeEventListener('online', handleActive);
+      window.removeEventListener('vite:preloadError', handleChunkOrStyleError);
+      window.removeEventListener('error', handleChunkOrStyleError, true);
     };
   }, []);
 
@@ -640,32 +679,58 @@ export const App: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Load weekly matches on mount & poll live scores every 45s only when user is inside Football section
-  useEffect(() => {
-    const fetchMatches = () => {
-      getWeeklyMatches()
-        .then((grouped) => {
-          const all = Object.values(grouped).flat();
-          if (all.length > 0) {
-            setWeeklyMatches(all);
-            setTotalMatches(all.length);
-            setLastUpdatedAt(new Date().toISOString());
-          }
-        })
-        .catch((err) => {
-          console.warn('Haftalık maç verisi güncellenirken hata:', err);
-        });
-    };
+  const lastBulletinFetchMsRef = useRef<number>(0);
 
-    // Initial fetch once on load
-    fetchMatches();
-
-    // Auto-poll live scores only when in Football section
-    if (activeSection === 'football') {
-      const livePollInterval = setInterval(fetchMatches, 45000);
-      return () => clearInterval(livePollInterval);
+  const fetchWeeklyBulletinSilent = async () => {
+    try {
+      lastBulletinFetchMsRef.current = Date.now();
+      const grouped = await getWeeklyMatches();
+      const all = Object.values(grouped).flat();
+      if (all.length > 0) {
+        setWeeklyMatches(all);
+        setTotalMatches(all.length);
+        setLastUpdatedAt(new Date().toISOString());
+      }
+    } catch (err) {
+      console.warn('Haftalık maç verisi güncellenirken hata:', err);
     }
+  };
+
+  // Load weekly matches on mount, focus/return, section change & poll live scores every 45s in Football
+  useEffect(() => {
+    fetchWeeklyBulletinSilent();
+
+    const retryTimer = setTimeout(() => {
+      fetchWeeklyBulletinSilent();
+    }, 5000);
+
+    const onVisibleOrFocus = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastBulletinFetchMsRef.current > 30000) {
+        fetchWeeklyBulletinSilent();
+      }
+    };
+    window.addEventListener('focus', onVisibleOrFocus);
+    document.addEventListener('visibilitychange', onVisibleOrFocus);
+
+    const livePollInterval = activeSection === 'football'
+      ? setInterval(fetchWeeklyBulletinSilent, 45000)
+      : null;
+
+    return () => {
+      clearTimeout(retryTimer);
+      window.removeEventListener('focus', onVisibleOrFocus);
+      document.removeEventListener('visibilitychange', onVisibleOrFocus);
+      if (livePollInterval) clearInterval(livePollInterval);
+    };
   }, [activeSection]);
+
+  const openCouponsTab = () => {
+    setActiveTabMode('coupons');
+    setSelectedDate('all');
+    setSelectedCategory('all');
+    setCouponsRefreshKey((k) => k + 1);
+    fetchWeeklyBulletinSilent();
+  };
 
   const handleRefreshBulletin = async () => {
     setIsRefreshing(true);
@@ -1264,7 +1329,7 @@ export const App: React.FC = () => {
       handleNavigateSection(targetSec);
       if (targetSec === 'football') {
         if (activeAnnouncement.actionTab === 'coupons') {
-          setActiveTabMode('coupons');
+          openCouponsTab();
         } else {
           setActiveTabMode('upcoming');
           if (activeAnnouncement.actionTab === 'value') {
@@ -1869,7 +1934,7 @@ export const App: React.FC = () => {
           setIsAIPerformanceOpen(true);
         }}
         onOpenShare={() => setIsShareModalOpen(true)}
-        onOpenCoupons={() => setActiveTabMode('coupons')}
+        onOpenCoupons={openCouponsTab}
         onOpenInstallApp={() => setIsInstallModalOpen(true)}
         onOpenWelcome={handleOpenWelcome}
         onOpenAIChat={() => setIsAIChatOpen(true)}
@@ -2184,11 +2249,7 @@ export const App: React.FC = () => {
                     </button>
 
                     <button
-                      onClick={() => {
-                        setActiveTabMode('coupons');
-                        setSelectedDate('all');
-                        setSelectedCategory('all');
-                      }}
+                      onClick={openCouponsTab}
                       className={`flex items-center justify-center space-x-1 sm:space-x-2 px-2 py-2 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer min-w-0 ${activeTabMode === 'coupons'
                         ? 'bg-amber-500 text-slate-950 font-black border-2 border-amber-300 shadow-md shadow-amber-950/40'
                         : 'bg-slate-900/60 text-slate-400 hover:text-amber-300 border border-slate-800'
@@ -2887,6 +2948,7 @@ export const App: React.FC = () => {
                           analysesMap={matchAnalysesMap}
                           currentTime={currentTime}
                           user={currentUser}
+                          refreshSignal={couponsRefreshKey}
                           onOpenVIP={() => setIsVipModalOpen(true)}
                           onSelectMatch={(m) => setSelectedMatch(m)}
                           onViewAllMatches={() => setActiveTabMode('upcoming')}

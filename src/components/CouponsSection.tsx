@@ -45,6 +45,7 @@ interface CouponsSectionProps {
   analysesMap?: Map<string, MatchAnalysis>;
   currentTime?: Date;
   user?: User | null;
+  refreshSignal?: number;
   onOpenVIP?: () => void;
   onSelectMatch: (match: Match) => void;
   onViewAllMatches?: () => void;
@@ -58,6 +59,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
   analysesMap = new Map(),
   currentTime = new Date(),
   user,
+  refreshSignal = 0,
   onOpenVIP,
   onSelectMatch,
   onViewAllMatches,
@@ -70,12 +72,27 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
   const [editorCoupons, setEditorCoupons] = useState<EditorCoupon[]>([]);
 
   React.useEffect(() => {
-    fetchEditorCouponsApi().then((res) => {
-      if (res.success && res.coupons) {
-        setEditorCoupons(res.coupons);
-      }
-    });
-  }, []);
+    let active = true;
+    const loadEditorCoupons = () => {
+      fetchEditorCouponsApi().then((res) => {
+        if (active && res.success && res.coupons) {
+          setEditorCoupons(res.coupons);
+        }
+      });
+    };
+    loadEditorCoupons();
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadEditorCoupons();
+    };
+    window.addEventListener('focus', loadEditorCoupons);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', loadEditorCoupons);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [refreshSignal, allMatches.length]);
 
   const quickStakes = [50, 100, 250, 500, 1000];
 
@@ -542,6 +559,19 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
       )}
 
       {/* 3 Coupons Grid */}
+      {selectedDay === 'today' &&
+        filteredEditorCoupons.length === 0 &&
+        activeCoupons.every((c) => c.items.length === 0) && (
+          <div className="p-6 rounded-3xl bg-slate-900/90 border border-emerald-500/30 text-center space-y-2">
+            <div className="inline-flex items-center gap-2 text-emerald-300 font-black text-sm">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+              <span>Canlı Günün Bülteni ve Kuponları Yükleniyor...</span>
+            </div>
+            <p className="text-xs text-slate-400">
+              Güncel maç listesi sunucudan çekiliyor, birkaç saniye içinde bugünün kuponları görünecektir.
+            </p>
+          </div>
+        )}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {activeCoupons.map((coupon) => {
           const potentialWin = Math.round(stake * coupon.totalOdds);

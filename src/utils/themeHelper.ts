@@ -247,30 +247,42 @@ export function applyThemeToDOM(theme: TeamTheme): void {
 
   styleEl.innerHTML = `
     /* ProAnaliz AI - Active Team Theme: ${theme.name} (${theme.id}) */
-    html, body, #root, .min-h-screen, .bg-slate-950 {
+    html, body, #root, .min-h-screen, .bg-slate-950, header.sticky {
       background-color: ${theme.bgDark} !important;
     }
     
-    /* Card & Panel Surfaces */
+    /* Card & Panel Surfaces (Mobile + Desktop) */
     .bg-slate-900, 
+    .bg-slate-900\\/30,
     .bg-slate-900\\/40, 
     .bg-slate-900\\/50,
     .bg-slate-900\\/60, 
     .bg-slate-900\\/70, 
     .bg-slate-900\\/80, 
+    .bg-slate-900\\/85,
     .bg-slate-900\\/90, 
+    .bg-slate-900\\/95,
+    .bg-slate-900\\/98,
     .glass-panel {
       background-color: ${theme.cardBg} !important;
     }
 
     /* Nested Inner Surfaces */
+    .bg-slate-950\\/30,
     .bg-slate-950\\/40,
     .bg-slate-950\\/50,
     .bg-slate-950\\/60, 
     .bg-slate-950\\/70, 
     .bg-slate-950\\/80, 
-    .bg-slate-950\\/90 {
+    .bg-slate-950\\/90,
+    .bg-slate-950\\/95 {
       background-color: ${theme.id === 'galatasaray' ? '#600008' : (theme.id === 'fenerbahce' ? '#030C22' : theme.cardBg)} !important;
+    }
+
+    .hover\\:bg-slate-800\\/40:hover,
+    .hover\\:bg-slate-800\\/50:hover,
+    .hover\\:bg-slate-750:hover {
+      background-color: ${theme.id === 'galatasaray' ? 'rgba(148, 0, 13, 0.55)' : (theme.id === 'fenerbahce' ? 'rgba(9, 26, 66, 0.72)' : 'rgba(255, 255, 255, 0.06)')} !important;
     }
     
     /* Neutralize all hardcoded emerald & teal & cyan background tints that turn into muddy brown */
@@ -301,7 +313,7 @@ export function applyThemeToDOM(theme: TeamTheme): void {
       color: transparent !important;
     }
 
-    /* Neutralize non-button, non-text gradient stops so unwanted color tints do NOT bleed into cards */
+    /* Neutralize non-button, non-text gradient stops so unwanted dark-slate/emerald tints do NOT bleed into desktop & mobile cards */
     :not(button):not(.bg-clip-text)[class*="to-indigo-"],
     :not(button):not(.bg-clip-text)[class*="from-indigo-"],
     :not(button):not(.bg-clip-text)[class*="via-indigo-"],
@@ -316,10 +328,16 @@ export function applyThemeToDOM(theme: TeamTheme): void {
     :not(button):not(.bg-clip-text)[class*="via-emerald-"],
     :not(button):not(.bg-clip-text)[class*="to-teal-"],
     :not(button):not(.bg-clip-text)[class*="from-teal-"],
-    :not(button):not(.bg-clip-text)[class*="via-teal-"] {
+    :not(button):not(.bg-clip-text)[class*="via-teal-"],
+    :not(button):not(.bg-clip-text)[class*="from-slate-9"],
+    :not(button):not(.bg-clip-text)[class*="via-slate-9"],
+    :not(button):not(.bg-clip-text)[class*="to-slate-9"],
+    :not(button):not(.bg-clip-text)[class*="from-rose-950"],
+    :not(button):not(.bg-clip-text)[class*="from-blue-950"] {
       --tw-gradient-from: ${theme.cardBg} var(--tw-gradient-from-position, 0%) !important;
-      --tw-gradient-to: ${theme.cardBg} var(--tw-gradient-to-position, 100%) !important;
-      --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+      --tw-gradient-via: ${theme.cardBg} var(--tw-gradient-via-position, 50%) !important;
+      --tw-gradient-to: ${theme.bgDark} var(--tw-gradient-to-position, 100%) !important;
+      --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-via), var(--tw-gradient-to) !important;
     }
     
     /* Ambient Corner Glows */
@@ -333,17 +351,21 @@ export function applyThemeToDOM(theme: TeamTheme): void {
       background-color: ${theme.id === 'galatasaray' ? 'rgba(255, 210, 0, 0.20)' : (theme.id === 'fenerbahce' ? 'rgba(255, 237, 0, 0.22)' : theme.badgeBg)} !important;
     }
     
-    /* Borders */
+    /* Borders & Table Dividers */
     .border-slate-800, 
     .border-slate-800\\/60, 
+    .border-slate-800\\/70,
     .border-slate-800\\/80,
+    .border-slate-800\\/90,
     .border-slate-700,
-    .border-slate-700\\/80 {
+    .border-slate-700\\/60,
+    .border-slate-700\\/80,
+    .divide-slate-800\\/70 > :not([hidden]) ~ :not([hidden]) {
       border-color: ${theme.cardBorder} !important;
     }
     
     /* Secondary Action Buttons (e.g. Detaylı İncele) */
-    .bg-slate-800:not(.form-badge-btn), .bg-slate-800\\/80:not(.form-badge-btn), .bg-slate-800\\/90:not(.form-badge-btn) {
+    .bg-slate-800:not(.form-badge-btn), .bg-slate-800\\/80:not(.form-badge-btn), .bg-slate-800\\/90:not(.form-badge-btn), .bg-slate-750:not(.form-badge-btn) {
       background-color: ${theme.id === 'galatasaray' ? '#94000D' : (theme.id === 'fenerbahce' ? '#091A42' : '#1A1A22')} !important;
       border: 1px solid ${theme.cardBorder} !important;
       color: ${theme.id === 'galatasaray' ? '#FFD200' : '#FFFFFF'} !important;

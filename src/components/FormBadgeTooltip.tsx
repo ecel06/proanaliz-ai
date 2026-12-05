@@ -200,7 +200,7 @@ export const FormBadgeTooltip: React.FC<FormBadgeTooltipProps> = ({
             zIndex: 999999,
             pointerEvents: 'none'
           }}
-          className="w-64 p-3 rounded-2xl bg-slate-900/98 backdrop-blur-2xl border border-slate-700/90 shadow-2xl text-left"
+          className="w-64 p-3 rounded-2xl bg-slate-900/95 backdrop-blur-2xl border border-slate-700/90 shadow-2xl text-left"
         >
           {/* Arrow */}
           {coords.isBelow ? (

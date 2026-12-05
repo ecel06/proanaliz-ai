@@ -484,24 +484,31 @@ export function generateCuratedCoupons(
       ? yesterdayFinished
       : allMatches.filter(m => m.status === 'finished' || getMatchLiveState(m, now).isFinished);
   } else if (selectedDay === 'today') {
-    // Bugünün kuponları canlı ve oynanabilir maçları hedefler
+    // Bugünün kuponları canlı, oynanacak veya bugünkü maçları hedefler — asla günler öncesinin bayat bültenine düşmez
     const todayMatches = allMatches.filter(m => isMatchOnDateFilter(m, 'today', now));
     const playable = todayMatches.filter(m => {
       const st = getMatchLiveState(m, now);
       return st.isUpcoming || st.isLive;
     });
-    candidatePool = playable.length >= 10 ? playable : todayMatches;
-    if (candidatePool.length < 10) {
-      candidatePool = allMatches.filter(m => {
+    candidatePool = playable.length >= 6 ? playable : todayMatches;
+    if (candidatePool.length < 6) {
+      const recentCutoff = now.getTime() - 18 * 60 * 60 * 1000;
+      const futureOrLive = allMatches.filter(m => {
         const st = getMatchLiveState(m, now);
-        return st.isUpcoming || st.isLive;
+        if (st.isUpcoming || st.isLive) return true;
+        const rawDate = m.utcDate || m.date;
+        const ts = rawDate ? new Date(rawDate).getTime() : 0;
+        return Number.isFinite(ts) && ts >= recentCutoff;
       });
+      if (futureOrLive.length > candidatePool.length) {
+        candidatePool = futureOrLive;
+      }
     }
   } else {
     candidatePool = allMatches;
   }
 
-  if (candidatePool.length === 0) {
+  if (candidatePool.length === 0 && selectedDay !== 'today') {
     candidatePool = allMatches;
   }
 

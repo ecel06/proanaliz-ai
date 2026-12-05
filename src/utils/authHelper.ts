@@ -517,7 +517,7 @@ export async function saveUserFullAppSyncApi(payload: {
 // --- Editor Curated Coupons API ---
 export async function fetchEditorCouponsApi(): Promise<{ success: boolean; coupons?: EditorCoupon[]; error?: string }> {
   try {
-    const res = await fetch('/api/editor-coupons');
+    const res = await fetch(`/api/editor-coupons?_t=${Date.now()}`, { cache: 'no-store' });
     return await res.json();
   } catch {
     return { success: false, error: 'Yönetici kuponları alınamadı.' };

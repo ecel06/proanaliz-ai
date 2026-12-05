@@ -376,11 +376,11 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
         aria-hidden="true"
       />
       <div
-        className="fixed -top-40 -left-32 w-[34rem] h-[34rem] rounded-full bg-emerald-500/12 blur-[130px] pointer-events-none"
+        className="fixed -top-40 -left-32 w-[34rem] h-[34rem] rounded-full bg-emerald-500/15 blur-[130px] pointer-events-none"
         aria-hidden="true"
       />
       <div
-        className="fixed -bottom-44 -right-32 w-[36rem] h-[36rem] rounded-full bg-cyan-500/12 blur-[140px] pointer-events-none"
+        className="fixed -bottom-44 -right-32 w-[36rem] h-[36rem] rounded-full bg-cyan-500/15 blur-[140px] pointer-events-none"
         aria-hidden="true"
       />
 
@@ -459,7 +459,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                   <span className="text-xl sm:text-2xl xl:text-[1.85rem] font-black uppercase tracking-[0.18em] leading-none bg-gradient-to-r from-emerald-300 via-white to-cyan-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_18px_rgba(16,185,129,0.35)]">
                     PROANALİZ AI
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-300 bg-emerald-500/12 border border-emerald-400/30">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-300 bg-emerald-500/15 border border-emerald-400/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
                     TERMİNAL
                   </span>

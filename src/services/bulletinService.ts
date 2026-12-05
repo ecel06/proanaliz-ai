@@ -165,15 +165,19 @@ export async function getWeeklyMatches(): Promise<Record<string, Match[]>> {
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
+  const cacheBust = Date.now();
   const candidateUrls = isLocalHost
-    ? ['/api/bulletin', 'http://localhost:3001/api/bulletin', '/data/bulletin.json']
-    : ['/api/bulletin', '/data/bulletin.json'];
+    ? [`/api/bulletin?_t=${cacheBust}`, `http://localhost:3001/api/bulletin?_t=${cacheBust}`, `/data/bulletin.json?_t=${cacheBust}`]
+    : [`/api/bulletin?_t=${cacheBust}`, `/data/bulletin.json?_t=${cacheBust}`];
 
   for (const url of candidateUrls) {
     if (matches.length > 0) break;
     try {
-      const timeoutMs = url.includes('/api/') ? 12000 : 5000;
-      const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+      const timeoutMs = url.includes('/api/') ? 20000 : 5000;
+      const response = await fetch(url, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs)
+      });
       if (response.ok) {
         const data = await response.json();
         if (Array.isArray(data.matches) && data.matches.length > 0) {
