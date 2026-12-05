@@ -434,25 +434,44 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
           <div className="lg:col-span-6 flex flex-col items-center text-center lg:items-start lg:text-left space-y-3 sm:space-y-4">
             <div className="flex items-center justify-center lg:justify-start gap-3 sm:gap-4 w-full max-w-lg">
               <div className="relative shrink-0">
-                <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-emerald-400/50 via-teal-300/30 to-cyan-400/50 blur-md animate-pulse pointer-events-none" />
-                <div className="relative p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/90 via-teal-300/45 to-cyan-400/90 shadow-[0_0_32px_rgba(16,185,129,0.42)]">
-                  <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-[14px] bg-slate-950/90 backdrop-blur-md flex items-center justify-center">
-                    <Sparkles className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-400 animate-pulse drop-shadow-[0_0_14px_rgba(52,211,153,0.9)]" />
+                <div className="absolute -inset-1.5 rounded-2xl bg-gradient-to-r from-emerald-400/50 via-teal-300/30 to-cyan-400/50 blur-md animate-brand-aura pointer-events-none" />
+                <div className="relative w-12 h-12 sm:w-16 sm:h-16 p-[2px] rounded-2xl overflow-hidden shadow-[0_0_32px_rgba(16,185,129,0.45)]">
+                  <div
+                    aria-hidden="true"
+                    className="absolute -inset-6 animate-emblem-orbit pointer-events-none"
+                    style={{
+                      background:
+                        'conic-gradient(from 0deg, rgba(16,185,129,0.18) 0deg, #34d399 70deg, #22d3ee 135deg, rgba(16,185,129,0.15) 210deg, #10b981 300deg, rgba(16,185,129,0.18) 360deg)',
+                    }}
+                  />
+                  <div className="relative w-full h-full rounded-[14px] bg-slate-950/95 backdrop-blur-md flex items-center justify-center">
+                    <Sparkles className="w-6 h-6 sm:w-7 sm:h-7 text-emerald-400 animate-ai-neon" />
                   </div>
                 </div>
               </div>
-              <div className="min-w-0 text-left">
-                <h1 className="text-[clamp(1.95rem,7.4vw,2.75rem)] sm:text-[3.35rem] xl:text-[4.1rem] font-black uppercase tracking-[0.04em] leading-none bg-gradient-to-r from-emerald-300 via-white to-emerald-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_36px_rgba(16,185,129,0.45)]">
-                  PROANALİZ AI
+              <div className="relative min-w-0 text-left">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-x-3 -inset-y-1.5 rounded-full bg-gradient-to-r from-emerald-500/20 via-cyan-400/20 to-emerald-500/20 blur-xl animate-brand-aura"
+                />
+                <h1 className="relative text-[clamp(1.95rem,7.4vw,2.75rem)] sm:text-[3.35rem] xl:text-[4.1rem] font-black uppercase tracking-[0.04em] leading-none flex items-baseline gap-2">
+                  <span className="bg-gradient-to-r from-white via-emerald-300 to-cyan-200 bg-clip-text text-transparent animate-brand-aurora drop-shadow-[0_0_26px_rgba(16,185,129,0.4)]">
+                    PROANALİZ
+                  </span>
+                  <span className="bg-gradient-to-r from-emerald-300 via-cyan-300 to-white bg-clip-text text-transparent animate-ai-neon">
+                    AI
+                  </span>
                 </h1>
-                <span className="block mt-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-[0.18em] text-slate-300/90 truncate">
+                <span className="relative block mt-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-[0.18em] text-slate-300/90 truncate">
                   Yapay Zeka &amp; Quant Platformu
                 </span>
               </div>
             </div>
 
             <div className="space-y-2 sm:space-y-2.5 w-full max-w-lg">
-              <div className="h-[3px] w-full rounded-full bg-gradient-to-r from-emerald-400/20 via-emerald-300 to-cyan-400/20 lg:from-emerald-400 lg:via-teal-300 lg:to-cyan-400/20 shadow-[0_0_20px_rgba(16,185,129,0.6)]" />
+              <div className="relative h-[3px] w-full rounded-full overflow-hidden bg-gradient-to-r from-emerald-500/20 via-emerald-400/45 to-cyan-500/20 shadow-[0_0_18px_rgba(16,185,129,0.5)]">
+                <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-white to-cyan-300 shadow-[0_0_12px_rgba(255,255,255,0.9)] animate-brand-beam" />
+              </div>
               <div className="pt-0.5 flex flex-col sm:flex-row items-center justify-center lg:justify-between gap-1.5 sm:gap-2 w-full">
                 <h2 className="text-[1.7rem] sm:text-[2.15rem] xl:text-[2.45rem] font-black tracking-tight text-emerald-300 leading-tight">
                   Hoş Geldiniz
