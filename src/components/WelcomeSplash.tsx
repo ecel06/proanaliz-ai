@@ -385,13 +385,13 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       />
 
       {/* Minimal Top Navigation Bar */}
-      <header className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-3 sm:pt-5 flex items-center justify-between gap-3 shrink-0">
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-[11px] text-slate-300 font-medium">
+      <header className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-8 pt-2.5 sm:pt-5 flex items-center justify-between gap-2 shrink-0">
+        <div className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-[10px] sm:text-[11px] text-slate-300 font-medium min-w-0">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-          <span className="truncate">Canlı Veri &amp; Quant Motoru</span>
+          <span className="truncate">Canlı Quant Terminali</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setHighlightModules((p) => !p)}
@@ -428,43 +428,43 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       </header>
 
       {/* Main Split Stage (Fixed Full-Page Viewport Fit) */}
-      <main className="relative z-10 flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-8 py-2 sm:py-4 flex items-center">
-        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-10 items-center">
+      <main className="relative z-10 flex-1 min-h-0 w-full max-w-7xl mx-auto px-4 sm:px-8 py-1.5 sm:py-4 flex items-center">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 lg:gap-10 items-center">
           {/* Left Column: Dominant Brand Title & Greeting Hero */}
           <div className="lg:col-span-6 flex flex-col items-start text-left space-y-2.5 sm:space-y-4">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 w-full">
               <div className="relative shrink-0">
                 <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-emerald-400/45 via-teal-300/25 to-cyan-400/45 blur-md animate-pulse pointer-events-none" />
-                <div className="relative p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/85 via-teal-300/40 to-cyan-400/85 shadow-[0_0_32px_rgba(16,185,129,0.38)]">
-                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-[14px] bg-slate-950/90 backdrop-blur-md flex items-center justify-center">
-                    <Sparkles className="w-5 h-5 text-emerald-400 animate-pulse drop-shadow-[0_0_12px_rgba(52,211,153,0.85)]" />
+                <div className="relative p-[1.5px] rounded-2xl bg-gradient-to-br from-emerald-400/85 via-teal-300/40 to-cyan-400/85 shadow-[0_0_28px_rgba(16,185,129,0.35)]">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-[14px] bg-slate-950/90 backdrop-blur-md flex items-center justify-center">
+                    <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 animate-pulse drop-shadow-[0_0_12px_rgba(52,211,153,0.85)]" />
                   </div>
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-300 bg-emerald-500/15 border border-emerald-400/30">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                  <span>CANLI TERMİNAL</span>
-                </div>
-                <span className="block mt-1 text-[10px] sm:text-[11px] font-medium text-slate-400">
-                  Bağımsız Yapay Zeka &amp; Quant Platformu
+                <span className="block text-[10px] sm:text-xs font-extrabold uppercase tracking-[0.18em] text-emerald-300/95 truncate">
+                  Yapay Zeka &amp; Quant Platformu
+                </span>
+                <span className="block text-[10px] sm:text-[11px] font-medium text-slate-400 truncate">
+                  Şeffaf Olasılık &amp; Çoklu Piyasa Motoru
                 </span>
               </div>
             </div>
 
             <div className="space-y-1.5 sm:space-y-2 w-full">
-              <h1 className="text-[2.1rem] sm:text-5xl xl:text-[4rem] font-black uppercase tracking-[0.06em] leading-[1.03] bg-gradient-to-r from-white via-emerald-200 to-cyan-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_36px_rgba(16,185,129,0.45)] pb-0.5">
+              <h1 className="text-[2rem] sm:text-5xl xl:text-[4rem] font-black uppercase tracking-[0.06em] leading-[1.03] bg-gradient-to-r from-emerald-300 via-white to-emerald-300 bg-clip-text text-transparent animate-welcome-shimmer drop-shadow-[0_0_32px_rgba(16,185,129,0.42)] pb-0.5">
                 PROANALİZ AI
               </h1>
-              <div className="h-[3px] w-40 sm:w-64 rounded-full bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 shadow-[0_0_18px_rgba(16,185,129,0.7)]" />
-              <div className="pt-0.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <h2 className="text-lg sm:text-2xl xl:text-[1.65rem] font-extrabold tracking-tight text-emerald-300">
+              <div className="h-[3px] w-36 sm:w-64 rounded-full bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 shadow-[0_0_18px_rgba(16,185,129,0.7)]" />
+              <div className="pt-0.5 flex flex-wrap items-center justify-between gap-2 max-w-lg">
+                <h2 className="text-base sm:text-2xl xl:text-[1.65rem] font-extrabold tracking-tight text-emerald-300">
                   Hoş Geldiniz
                 </h2>
                 {isLoggedIn && userName && (
-                  <p className="text-xs sm:text-sm font-bold text-slate-200">
-                    • Keyifli analizler, <span className="text-emerald-300">{userName}</span>
-                  </p>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-[11px] sm:text-xs font-bold text-slate-200">
+                    <span className="text-slate-400 font-medium">Üye:</span>
+                    <span className="text-emerald-300">{userName}</span>
+                  </span>
                 )}
               </div>
               <p className="text-[11px] sm:text-sm text-slate-400 leading-snug max-w-md">
@@ -474,14 +474,14 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
             </div>
 
             {/* Fixed-Height 3-Column Live Telemetry Strip (zero vertical jump) */}
-            <div className="w-full max-w-lg grid grid-cols-3 gap-2 py-2.5 px-3 sm:px-4 rounded-xl bg-white/[0.03] border border-white/[0.08] backdrop-blur-md">
+            <div className="w-full max-w-lg grid grid-cols-3 gap-2 py-2 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-white/[0.03] border border-white/[0.08] backdrop-blur-md">
               <div className="flex flex-col min-w-0">
                 <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400 truncate">
                   Futbol AI
                 </span>
-                <div className="flex items-baseline gap-1 min-h-[24px]">
+                <div className="flex items-baseline gap-1 min-h-[22px] sm:min-h-[24px]">
                   <span className="text-sm sm:text-base font-black font-mono text-emerald-400">
-                    {footballRate !== null ? `%${footballRate}` : '—'}
+                    {footballRate !== null ? `%${footballRate}` : 'Aktif'}
                   </span>
                   {totalVerified > 0 && (
                     <span className="hidden sm:inline text-[10px] text-slate-500 font-medium truncate">
@@ -495,9 +495,9 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                 <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400 truncate">
                   TJK AI (İlk 3)
                 </span>
-                <div className="flex items-baseline gap-1 min-h-[24px]">
+                <div className="flex items-baseline gap-1 min-h-[22px] sm:min-h-[24px]">
                   <span className="text-sm sm:text-base font-black font-mono text-amber-300">
-                    {horseStat ? `%${horseStat.rate}` : horseProgramName ? `%—` : '—'}
+                    {horseStat ? `%${horseStat.rate}` : horseProgramName ? 'Aktif' : '—'}
                   </span>
                   {horseStat && (
                     <span className="hidden sm:inline text-[10px] text-slate-500 font-medium truncate">
@@ -511,9 +511,9 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                 <span className="text-[9px] font-semibold uppercase tracking-wider text-slate-400 truncate">
                   BIST 7G Zirve
                 </span>
-                <div className="flex items-baseline gap-1 min-h-[24px]">
+                <div className="flex items-baseline gap-1 min-h-[22px] sm:min-h-[24px]">
                   <span className="text-sm sm:text-base font-black font-mono text-cyan-300">
-                    {realStock7dRate !== null ? `%${realStock7dRate}` : '—'}
+                    {realStock7dRate !== null ? `%${realStock7dRate}` : 'Aktif'}
                   </span>
                 </div>
               </div>
@@ -628,7 +628,9 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                     {bestHorse ? bestHorse.place : horseProgramName || 'TJK Bugün'}
                   </span>
                   <span className="text-amber-300 font-bold inline-flex items-center gap-0.5 shrink-0">
-                    Bültene Git <ArrowUpRight className="w-3 h-3" />
+                    <span className="sm:hidden">Bültene</span>
+                    <span className="hidden sm:inline">Bültene Git</span>
+                    <ArrowUpRight className="w-3 h-3" />
                   </span>
                 </div>
               </button>
@@ -649,7 +651,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                       {bestStock ? bestStock.badge : 'QUANT'}
                     </span>
                   </div>
-                  <div className="flex items-baseline justify-between gap-1.5 min-w-0">
+                  <div className="flex items-baseline justify-between gap-1 min-w-0">
                     <span className="text-xs sm:text-sm font-black text-white group-hover:text-cyan-200 transition-colors truncate">
                       {bestStock ? bestStock.symbol : 'BIST Tarama'}
                     </span>
@@ -662,21 +664,26 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                           : 'text-slate-500'
                       }`}
                     >
-                      {bestStock?.changePct ? `${bestStock.price} (${bestStock.changePct})` : '—'}
+                      {bestStock?.changePct ? bestStock.changePct : '—'}
                     </span>
                   </div>
                   <div className="text-[10px] sm:text-[11px] text-slate-400 truncate">
                     <span className="text-cyan-300 font-semibold">
-                      {bestStock ? bestStock.recommendation : 'Tavan Radarı & Quant'}
+                      {bestStock
+                        ? `${bestStock.price} • ${bestStock.recommendation}`
+                        : 'Tavan Radarı & Quant'}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center justify-between gap-2.5 pt-1.5 border-t border-white/[0.06] text-[10px]">
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06] text-[10px]">
                   <span className="text-slate-400 truncate">
-                    {bestStock ? bestStock.name : 'Borsa İstanbul'}
+                    <span className="sm:hidden">Borsa</span>
+                    <span className="hidden sm:inline">{bestStock ? bestStock.name : 'Borsa İstanbul'}</span>
                   </span>
                   <span className="text-cyan-300 font-bold inline-flex items-center gap-0.5 shrink-0">
-                    Terminale Git <ArrowUpRight className="w-3 h-3" />
+                    <span className="sm:hidden">Terminale</span>
+                    <span className="hidden sm:inline">Terminale Git</span>
+                    <ArrowUpRight className="w-3 h-3" />
                   </span>
                 </div>
               </button>
@@ -693,18 +700,18 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`flex items-center justify-between px-2.5 py-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] ${cat.glowClass} transition-colors text-left cursor-pointer group`}
+                  className={`flex flex-col sm:flex-row items-center justify-center sm:justify-between px-2 sm:px-2.5 py-2 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] ${cat.glowClass} transition-colors text-center sm:text-left cursor-pointer group`}
                 >
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-1.5 min-w-0 w-full sm:w-auto">
                     <span className="shrink-0">{cat.icon}</span>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-100 truncate">
+                    <div className="min-w-0 w-full sm:w-auto">
+                      <div className="text-[10px] sm:text-[11px] font-bold text-slate-100 truncate">
                         {cat.shortTitle}
                       </div>
                       <div className="text-[9px] text-slate-400 truncate">{cat.badge}</div>
                     </div>
                   </div>
-                  <ChevronRight className="w-3 h-3 text-slate-500 group-hover:text-white shrink-0" />
+                  <ChevronRight className="hidden sm:block w-3 h-3 text-slate-500 group-hover:text-white shrink-0" />
                 </button>
               ))}
             </div>
@@ -713,7 +720,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       </main>
 
       {/* Anchored Minimal Bottom Status Bar for Full-Page Balance */}
-      <footer className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-8 pb-3 sm:pb-4 flex items-center justify-between text-[10px] text-slate-500 shrink-0">
+      <footer className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-8 pb-2.5 sm:pb-4 flex items-center justify-center sm:justify-between text-[10px] text-slate-500 shrink-0">
         <span>PROANALİZ AI • Gerçek Zamanlı Analiz Platformu</span>
         <span className="hidden sm:inline">Sabit Tam Ekran Görünüm</span>
       </footer>
