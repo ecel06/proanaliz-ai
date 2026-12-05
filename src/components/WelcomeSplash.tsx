@@ -448,12 +448,6 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
               </div>
 
               <div className="relative rounded-[14.5px] bg-[#060b16]/90 backdrop-blur-md px-3.5 py-2.5 sm:px-5 sm:py-3.5">
-                {/* Subtle HUD Corner Brackets */}
-                <span aria-hidden="true" className="pointer-events-none absolute top-1.5 left-1.5 w-2 h-2 border-t border-l border-emerald-400/60 rounded-tl-[2px]" />
-                <span aria-hidden="true" className="pointer-events-none absolute top-1.5 right-1.5 w-2 h-2 border-t border-r border-cyan-400/60 rounded-tr-[2px]" />
-                <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 left-1.5 w-2 h-2 border-b border-l border-cyan-400/60 rounded-bl-[2px]" />
-                <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 right-1.5 w-2 h-2 border-b border-r border-emerald-400/60 rounded-br-[2px]" />
-
                 <div className="flex items-center justify-center lg:justify-start gap-3 sm:gap-4 w-full">
                   <div className="relative shrink-0">
                     <div className="absolute -inset-1.5 rounded-2xl bg-gradient-to-r from-emerald-400/45 via-teal-300/25 to-cyan-400/45 blur-md animate-brand-aura pointer-events-none" />
