@@ -402,6 +402,17 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   // ☁️ Bulut Hesap Senkronizasyonu (PC <-> Mobil Portföy, Alarm, Takip Listesi)
   const lastSyncedStockAtRef = React.useRef<number>(0);
   useEffect(() => {
+    const onStockSaved = (ev: Event) => {
+      const updatedAt = (ev as CustomEvent)?.detail?.updatedAt;
+      if (typeof updatedAt === 'number' && updatedAt > lastSyncedStockAtRef.current) {
+        lastSyncedStockAtRef.current = updatedAt;
+      }
+    };
+    window.addEventListener('proanaliz:cloud-stock-saved', onStockSaved);
+    return () => window.removeEventListener('proanaliz:cloud-stock-saved', onStockSaved);
+  }, []);
+
+  useEffect(() => {
     if (!user?.id) {
       lastSyncedStockAtRef.current = 0;
       return;
@@ -427,8 +438,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
           if (localAlerts.length > 0) { pushPayload.alerts = localAlerts; needsPush = true; }
           if (localWatch.length > 0) { pushPayload.watchlist = localWatch; needsPush = true; }
           if (needsPush) {
-            lastSyncedStockAtRef.current = Date.now();
-            saveUserStockSyncApi(pushPayload);
+            saveUserStockSyncApi(pushPayload).then((saved) => {
+              if (saved?.updatedAt) lastSyncedStockAtRef.current = saved.updatedAt;
+            });
           }
           return;
         }

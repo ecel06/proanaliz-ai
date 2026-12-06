@@ -520,16 +520,24 @@ export async function saveUserStockSyncApi(payload: {
   alerts?: any[];
   watchlist?: string[];
   viopPortfolio?: any[];
-}): Promise<void> {
+}): Promise<{ success: boolean; updatedAt?: number }> {
   const token = getStoredToken();
-  if (!token) return;
+  if (!token) return { success: false };
   try {
-    await fetch('/api/user/stocks-sync', {
+    const res = await fetch('/api/user/stocks-sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload)
     });
-  } catch {}
+    const data = await res.json();
+    const updatedAt = typeof data?.stockData?.updatedAt === 'number' ? data.stockData.updatedAt : undefined;
+    if (updatedAt && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('proanaliz:cloud-stock-saved', { detail: { updatedAt } }));
+    }
+    return { success: Boolean(data?.success), updatedAt };
+  } catch {
+    return { success: false };
+  }
 }
 
 export async function fetchUserFullAppSyncApi(): Promise<{
@@ -565,16 +573,24 @@ export async function saveUserFullAppSyncApi(payload: {
   hrCoupons?: any[];
   breakoutLedger?: any[];
   activeTheme?: any;
-}): Promise<void> {
+}): Promise<{ success: boolean; updatedAt?: number }> {
   const token = getStoredToken();
-  if (!token) return;
+  if (!token) return { success: false };
   try {
-    await fetch('/api/user/app-sync', {
+    const res = await fetch('/api/user/app-sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload)
     });
-  } catch {}
+    const data = await res.json();
+    const updatedAt = typeof data?.appData?.updatedAt === 'number' ? data.appData.updatedAt : undefined;
+    if (updatedAt && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('proanaliz:cloud-app-saved', { detail: { updatedAt } }));
+    }
+    return { success: Boolean(data?.success), updatedAt };
+  } catch {
+    return { success: false };
+  }
 }
 
 // --- Editor Curated Coupons API ---

@@ -1922,13 +1922,21 @@ export const HorseRacingView: React.FC<HorseRacingViewProps> = ({
     const onFocusOrVisible = () => {
       if (document.visibilityState === 'visible') syncHrFromCloud();
     };
+    const onCloudSync = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (detail && Array.isArray(detail.hrCoupons)) {
+        setSavedCoupons(detail.hrCoupons);
+      }
+    };
     window.addEventListener('focus', onFocusOrVisible);
+    window.addEventListener('proanaliz:cloud-app-sync', onCloudSync);
     document.addEventListener('visibilitychange', onFocusOrVisible);
     const intervalId = setInterval(() => {
       if (document.visibilityState === 'visible') syncHrFromCloud();
     }, 20000);
     return () => {
       window.removeEventListener('focus', onFocusOrVisible);
+      window.removeEventListener('proanaliz:cloud-app-sync', onCloudSync);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
       clearInterval(intervalId);
     };

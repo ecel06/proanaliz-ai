@@ -348,6 +348,7 @@ function createToken(payload) {
     id: payload.id,
     name: payload.name || (user ? user.name : ''),
     email: payload.email || (user ? user.email : ''),
+    phone: payload.phone !== undefined ? payload.phone : (user ? user.phone || null : null),
     role: payload.role || (user ? user.role : 'user'),
     isVip: Boolean(payload.isVip ?? (user ? user.isVip : false)),
     vipPlan: payload.vipPlan || (user ? user.vipPlan : null),
@@ -425,6 +426,61 @@ function sanitizeUser(user) {
   };
 }
 
+function normalizePhoneKey(rawPhone) {
+  if (!rawPhone) return '';
+  const digits = String(rawPhone).replace(/\D/g, '');
+  if (!digits || digits.length < 10) return digits;
+  if (digits.startsWith('90') && digits.length === 12) return digits.slice(2);
+  if (digits.startsWith('0') && digits.length === 11) return digits.slice(1);
+  return digits.slice(-10);
+}
+
+function findUserByEmail(rawEmail) {
+  const cleanEmail = String(rawEmail || '').trim().toLowerCase();
+  if (!cleanEmail) return null;
+  let match = null;
+  for (const u of usersMap.values()) {
+    if (u.email && String(u.email).trim().toLowerCase() === cleanEmail) {
+      if (!match || (u.appSyncData?.updatedAt || 0) > (match.appSyncData?.updatedAt || 0) || u.role === 'admin') {
+        match = u;
+      }
+    }
+  }
+  return match;
+}
+
+function findUserByPhone(rawPhone) {
+  const key = normalizePhoneKey(rawPhone);
+  if (!key || key.length < 10) return null;
+  let match = null;
+  for (const u of usersMap.values()) {
+    if (u.phone && normalizePhoneKey(u.phone) === key) {
+      if (!match || (u.email && !String(u.email).endsWith('@mobil.proanaliz.ai')) || u.role === 'admin') {
+        match = u;
+      }
+    }
+  }
+  return match;
+}
+
+function mergeAccountSyncState(target, source) {
+  if (!target || !source || target === source) return target;
+  if (!target.phone && source.phone) target.phone = source.phone;
+  if (!target.googleId && source.googleId) target.googleId = source.googleId;
+  if ((source.appSyncData?.updatedAt || 0) > (target.appSyncData?.updatedAt || 0)) {
+    target.appSyncData = source.appSyncData;
+  }
+  if ((source.stockData?.updatedAt || 0) > (target.stockData?.updatedAt || 0)) {
+    target.stockData = source.stockData;
+  }
+  if (source.isVip && (!target.isVip || (source.vipExpiresAt || 0) > (target.vipExpiresAt || 0))) {
+    target.isVip = source.isVip;
+    target.vipPlan = source.vipPlan || target.vipPlan;
+    target.vipExpiresAt = source.vipExpiresAt || target.vipExpiresAt;
+  }
+  return target;
+}
+
 // --- Public Auth Methods ---
 
 export function registerUser({ name, email, password, phone, referredBy }) {
@@ -452,6 +508,28 @@ export function registerUser({ name, email, password, phone, referredBy }) {
   for (const existing of usersMap.values()) {
     if (existing.email && existing.email.toLowerCase() === cleanEmail) {
       return { success: false, error: 'Bu e-posta adresiyle zaten kayıt olunmuş.' };
+    }
+  }
+
+  // If user previously created a placeholder WhatsApp OTP account with this exact phone, upgrade & unify it!
+  if (cleanPhone) {
+    const existingPhoneUser = findUserByPhone(cleanPhone);
+    if (existingPhoneUser) {
+      if (
+        String(existingPhoneUser.email || '').endsWith('@mobil.proanaliz.ai') &&
+        !existingPhoneUser.passwordHash
+      ) {
+        existingPhoneUser.name = cleanName;
+        existingPhoneUser.email = cleanEmail;
+        existingPhoneUser.passwordHash = hashPassword(password);
+        existingPhoneUser.authProvider = 'local';
+        existingPhoneUser.lastLoginAt = Date.now();
+        saveUsers();
+        const safeUser = sanitizeUser(existingPhoneUser);
+        const token = createToken({ id: safeUser.id, email: safeUser.email, role: safeUser.role, isVip: safeUser.isVip });
+        return { success: true, token, user: safeUser };
+      }
+      return { success: false, error: 'Bu telefon numarası zaten başka bir hesapta kayıtlı.' };
     }
   }
 
@@ -563,20 +641,23 @@ export async function googleAuth({ email, name, phone, sub, idToken }) {
   const cleanName = String(verifiedName || name || cleanEmail.split('@')[0]).trim();
   const cleanPhone = phone ? String(phone).replace(/[^\d+]/g, '').trim() : null;
 
-  let existing = null;
-  for (const u of usersMap.values()) {
-    if (u.email && u.email.toLowerCase() === cleanEmail) {
-      existing = u;
-      break;
+  let existing = findUserByEmail(cleanEmail);
+  if (!existing && cleanPhone) {
+    const phoneMatch = findUserByPhone(cleanPhone);
+    if (phoneMatch && String(phoneMatch.email || '').endsWith('@mobil.proanaliz.ai')) {
+      phoneMatch.email = cleanEmail;
+      if (!phoneMatch.name || phoneMatch.name.startsWith('Kullanıcı (')) phoneMatch.name = cleanName;
+      existing = phoneMatch;
     }
   }
 
   if (existing) {
-    // SECURITY: Never allow passwordless login into an existing account without a verified OAuth token
-    if (!verifiedEmail) {
+    // SECURITY: Block passwordless login into admin or password-protected accounts unless verified by a real Google OAuth token,
+    // while seamlessly allowing returning social-only users across multiple devices!
+    if (!verifiedEmail && (existing.role === 'admin' || existing.passwordHash)) {
       return {
         success: false,
-        error: 'Bu e-posta adresi zaten kayıtlı. Güvenliğiniz için lütfen şifrenizle giriş yapın.'
+        error: 'Bu e-posta şifreli veya yönetici hesabıdır. Güvenliğiniz için lütfen şifrenizle giriş yapın.'
       };
     }
 
@@ -656,7 +737,19 @@ export function loginUser({ email, password }) {
 
 export function getUserById(userId, fallbackPayload = null) {
   let user = usersMap.get(userId);
-  if (!user && fallbackPayload && fallbackPayload.id === userId) {
+  const byEmail = fallbackPayload?.email ? findUserByEmail(fallbackPayload.email) : null;
+  const byPhone = fallbackPayload?.phone ? findUserByPhone(fallbackPayload.phone) : null;
+  const canonicalOther = byEmail || byPhone;
+
+  if (user && canonicalOther && canonicalOther.id !== user.id) {
+    // Unify duplicate account entries created across container restarts / devices
+    mergeAccountSyncState(canonicalOther, user);
+    usersMap.delete(user.id);
+    user = canonicalOther;
+    try { saveUsers(); } catch {}
+  } else if (!user && canonicalOther) {
+    user = canonicalOther;
+  } else if (!user && fallbackPayload && fallbackPayload.id === userId) {
     // Ephemeral disk restart resilience: securely auto-restore user from cryptographically verified token
     user = {
       id: fallbackPayload.id,
@@ -878,16 +971,9 @@ export function requestPasswordReset(identifier) {
 
   const cleanDigits = clean.replace(/[^\d+]/g, '');
 
-  let user = null;
-  for (const u of usersMap.values()) {
-    if (u.email && u.email.toLowerCase() === clean) {
-      user = u;
-      break;
-    }
-    if (cleanDigits.length >= 10 && u.phone && u.phone.replace(/[^\d+]/g, '') === cleanDigits) {
-      user = u;
-      break;
-    }
+  let user = findUserByEmail(clean);
+  if (!user && cleanDigits.length >= 10) {
+    user = findUserByPhone(cleanDigits);
   }
 
   if (!user) {
@@ -1032,15 +1118,17 @@ export function deletePromoCode(code) {
 
 export function requestOtp(phone) {
   const cleanPhone = String(phone || '').replace(/[^\d+]/g, '').trim();
-  if (!cleanPhone || cleanPhone.length < 10) {
+  const phoneKey = normalizePhoneKey(cleanPhone);
+  if (!phoneKey || phoneKey.length < 10) {
     return { success: false, error: 'Lütfen en az 10 haneli geçerli bir telefon numarası giriniz.' };
   }
 
-  // Generate 6-digit random code
+  // Generate 6-digit random code keyed by canonical 10-digit phone so +905... and 05... work interchangeably
   const code = Math.floor(100000 + Math.random() * 900000).toString();
-  otpCacheMap.set(cleanPhone, {
+  otpCacheMap.set(phoneKey, {
     code,
     phone: cleanPhone,
+    phoneKey,
     attempts: 0,
     createdAt: Date.now(),
     expiresAt: Date.now() + 5 * 60 * 1000 // 5 minutes
@@ -1096,31 +1184,29 @@ export function getPendingVerificationCodes() {
 
 export function verifyOtp(phone, code) {
   const cleanPhone = String(phone || '').replace(/[^\d+]/g, '').trim();
+  const phoneKey = normalizePhoneKey(cleanPhone);
   const cleanCode = String(code || '').trim();
 
-  const record = otpCacheMap.get(cleanPhone);
+  const record = otpCacheMap.get(phoneKey) || otpCacheMap.get(cleanPhone);
   if (!record || record.expiresAt < Date.now()) {
+    otpCacheMap.delete(phoneKey);
     otpCacheMap.delete(cleanPhone);
     return { success: false, error: 'Doğrulama kodunun süresi dolmuş veya kod istenmemiş.' };
   }
   if (record.code !== cleanCode) {
     record.attempts = (record.attempts || 0) + 1;
     if (record.attempts >= 5) {
+      otpCacheMap.delete(phoneKey);
       otpCacheMap.delete(cleanPhone);
       return { success: false, error: 'Çok fazla hatalı kod denemesi yapıldı. Lütfen yeni kod isteyin.' };
     }
     return { success: false, error: `Hatalı doğrulama kodu! (${5 - record.attempts} deneme hakkı kaldı)` };
   }
+  otpCacheMap.delete(phoneKey);
   otpCacheMap.delete(cleanPhone);
 
-  // Find user by phone
-  let user = null;
-  for (const u of usersMap.values()) {
-    if (u.phone && u.phone.replace(/[^\d+]/g, '') === cleanPhone) {
-      user = u;
-      break;
-    }
-  }
+  // Find user by canonical normalized phone (so 0506..., +90506..., 506... unify to one account!)
+  let user = findUserByPhone(cleanPhone);
 
   let isNew = false;
   if (!user) {
@@ -1162,27 +1248,31 @@ export function updateUserPreference(userId, preferredInterest) {
 
 function resolveSyncUser(userId, userPayload = null) {
   let user = usersMap.get(userId);
-  if (!user && userPayload?.email) {
+  const byEmail = userPayload?.email ? findUserByEmail(userPayload.email) : null;
+  const byPhone = userPayload?.phone ? findUserByPhone(userPayload.phone) : null;
+  const canonicalOther = byEmail || byPhone;
+
+  if (user && canonicalOther && canonicalOther.id !== user.id) {
+    mergeAccountSyncState(canonicalOther, user);
+    usersMap.delete(user.id);
+    user = canonicalOther;
+    try { saveUsers(); } catch {}
+  } else if (!user && canonicalOther) {
+    user = canonicalOther;
+  } else if (!user && userPayload?.email) {
     const targetEmail = String(userPayload.email).toLowerCase().trim();
-    for (const u of usersMap.values()) {
-      if (u.email && String(u.email).toLowerCase().trim() === targetEmail) {
-        user = u;
-        break;
-      }
-    }
-    if (!user) {
-      // Auto-rehydrate minimal sync record if container restarted while client holds valid signed JWT
-      user = {
-        id: userId,
-        email: targetEmail,
-        name: userPayload.name || targetEmail.split('@')[0],
-        role: userPayload.role || 'member',
-        isVip: Boolean(userPayload.isVip),
-        createdAt: Date.now(),
-      };
-      usersMap.set(userId, user);
-      saveUsers();
-    }
+    // Auto-rehydrate minimal sync record if container restarted while client holds valid signed JWT
+    user = {
+      id: userId,
+      email: targetEmail,
+      name: userPayload.name || targetEmail.split('@')[0],
+      phone: userPayload.phone || null,
+      role: userPayload.role || 'member',
+      isVip: Boolean(userPayload.isVip),
+      createdAt: Date.now(),
+    };
+    usersMap.set(userId, user);
+    saveUsers();
   }
   return user;
 }

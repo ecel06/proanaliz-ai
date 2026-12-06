@@ -1,7 +1,7 @@
 // src/components/BankrollTrackerModal.tsx
 // Virtual Bankroll & Saved Coupons Modal for ProAnaliz AI.
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   SavedSlip,
   BankrollStats,
@@ -28,6 +28,15 @@ export const BankrollTrackerModal: React.FC<BankrollTrackerModalProps> = ({
   onRefreshSlips
 }) => {
   const [activeInitial, setActiveInitial] = useState<number>(() => getInitialBankroll());
+
+  useEffect(() => {
+    setActiveInitial(getInitialBankroll());
+    const onCloudSync = () => {
+      setActiveInitial(getInitialBankroll());
+    };
+    window.addEventListener('proanaliz:cloud-app-sync', onCloudSync);
+    return () => window.removeEventListener('proanaliz:cloud-app-sync', onCloudSync);
+  }, [isOpen, slips]);
 
   if (!isOpen) return null;
 

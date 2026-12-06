@@ -478,7 +478,23 @@ export const App: React.FC = () => {
   const handleLogout = () => {
     clearAuthSession();
     setCurrentUser(null);
+    setBetslipItems([]);
+    setFavorites([]);
+    setSavedSlips([]);
     setIsProfileModalOpen(false);
+    try {
+      [
+        'proanaliz_betslip_items',
+        'proanaliz_favorites',
+        'proanaliz_saved_slips',
+        'proanaliz_initial_bankroll',
+        'proanaliz_hr_coupons',
+        'proanaliz_stock_portfolio_v1',
+        'proanaliz_stock_alerts_v1',
+        'proanaliz_stock_watchlist',
+        'proanaliz_stock_viop_v1',
+      ].forEach((k) => localStorage.removeItem(k));
+    } catch {}
   };
 
   // AI Accuracy Scorecard Modal State
@@ -530,7 +546,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.242';
+  const CLIENT_BUILD_VERSION = '2026.11.20.243';
 
   // Clean up one-time cache-buster query param (?_t=...) after update reload & capture referral (?ref=...)
   useEffect(() => {
@@ -844,15 +860,52 @@ export const App: React.FC = () => {
   // ☁️ Tüm Uygulama Bulut Senkronizasyonu (Betslip, Favoriler, Kasa, At Yarışı Kuponları, Kırılım Karnesi, Tema)
   const hasHydratedAppSyncRef = useRef<boolean>(false);
   const lastSyncedAppAtRef = useRef<number>(0);
-  const isApplyingCloudAppSyncRef = useRef<boolean>(false);
+  const lastSyncedBetslipJsonRef = useRef<string>('[]');
+  const lastSyncedFavJsonRef = useRef<string>('[]');
+  const lastProfileRefreshAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    const onCloudSaved = (ev: Event) => {
+      const updatedAt = (ev as CustomEvent)?.detail?.updatedAt;
+      if (typeof updatedAt === 'number' && updatedAt > lastSyncedAppAtRef.current) {
+        lastSyncedAppAtRef.current = updatedAt;
+      }
+    };
+    window.addEventListener('proanaliz:cloud-app-saved', onCloudSaved);
+    return () => window.removeEventListener('proanaliz:cloud-app-saved', onCloudSaved);
+  }, []);
+
   useEffect(() => {
     if (!currentUser?.id) {
       hasHydratedAppSyncRef.current = false;
       lastSyncedAppAtRef.current = 0;
+      lastSyncedBetslipJsonRef.current = JSON.stringify(betslipItems);
+      lastSyncedFavJsonRef.current = JSON.stringify(favorites);
       return;
     }
     let mounted = true;
     const syncFromCloud = (isInitial: boolean) => {
+      // Also periodically refresh user profile / VIP / admin role across devices
+      const nowMs = Date.now();
+      if (!isInitial && nowMs - lastProfileRefreshAtRef.current > 30000) {
+        lastProfileRefreshAtRef.current = nowMs;
+        fetchCurrentUser().then((fresh) => {
+          if (mounted && fresh) {
+            setCurrentUser((prev) =>
+              prev &&
+              prev.id === fresh.id &&
+              prev.isVip === fresh.isVip &&
+              prev.name === fresh.name &&
+              prev.phone === fresh.phone &&
+              prev.vipExpiresAt === fresh.vipExpiresAt &&
+              prev.role === fresh.role
+                ? prev
+                : fresh
+            );
+          }
+        });
+      }
+
       fetchUserFullAppSyncApi().then((res) => {
         if (!mounted || !res.success || !res.appData) return;
         const d = res.appData;
@@ -880,31 +933,40 @@ export const App: React.FC = () => {
             const localThemeRaw = localStorage.getItem('proanaliz_active_team_theme');
             if (localThemeRaw) { pushPayload.activeTheme = JSON.parse(localThemeRaw); needsPush = true; }
           } catch {}
-          if (needsPush) {
-            lastSyncedAppAtRef.current = Date.now();
-            saveUserFullAppSyncApi(pushPayload);
-          }
+          lastSyncedBetslipJsonRef.current = JSON.stringify(betslipItems);
+          lastSyncedFavJsonRef.current = JSON.stringify(favorites);
           hasHydratedAppSyncRef.current = true;
+          if (needsPush) {
+            saveUserFullAppSyncApi(pushPayload).then((saved) => {
+              if (saved?.updatedAt) lastSyncedAppAtRef.current = saved.updatedAt;
+            });
+          }
           return;
         }
 
         if (cloudUpdatedAt > lastSyncedAppAtRef.current) {
           lastSyncedAppAtRef.current = cloudUpdatedAt;
-          isApplyingCloudAppSyncRef.current = true;
           if (Array.isArray(d.betslipItems)) {
+            lastSyncedBetslipJsonRef.current = JSON.stringify(d.betslipItems);
             setBetslipItems(d.betslipItems);
-            try { localStorage.setItem('proanaliz_betslip_items', JSON.stringify(d.betslipItems)); } catch {}
+            try { localStorage.setItem('proanaliz_betslip_items', lastSyncedBetslipJsonRef.current); } catch {}
           }
           if (Array.isArray(d.favorites)) {
+            lastSyncedFavJsonRef.current = JSON.stringify(d.favorites);
             setFavorites(d.favorites);
-            try { localStorage.setItem('proanaliz_favorites', JSON.stringify(d.favorites)); } catch {}
+            try { localStorage.setItem('proanaliz_favorites', lastSyncedFavJsonRef.current); } catch {}
           }
+          let bankrollTouched = false;
           try {
             if (Array.isArray(d.savedSlips)) {
               localStorage.setItem('proanaliz_saved_slips', JSON.stringify(d.savedSlips));
               setSavedSlips(d.savedSlips);
+              bankrollTouched = true;
             }
-            if (typeof d.initialBankroll === 'number' && d.initialBankroll > 0) localStorage.setItem('proanaliz_initial_bankroll', String(d.initialBankroll));
+            if (typeof d.initialBankroll === 'number' && d.initialBankroll > 0) {
+              localStorage.setItem('proanaliz_initial_bankroll', String(d.initialBankroll));
+              bankrollTouched = true;
+            }
             if (Array.isArray(d.hrCoupons)) localStorage.setItem('proanaliz_hr_coupons', JSON.stringify(d.hrCoupons));
             if (Array.isArray(d.breakoutLedger)) localStorage.setItem('proanaliz_breakout_ledger_v1', JSON.stringify(d.breakoutLedger));
             if (d.activeTheme) {
@@ -913,7 +975,12 @@ export const App: React.FC = () => {
               saveStoredTheme(canonical, false);
             }
           } catch {}
-          setTimeout(() => { isApplyingCloudAppSyncRef.current = false; }, 0);
+          if (bankrollTouched) {
+            setBankrollRefreshKey((k) => k + 1);
+          }
+          try {
+            window.dispatchEvent(new CustomEvent('proanaliz:cloud-app-sync', { detail: d }));
+          } catch {}
         }
         hasHydratedAppSyncRef.current = true;
       });
@@ -927,7 +994,7 @@ export const App: React.FC = () => {
     document.addEventListener('visibilitychange', onFocusOrVisible);
     const intervalId = setInterval(() => {
       if (document.visibilityState === 'visible') syncFromCloud(false);
-    }, 20000);
+    }, 15000);
 
     return () => {
       mounted = false;
@@ -937,11 +1004,21 @@ export const App: React.FC = () => {
     };
   }, [currentUser?.id]);
 
-  // Sync betslip & favorites changes to cloud after hydration
+  // Sync betslip & favorites changes to cloud ONLY when local user action differs from last cloud snapshot
   useEffect(() => {
-    if (!currentUser?.id || !hasHydratedAppSyncRef.current || isApplyingCloudAppSyncRef.current) return;
-    lastSyncedAppAtRef.current = Date.now();
-    saveUserFullAppSyncApi({ betslipItems, favorites });
+    if (!currentUser?.id || !hasHydratedAppSyncRef.current) return;
+    const betslipJson = JSON.stringify(betslipItems);
+    const favJson = JSON.stringify(favorites);
+    if (betslipJson === lastSyncedBetslipJsonRef.current && favJson === lastSyncedFavJsonRef.current) {
+      return;
+    }
+    lastSyncedBetslipJsonRef.current = betslipJson;
+    lastSyncedFavJsonRef.current = favJson;
+    saveUserFullAppSyncApi({ betslipItems, favorites }).then((saved) => {
+      if (saved?.updatedAt && saved.updatedAt > lastSyncedAppAtRef.current) {
+        lastSyncedAppAtRef.current = saved.updatedAt;
+      }
+    });
   }, [betslipItems, favorites, currentUser?.id]);
 
   // 3. Pre-calculate Poisson analyses for all matches in bulletin
