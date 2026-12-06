@@ -41,6 +41,8 @@ interface BetslipDrawerProps {
   onOpenLiveTV?: (match?: Match) => void;
 }
 
+const MIN_COUPON_COST = 20; // Resmi İddaa / Nesine minimum kupon oynama limiti (20 ₺)
+
 export const BetslipDrawer: React.FC<BetslipDrawerProps> = ({
   items,
   isOpen,
@@ -52,7 +54,7 @@ export const BetslipDrawer: React.FC<BetslipDrawerProps> = ({
   onSaveToBankroll,
   onOpenLiveTV
 }) => {
-  const [stake, setStake] = useState<number>(100);
+  const [stake, setStake] = useState<number>(20); // Nesine Misli adedi (1 Misli = 1 ₺/kolon, Kombine için min 20 Misli = 20 ₺)
   const [copied, setCopied] = useState(false);
   const [savedToBankroll, setSavedToBankroll] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -119,7 +121,15 @@ export const BetslipDrawer: React.FC<BetslipDrawerProps> = ({
   const totalBetCost = systemCalc.isSystemActive ? systemCalc.totalCost : stake;
   const netProfit = Math.max(0, estimatedWin - totalBetCost);
 
-  const quickStakes = [20, 50, 100, 200, 500];
+  const minRequiredMisli = Math.max(1, Math.ceil(MIN_COUPON_COST / Math.max(1, systemCalc.totalColumns)));
+  const isBelowMinLimit = totalBetCost < MIN_COUPON_COST;
+
+  // Sistem veya maç sayısı değişip kolon adedi azaldığında minimum 20 ₺ oynama limitini otomatik koru
+  useEffect(() => {
+    setStake((prev) => (prev < minRequiredMisli ? minRequiredMisli : prev));
+  }, [minRequiredMisli]);
+
+  const nesineMisliOptions = [1, 2, 3, 4, 5, 10, 15, 20, 25, 30, 50, 100, 200, 500];
 
   const handleCopySlip = () => {
     let text = `🎫 ProAnaliz AI - Özel Kuponum (${items.length} Maç • ${systemCalc.systemLabel})\n`;
@@ -134,12 +144,12 @@ export const BetslipDrawer: React.FC<BetslipDrawerProps> = ({
     text += `━━━━━━━━━━━━━━━━━━━━━━━\n`;
     if (systemCalc.isSystemActive) {
       text += `⚙️ Kupon Türü: ${systemCalc.systemLabel} (${systemCalc.totalColumns} Kolon)\n`;
-      text += `💵 Kolon Misli: ${stake} ₺ | Toplam Bedel: ${totalBetCost.toLocaleString('tr-TR')} ₺\n`;
+      text += `💵 Misli: ${stake} Misli | Toplam Kupon Bedeli: ${totalBetCost.toLocaleString('tr-TR')} ₺\n`;
       text += `📉 Min Kazanç: ${systemCalc.minWin.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺\n`;
       text += `🎯 Max Kazanç: ${systemCalc.maxWin.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺\n`;
     } else {
       text += `💰 Toplam Oran: ${totalOdds.toFixed(2)}\n`;
-      text += `💵 Yatırılan Misli: ${stake} ₺\n`;
+      text += `💵 Misli: ${stake} Misli (${totalBetCost.toLocaleString('tr-TR')} ₺)\n`;
       text += `🎯 Tahmini Kazanç: ${estimatedWin.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ₺\n`;
     }
     text += `📊 Ortalama Güven: %${avgConfidence}\n`;
@@ -161,6 +171,7 @@ export const BetslipDrawer: React.FC<BetslipDrawerProps> = ({
   };
 
   const handleSaveToBankroll = () => {
+    if (isBelowMinLimit) return;
     if (onSaveToBankroll) {
       const saveOdds = systemCalc.isSystemActive
         ? Number((systemCalc.maxWin / Math.max(1, totalBetCost)).toFixed(2))
@@ -451,49 +462,130 @@ export const BetslipDrawer: React.FC<BetslipDrawerProps> = ({
                 </div>
               )}
 
-              {/* Misli / Stake Control */}
-              <div className="p-3 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-300">
-                  <span className="flex items-center space-x-1">
+              {/* Nesine / İddaa Style MİSLİ Panel (Min. 20 ₺ Oynama Limiti) */}
+              <div className="p-3 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center space-x-2">
                     <Coins className="w-3.5 h-3.5 text-amber-400" />
-                    <span>{systemCalc.isSystemActive ? 'Kolon Misli (₺):' : 'Misli Tutarı (₺):'}</span>
-                  </span>
-                  <span className="text-[11px] text-slate-400 font-mono">
-                    {systemCalc.totalColumns} Kolon × {stake} ₺ = <strong className="text-white">{totalBetCost.toLocaleString('tr-TR')} ₺</strong>
+                    <span className="text-xs font-black uppercase tracking-wider text-amber-400">
+                      Misli
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      (Min. 20 ₺ Limit • En az {minRequiredMisli} Misli)
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-slate-300 font-mono">
+                    {systemCalc.totalColumns} Kolon × <strong className="text-amber-300">{stake}</strong> Misli ={' '}
+                    <strong className={isBelowMinLimit ? 'text-rose-400' : 'text-emerald-300'}>
+                      {totalBetCost.toLocaleString('tr-TR')} ₺
+                    </strong>
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative flex-1 min-w-[110px]">
-                    <input
-                      type="number"
-                      min={1}
-                      step={10}
-                      value={stake || ''}
-                      onChange={(e) => setStake(Math.max(1, Number(e.target.value) || 0))}
-                      className="w-full pl-3 pr-8 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white font-mono font-bold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
-                      placeholder="Misli..."
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-black text-slate-400">₺</span>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1">
-                    {quickStakes.map(amt => (
+                {/* Nesine Misli Grid Boxes */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {nesineMisliOptions.map((opt) => {
+                    const disabled = opt < minRequiredMisli;
+                    const isPicked = stake === opt;
+                    return (
                       <button
-                        key={amt}
+                        key={opt}
                         type="button"
-                        onClick={() => setStake(amt)}
-                        className={`px-2.5 py-2 rounded-xl text-xs font-bold font-mono transition-all cursor-pointer ${
-                          stake === amt
-                            ? 'bg-emerald-500 text-slate-950 font-black'
-                            : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'
+                        disabled={disabled}
+                        onClick={() => setStake(opt)}
+                        title={
+                          disabled
+                            ? `Min. 20 ₺ kupon limiti için ${systemCalc.totalColumns} kolonda en az ${minRequiredMisli} Misli seçmelisiniz`
+                            : `${opt} Misli (${(opt * systemCalc.totalColumns).toLocaleString('tr-TR')} ₺)`
+                        }
+                        className={`min-w-[38px] h-9 px-2 rounded-xl text-xs font-black font-mono border transition-all flex items-center justify-center ${
+                          disabled
+                            ? 'bg-slate-900/40 text-slate-600 border-slate-800/60 opacity-45 cursor-not-allowed'
+                            : isPicked
+                            ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md shadow-amber-500/20 cursor-pointer'
+                            : 'bg-slate-900 text-slate-300 border-slate-700/80 hover:border-amber-400/50 hover:text-amber-300 cursor-pointer'
                         }`}
                       >
-                        {amt}
+                        {opt}
                       </button>
-                    ))}
+                    );
+                  })}
+                </div>
+
+                {/* Custom Misli Stepper + Direct Input */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-800/80">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setStake((prev) => Math.max(minRequiredMisli, prev - 1))}
+                      disabled={stake <= minRequiredMisli}
+                      className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 font-black text-sm hover:border-amber-400/60 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                      title="Misli Azalt"
+                    >
+                      −
+                    </button>
+                    <div className="relative w-24">
+                      <input
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={stake || ''}
+                        onChange={(e) => setStake(Math.max(1, Math.floor(Number(e.target.value) || 1)))}
+                        className={`w-full pl-2.5 pr-10 py-1.5 rounded-lg bg-slate-900 border text-white font-mono font-bold text-xs focus:outline-none focus:ring-2 ${
+                          isBelowMinLimit
+                            ? 'border-rose-500/70 focus:ring-rose-500/40'
+                            : 'border-slate-700 focus:ring-amber-400/50'
+                        }`}
+                        aria-label="Misli"
+                      />
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400">
+                        Misli
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setStake((prev) => prev + 1)}
+                      className="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 font-black text-sm hover:border-amber-400/60 cursor-pointer"
+                      title="Misli Artır"
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span className="text-slate-400">
+                      Oran:{' '}
+                      <strong className="text-amber-300 font-mono">
+                        {systemCalc.isSystemActive
+                          ? `${systemCalc.effectiveMaxMultiplier.toFixed(2)} (Max)`
+                          : totalOdds.toFixed(2)}
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setStake(minRequiredMisli)}
+                      className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] font-bold text-emerald-300 cursor-pointer"
+                    >
+                      Min {minRequiredMisli}M (20₺)
+                    </button>
                   </div>
                 </div>
+
+                {isBelowMinLimit && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-rose-950/50 border border-rose-500/40 text-[11px] text-rose-200">
+                    <span>
+                      ⚠️ Resmi Nesine/İddaa oynama limiti en az <strong>20 ₺</strong>&apos;dir (en az{' '}
+                      <strong>{minRequiredMisli} Misli</strong> seçin).
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setStake(minRequiredMisli)}
+                      className="px-2 py-0.5 rounded-md bg-rose-500 hover:bg-rose-400 text-slate-950 font-black text-[10px] cursor-pointer"
+                    >
+                      20 ₺&apos;ye Tamamla
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Monte Carlo Risk & Confidence Bar */}
@@ -545,11 +637,22 @@ export const BetslipDrawer: React.FC<BetslipDrawerProps> = ({
               {onSaveToBankroll && (
                 <button
                   type="button"
+                  disabled={isBelowMinLimit}
                   onClick={handleSaveToBankroll}
-                  className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-black transition-all cursor-pointer flex items-center justify-center space-x-1.5 shadow-md shadow-amber-500/25 active:scale-95"
+                  className={`w-full py-2 px-3 rounded-xl text-xs font-black transition-all flex items-center justify-center space-x-1.5 shadow-md ${
+                    isBelowMinLimit
+                      ? 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed'
+                      : 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 cursor-pointer shadow-amber-500/25 active:scale-95'
+                  }`}
                 >
-                  <Wallet className="w-4 h-4 text-slate-950" />
-                  <span>{savedToBankroll ? 'Kupon Kasaya Kaydedildi! 💼' : `Sanal Kasaya Oyna (${totalBetCost.toLocaleString('tr-TR')} ₺)`}</span>
+                  <Wallet className={`w-4 h-4 ${isBelowMinLimit ? 'text-slate-500' : 'text-slate-950'}`} />
+                  <span>
+                    {isBelowMinLimit
+                      ? `Min. Kupon Limiti 20 ₺ (${minRequiredMisli} Misli Gerekli)`
+                      : savedToBankroll
+                      ? 'Kupon Kasaya Kaydedildi! 💼'
+                      : `Sanal Kasaya Oyna (${totalBetCost.toLocaleString('tr-TR')} ₺ • ${stake} Misli)`}
+                  </span>
                 </button>
               )}
 

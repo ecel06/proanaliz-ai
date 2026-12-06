@@ -196,10 +196,18 @@ export const App: React.FC = () => {
 
   const normalizePickKey = (rawKey?: string): string => {
     const k = (rawKey || '').trim();
-    if (k === 'btts') return 'bttsYes';
-    if (k === 'cs1X' || k === 'cs1x') return 'dc_1x';
-    if (k === 'csX2' || k === 'csx2') return 'dc_x2';
-    if (k === 'cs12') return 'dc_12';
+    const upper = k.toUpperCase();
+    if (k === 'btts' || upper.includes('KG VAR')) return 'bttsYes';
+    if (upper.includes('KG YOK')) return 'bttsNo';
+    if (k === 'cs1X' || k === 'cs1x' || upper.includes('1X')) return 'dc_1x';
+    if (k === 'csX2' || k === 'csx2' || upper.includes('X2')) return 'dc_x2';
+    if (k === 'cs12' || upper.includes('12')) return 'dc_12';
+    if (upper.includes('1.5') && (upper.includes('ÜST') || upper.includes('OVER'))) return 'over15';
+    if (upper.includes('2.5') && (upper.includes('ÜST') || upper.includes('OVER'))) return 'over25';
+    if (upper.includes('2.5') && (upper.includes('ALT') || upper.includes('UNDER'))) return 'under25';
+    if (upper.includes('MS 2')) return 'ms2';
+    if (upper.includes('MS X') || upper.includes('MS 0')) return 'msX';
+    if (upper.includes('MS 1')) return 'ms1';
     return k || 'ms1';
   };
 
@@ -215,28 +223,53 @@ export const App: React.FC = () => {
 
   // 1-Click Curated Coupon to Betslip Integration
   const handleAddCuratedCouponToBetslip = (coupon: any) => {
+    const normTeam = (v?: string) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const newItems: UserBetslipItem[] = [];
-    coupon.items.forEach((item: any) => {
-      const match = allMatches.find((m) => String(m.id) === String(item.matchId));
-      if (match) {
-        const pickKey = normalizePickKey(item.pickKey || item.pickType);
-        newItems.push({
-          id: `${match.id}_${pickKey}`,
-          matchId: match.id,
-          match,
-          marketName: item.marketName || resolveAIMarketName(pickKey),
-          pickKey,
-          pickLabel: item.pickLabel,
-          odd: item.odd,
-          probability: item.confidence
-        });
-      }
+    (coupon.items || []).forEach((item: any, idx: number) => {
+      const ih = normTeam(item.homeTeamName || item.homeTeam || item.match?.homeTeam?.name);
+      const ia = normTeam(item.awayTeamName || item.awayTeam || item.match?.awayTeam?.name);
+      const match =
+        item.match ||
+        allMatches.find((m) => String(m.id) === String(item.matchId)) ||
+        (ih && ia
+          ? allMatches.find((m) => {
+              const mh = normTeam(m.homeTeam?.name);
+              const ma = normTeam(m.awayTeam?.name);
+              return (mh.includes(ih) || ih.includes(mh)) && (ma.includes(ia) || ia.includes(ma));
+            })
+          : undefined) ||
+        ({
+          id: String(item.matchId || `ed_slip_${idx}`),
+          iddaaCode: item.iddaaCode || '',
+          league: item.league || 'Futbol',
+          leagueCategory: 'football',
+          round: '',
+          stadium: '',
+          homeTeam: { name: item.homeTeamName || item.homeTeam || 'Ev Sahibi', shortName: '', form: [] },
+          awayTeam: { name: item.awayTeamName || item.awayTeam || 'Deplasman', shortName: '', form: [] },
+          date: item.matchIsoDate || new Date().toISOString(),
+          time: item.matchTime || '20:00',
+          status: 'upcoming',
+          odds: {}
+        } as unknown as Match);
+
+      const pickKey = normalizePickKey(item.pickKey || item.pickType || item.pickLabel);
+      newItems.push({
+        id: `${match.id}_${pickKey}`,
+        matchId: match.id,
+        match,
+        marketName: item.marketName || resolveAIMarketName(pickKey),
+        pickKey,
+        pickLabel: item.pickLabel,
+        odd: Number(item.odd) || 1.5,
+        probability: Number(item.confidence ?? item.probability) || 85
+      });
     });
 
     if (newItems.length > 0) {
       setBetslipItems(newItems);
       setIsBetslipOpen(true);
-      setRefreshToast(`⚡ ${coupon.shortTitle} (${newItems.length} Maç) Kuponunuza Aktarıldı!`);
+      setRefreshToast(`⚡ ${coupon.shortTitle || coupon.title || 'Kupon'} (${newItems.length} Maç) Kuponunuza Aktarıldı!`);
       setTimeout(() => setRefreshToast(null), 3000);
     }
   };
@@ -497,7 +530,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.241';
+  const CLIENT_BUILD_VERSION = '2026.11.20.242';
 
   // Clean up one-time cache-buster query param (?_t=...) after update reload & capture referral (?ref=...)
   useEffect(() => {

@@ -5,7 +5,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { fetchProgramList, fetchProgramDetail } from './horseRacingService.js';
+import { fetchProgramList, fetchProgramDetail, fetchProgramsForDate } from './horseRacingService.js';
 import { fetchBistRadarHistory } from './stockService.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -447,17 +447,49 @@ export async function runAutoTrackingCycle(matches = []) {
       }
     }
 
-    // 2. Track TJK Horse Racing Programs (lock before race start; settle finished)
+    // 2. Track TJK Horse Racing Programs (lock before race start; settle finished + backfill yesterday if needed)
     try {
       const programResp = await fetchProgramList(false);
       const programs = Array.isArray(programResp) ? programResp : (programResp?.programs || []);
-      const topPrograms = Array.isArray(programs) ? programs.slice(0, 8) : [];
-      const details = await Promise.all(topPrograms.map((p) => fetchProgramDetail(p.id, false).catch(() => null)));
+      const todayPrograms = Array.isArray(programs) ? programs.slice(0, 8).map((p) => ({ ...p, fallbackDate: todayKey })) : [];
 
-      for (const det of details) {
+      // If ledger has no settled TJK races yet (e.g. cold server start before afternoon races), backfill yesterday & 2 days ago
+      const settledHrCount = Object.values(ledger.horseRecords).filter((r) => r.isSettled).length;
+      const pastPrograms = [];
+      if (settledHrCount < 6) {
+        const yestKey = getIstanbulDateKey(Date.now() - 86400000);
+        const prevKey = getIstanbulDateKey(Date.now() - 2 * 86400000);
+        const [yestList, prevList] = await Promise.all([
+          fetchProgramsForDate(yestKey).catch(() => []),
+          fetchProgramsForDate(prevKey).catch(() => []),
+        ]);
+        const pickMajor = (arr, dk) =>
+          (arr || [])
+            .filter((p) => p.isCompleted)
+            .slice(0, 4)
+            .map((p) => ({ ...p, fallbackDate: dk }));
+        pastPrograms.push(...pickMajor(yestList, yestKey), ...pickMajor(prevList, prevKey));
+      }
+
+      const uniqueProgMap = new Map();
+      [...todayPrograms, ...pastPrograms].forEach((p) => {
+        if (p?.id && !uniqueProgMap.has(p.id)) uniqueProgMap.set(p.id, p);
+      });
+      const allTargetPrograms = Array.from(uniqueProgMap.values());
+      const details = await Promise.all(
+        allTargetPrograms.map((p) =>
+          fetchProgramDetail(p.id, false)
+            .then((det) => (det ? { det, meta: p } : null))
+            .catch(() => null)
+        )
+      );
+
+      for (const item of details) {
+        const det = item?.det;
+        const meta = item?.meta;
         if (!det?.races || !det?.program?.id) continue;
-        const progDate = det.program.date ? getIstanbulDateKey(det.program.date) : todayKey;
-        const place = det.program.place || 'TJK';
+        const progDate = meta?.date || det.program.date ? getIstanbulDateKey(meta?.date || det.program.date) : (meta?.fallbackDate || todayKey);
+        const place = (det.program.place && det.program.place !== 'Hipodrom') ? det.program.place : (meta?.place || 'TJK');
 
         for (const race of det.races) {
           if (race.canceled || !Array.isArray(race.horses) || race.horses.length === 0) continue;

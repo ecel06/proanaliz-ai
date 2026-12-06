@@ -178,6 +178,26 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
       };
     };
 
+    // Fetch cumulative verified 7-day TJK tracking history in parallel so rate renders immediately even before today's first race finishes
+    fetch('/api/ai/tracking-history?days=7')
+      .then((x) => (x.ok ? x.json() : null))
+      .then((trackRes) => {
+        if (!active || !trackRes) return;
+        const hrCum = trackRes?.cumulative?.horseRacing;
+        if (hrCum?.settled > 0 && typeof hrCum.top3Rate === 'number') {
+          setHorseStat((prev) =>
+            prev && prev.total >= hrCum.settled
+              ? prev
+              : {
+                  rate: hrCum.top3Rate,
+                  hits: hrCum.top3Hits,
+                  total: hrCum.settled,
+                }
+          );
+        }
+      })
+      .catch(() => {});
+
     fetch('/api/horse-racing/bulletin')
       .then((r) => (r.ok ? r.json() : null))
       .then(async (data) => {
@@ -188,7 +208,7 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
 
         const directStat = computeHorseHitStat(activeDetail?.races);
         if (directStat) {
-          setHorseStat(directStat);
+          setHorseStat((prev) => (prev && prev.total > directStat.total ? prev : directStat));
         } else if (Array.isArray(data.programs)) {
           const activeId = activeDetail?.program?.id;
           // Prioritize completed TR programs first, then any completed program, then latest ones
@@ -201,7 +221,6 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
             })
             .slice(0, 6);
 
-          let foundStat = null;
           for (const p of orderedCandidates) {
             if (!active) break;
             try {
@@ -211,30 +230,11 @@ export const WelcomeSplash: React.FC<WelcomeSplashProps> = ({
               const pDetail = pRes?.detail || pRes?.programDetail;
               const stat = computeHorseHitStat(pDetail?.races);
               if (stat && active) {
-                foundStat = stat;
-                setHorseStat(stat);
+                setHorseStat((prev) => (prev && prev.total > stat.total ? prev : stat));
                 break;
               }
             } catch {
               // continue checking next program
-            }
-          }
-
-          if (!foundStat && active) {
-            try {
-              const trackRes = await fetch('/api/ai/tracking-history?days=7').then((x) =>
-                x.ok ? x.json() : null
-              );
-              const hrCum = trackRes?.cumulative?.horseRacing;
-              if (active && hrCum?.settled > 0 && typeof hrCum.top3Rate === 'number') {
-                setHorseStat({
-                  rate: hrCum.top3Rate,
-                  hits: hrCum.top3Hits,
-                  total: hrCum.settled,
-                });
-              }
-            } catch {
-              // ignore tracking fallback error
             }
           }
         }

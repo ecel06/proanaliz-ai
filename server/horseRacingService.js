@@ -276,6 +276,19 @@ export async function fetchProgramList(forceRefresh = false) {
   return result;
 }
 
+export async function fetchProgramsForDate(dateKey) {
+  if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateKey))) return [];
+  const hipResp = await fetchJson(`${NESINE_TJK_API}/v1/ProgramHippodromes?date=${encodeURIComponent(dateKey)}`);
+  if (!Array.isArray(hipResp)) return [];
+  return hipResp
+    .map(normalizeProgramCard)
+    .filter((p) => p && p.id && p.code !== 'KARMA')
+    .sort((a, b) => {
+      if (a.isForeign !== b.isForeign) return a.isForeign ? 1 : -1;
+      return (a.dateEpoch || 0) - (b.dateEpoch || 0);
+    });
+}
+
 export async function fetchProgramDetail(programId, forceRefresh = false) {
   const pid = Number(programId);
   if (!pid) return null;

@@ -668,8 +668,8 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
                   )}
                 </div>
 
-                {/* Footer Bar: Stake Potential Return */}
-                <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-amber-500/20 text-xs">
+                {/* Footer Bar: Stake Potential Return + Kuponuma Ekle + Paylaş */}
+                <div className="flex items-center justify-between flex-wrap gap-2.5 pt-2.5 border-t border-amber-500/20 text-xs">
                   <div className="text-slate-400">
                     {stake} ₺ Bahis ile Tahmini Getiri:{' '}
                     <span className="font-mono font-black text-amber-300 text-sm">
@@ -677,36 +677,72 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
                     </span>
                   </div>
 
-                  {!isEdLocked && onShareCoupon && (
-                    <button
-                      onClick={() => {
-                        const convertedCoupon: any = {
-                          id: edCoupon.id,
-                          title: edCoupon.title,
-                          subtitle: edCoupon.subtitle,
-                          totalOdds: edCoupon.totalOdds,
-                          status: allWon ? 'won' : hasLost ? 'lost' : 'pending',
-                          confidence: edCoupon.confidence,
-                          items: edCoupon.matches.map((m) => ({
-                            matchId: m.id || `${m.homeTeam}-${m.awayTeam}`,
-                            homeTeamName: m.homeTeam,
-                            awayTeamName: m.awayTeam,
-                            league: m.league,
-                            pickLabel: m.prediction,
-                            odd: Number(m.odds),
-                            probability: edCoupon.confidence,
-                            pickStatus: 'pending'
-                          }))
-                        };
-                        onShareCoupon(convertedCoupon);
-                      }}
-                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500/20 via-slate-800 to-amber-500/10 hover:bg-slate-700 text-amber-300 font-extrabold text-xs transition-all cursor-pointer flex items-center gap-2 border border-amber-400/40 shadow-sm active:scale-95"
-                      title="Kuponu Instagram Story veya WhatsApp görseli olarak indir / paylaş"
-                    >
-                      <Share2 className="w-4 h-4 text-amber-400" />
-                      <span>📸 Kupon Kartını Paylaş / İndir</span>
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!isEdLocked && onAddCouponToBetslip && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const slipPayload: any = {
+                            id: edCoupon.id,
+                            shortTitle: edCoupon.title,
+                            title: edCoupon.title,
+                            totalOdds: edCoupon.totalOdds,
+                            items: evaluatedMatches.map(({ match: m, evaluation: ev }) => ({
+                              matchId: ev.matchedMatch?.id || m.id || `${m.homeTeam}-${m.awayTeam}`,
+                              match: ev.matchedMatch,
+                              homeTeamName: m.homeTeam,
+                              awayTeamName: m.awayTeam,
+                              league: m.league,
+                              matchTime: m.matchTime,
+                              matchIsoDate: m.matchIsoDate,
+                              pickType: m.prediction,
+                              pickLabel: m.prediction,
+                              odd: Number(m.odds),
+                              confidence: Number(m.confidence ?? edCoupon.confidence) || 88
+                            }))
+                          };
+                          onAddCouponToBetslip(slipPayload);
+                        }}
+                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5 border border-emerald-300/80 shadow-md shadow-emerald-500/20 active:scale-95"
+                        title="Bu kupondaki tüm maçları Kupon Hesaplayıcı'ya aktar"
+                      >
+                        <Zap className="w-3.5 h-3.5 fill-slate-950 text-slate-950 stroke-[2.5]" />
+                        <span>⚡ Kuponuma Ekle ({edCoupon.matches.length} Maç)</span>
+                      </button>
+                    )}
+
+                    {!isEdLocked && onShareCoupon && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const convertedCoupon: any = {
+                            id: edCoupon.id,
+                            title: edCoupon.title,
+                            subtitle: edCoupon.subtitle,
+                            totalOdds: edCoupon.totalOdds,
+                            status: allWon ? 'won' : hasLost ? 'lost' : 'pending',
+                            confidence: edCoupon.confidence,
+                            items: edCoupon.matches.map((m) => ({
+                              matchId: m.id || `${m.homeTeam}-${m.awayTeam}`,
+                              homeTeamName: m.homeTeam,
+                              awayTeamName: m.awayTeam,
+                              league: m.league,
+                              pickLabel: m.prediction,
+                              odd: Number(m.odds),
+                              probability: edCoupon.confidence,
+                              pickStatus: 'pending'
+                            }))
+                          };
+                          onShareCoupon(convertedCoupon);
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500/20 via-slate-800 to-amber-500/10 hover:bg-slate-700 text-amber-300 font-extrabold text-xs transition-all cursor-pointer flex items-center gap-2 border border-amber-400/40 shadow-sm active:scale-95"
+                        title="Kuponu Instagram Story veya WhatsApp görseli olarak indir / paylaş"
+                      >
+                        <Share2 className="w-4 h-4 text-amber-400" />
+                        <span>📸 Kupon Kartını Paylaş / İndir</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
