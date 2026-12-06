@@ -506,13 +506,10 @@ export function generateCuratedCoupons(
   let candidatePool: Match[] = [];
 
   if (selectedDay === 'yesterday') {
-    // Dünün kuponları KESİNLİKLE bitmiş ve sonuçlanmış maçlardan oluşmalıdır
-    const yesterdayFinished = allMatches.filter(
+    // Dünün AI kuponları yalnızca gerçekten dün kilitlenmiş arşiv varsa veya dünün kendi maçlarından (bugüne taşmadan) üretilir.
+    candidatePool = allMatches.filter(
       m => isMatchOnDateFilter(m, 'yesterday', now) && (m.status === 'finished' || getMatchLiveState(m, now).isFinished)
     );
-    candidatePool = yesterdayFinished.length >= 10
-      ? yesterdayFinished
-      : allMatches.filter(m => m.status === 'finished' || getMatchLiveState(m, now).isFinished);
   } else if (selectedDay === 'today') {
     // Bugünün kuponları canlı, oynanacak veya bugünkü maçları hedefler — asla günler öncesinin bayat bültenine düşmez
     const todayMatches = allMatches.filter(m => isMatchOnDateFilter(m, 'today', now));
@@ -538,7 +535,7 @@ export function generateCuratedCoupons(
     candidatePool = allMatches;
   }
 
-  if (candidatePool.length === 0 && selectedDay !== 'today') {
+  if (candidatePool.length === 0 && selectedDay !== 'today' && selectedDay !== 'yesterday') {
     candidatePool = allMatches;
   }
 
@@ -636,4 +633,66 @@ export function generateCuratedCoupons(
       now
     )
   ];
+}
+
+export function getIstanbulDateKeyFrontend(date: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Istanbul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+/**
+ * Re-evaluates previously locked AI coupon snapshots against live/finished bulletin matches
+ * without modifying any originally locked pick or odd.
+ */
+export function rehydrateSnapshotCoupons(
+  snapshotCoupons: CuratedCoupon[],
+  allMatches: Match[],
+  now: Date = new Date()
+): CuratedCoupon[] {
+  if (!Array.isArray(snapshotCoupons) || snapshotCoupons.length === 0) return [];
+
+  return snapshotCoupons.map((coupon) => {
+    const updatedItems: CouponMatchItem[] = (coupon.items || []).map((item) => {
+      const liveMatch = allMatches.find((m) => String(m.id) === String(item.matchId)) || item.match;
+      if (!liveMatch) return item;
+      const outcome = evaluatePickStatus(item.pickType, liveMatch, now);
+      return {
+        ...item,
+        match: liveMatch,
+        matchStatus: outcome.matchStatus,
+        pickStatus: outcome.pickStatus,
+        liveTendency: outcome.liveTendency,
+        currentScore: { home: outcome.score.home, away: outcome.score.away },
+        liveMinute: outcome.liveMinute,
+      };
+    });
+
+    const wonCount = updatedItems.filter((p) => p.pickStatus === 'won').length;
+    const lostCount = updatedItems.filter((p) => p.pickStatus === 'lost').length;
+    const liveCount = updatedItems.filter((p) => p.pickStatus === 'live').length;
+    const upcomingCount = updatedItems.filter((p) => p.pickStatus === 'upcoming').length;
+
+    let status: CouponStatus = 'pending';
+    if (lostCount > 0) status = 'lost';
+    else if (wonCount === updatedItems.length && updatedItems.length > 0) status = 'won';
+
+    return {
+      ...coupon,
+      items: updatedItems,
+      wonCount,
+      lostCount,
+      liveCount,
+      upcomingCount,
+      totalCount: updatedItems.length,
+      status,
+    };
+  });
 }

@@ -10,7 +10,9 @@ import {
   CouponMatchItem,
   CouponDayFilter,
   LiveTendency,
-  generateCuratedCoupons
+  generateCuratedCoupons,
+  rehydrateSnapshotCoupons,
+  getIstanbulDateKeyFrontend
 } from '../utils/couponEngine';
 import {
   Flame,
@@ -36,7 +38,14 @@ import {
   MessageCircle,
   Send
 } from 'lucide-react';
-import { User, EditorCoupon, EditorMatch, fetchEditorCouponsApi } from '../utils/authHelper';
+import {
+  User,
+  EditorCoupon,
+  EditorMatch,
+  fetchEditorCouponsApi,
+  fetchDailyAiCouponsSnapshotApi,
+  saveDailyAiCouponsSnapshotApi
+} from '../utils/authHelper';
 import { getMatchLiveState } from '../utils/liveMatchHelper';
 import { getEditorMatchEvaluation, EditorMatchEvaluation } from '../utils/editorCouponHelper';
 
@@ -172,29 +181,53 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
   const [copiedCouponId, setCopiedCouponId] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<CouponDayFilter>('today');
   const [editorCoupons, setEditorCoupons] = useState<EditorCoupon[]>([]);
+  const [todaySnapshot, setTodaySnapshot] = useState<CuratedCoupon[] | null>(null);
+  const [yesterdaySnapshot, setYesterdaySnapshot] = useState<CuratedCoupon[] | null>(null);
+  const [yesterdaySnapshotLoaded, setYesterdaySnapshotLoaded] = useState(false);
+
+  const todayKey = useMemo(() => getIstanbulDateKeyFrontend(currentTime), [currentTime.toDateString()]);
+  const yesterdayKey = useMemo(() => {
+    const d = new Date(currentTime.getTime() - 24 * 60 * 60 * 1000);
+    return getIstanbulDateKeyFrontend(d);
+  }, [todayKey]);
 
   React.useEffect(() => {
     let active = true;
-    const loadEditorCoupons = () => {
+    const loadCouponsData = () => {
       fetchEditorCouponsApi().then((res) => {
         if (active && res.success && res.coupons) {
           setEditorCoupons(res.coupons);
         }
       });
+      fetchDailyAiCouponsSnapshotApi(todayKey).then((res) => {
+        if (active && res.success && res.locked && Array.isArray(res.coupons) && res.coupons.length > 0) {
+          setTodaySnapshot(res.coupons);
+        }
+      });
+      fetchDailyAiCouponsSnapshotApi(yesterdayKey).then((res) => {
+        if (active) {
+          setYesterdaySnapshotLoaded(true);
+          if (res.success && res.locked && Array.isArray(res.coupons) && res.coupons.length > 0) {
+            setYesterdaySnapshot(res.coupons);
+          } else {
+            setYesterdaySnapshot(null);
+          }
+        }
+      });
     };
-    loadEditorCoupons();
+    loadCouponsData();
 
     const onVisible = () => {
-      if (document.visibilityState === 'visible') loadEditorCoupons();
+      if (document.visibilityState === 'visible') loadCouponsData();
     };
-    window.addEventListener('focus', loadEditorCoupons);
+    window.addEventListener('focus', loadCouponsData);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
-      window.removeEventListener('focus', loadEditorCoupons);
+      window.removeEventListener('focus', loadCouponsData);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [refreshSignal, allMatches.length]);
+  }, [refreshSignal, allMatches.length, todayKey, yesterdayKey]);
 
   const quickStakes = [50, 100, 250, 500, 1000];
 
@@ -222,13 +255,47 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
     });
   }, [editorCoupons, selectedDay]);
 
-  // Dynamic daily coupons based on selected day tab
+  // Lock today's valid AI coupons once on the server so tomorrow's "Dün" tab stays 100% genuine
+  const generatedTodayCoupons = useMemo(() => {
+    if (allMatches.length > 0) {
+      return generateCuratedCoupons(allMatches, analysesMap, currentTime, 'today');
+    }
+    return initialCoupons || [];
+  }, [allMatches, analysesMap, currentTime, initialCoupons]);
+
+  React.useEffect(() => {
+    if (
+      !todaySnapshot &&
+      generatedTodayCoupons.length >= 3 &&
+      generatedTodayCoupons.every((c) => c.items.length >= 2)
+    ) {
+      saveDailyAiCouponsSnapshotApi(todayKey, generatedTodayCoupons).then((res) => {
+        if (res.success && Array.isArray(res.coupons) && res.coupons.length > 0) {
+          setTodaySnapshot(res.coupons);
+        }
+      });
+    }
+  }, [todaySnapshot, generatedTodayCoupons, todayKey]);
+
+  // Dynamic daily coupons based on selected day tab (never fabricate yesterday hindsight coupons!)
   const activeCoupons = useMemo(() => {
+    if (selectedDay === 'today') {
+      if (todaySnapshot && todaySnapshot.length > 0) {
+        return rehydrateSnapshotCoupons(todaySnapshot, allMatches, currentTime);
+      }
+      return generatedTodayCoupons;
+    }
+    if (selectedDay === 'yesterday') {
+      if (yesterdaySnapshot && yesterdaySnapshot.length > 0) {
+        return rehydrateSnapshotCoupons(yesterdaySnapshot, allMatches, currentTime);
+      }
+      return [];
+    }
     if (allMatches.length > 0) {
       return generateCuratedCoupons(allMatches, analysesMap, currentTime, selectedDay);
     }
     return initialCoupons || [];
-  }, [allMatches, analysesMap, currentTime, selectedDay, initialCoupons]);
+  }, [selectedDay, todaySnapshot, yesterdaySnapshot, generatedTodayCoupons, allMatches, analysesMap, currentTime, initialCoupons]);
 
   const handleCopyCoupon = (coupon: CuratedCoupon) => {
     const potentialWin = Math.round(stake * coupon.totalOdds);
@@ -652,6 +719,20 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
             </div>
             <p className="text-xs text-slate-400">
               Güncel maç listesi sunucudan çekiliyor, birkaç saniye içinde bugünün kuponları görünecektir.
+            </p>
+          </div>
+        )}
+      {selectedDay === 'yesterday' &&
+        yesterdaySnapshotLoaded &&
+        filteredEditorCoupons.length === 0 &&
+        activeCoupons.length === 0 && (
+          <div className="p-6 rounded-3xl bg-slate-900/85 border border-slate-800 text-center space-y-2">
+            <div className="inline-flex items-center gap-2 text-amber-300 font-black text-sm">
+              <Info className="w-4 h-4 text-amber-400" />
+              <span>Dün ({yesterdayKey}) İçin Kilitlenmiş Kupon Kaydı Bulunmuyor</span>
+            </div>
+            <p className="text-xs text-slate-400 max-w-xl mx-auto leading-relaxed">
+              Şeffaflık ve gerçekçilik ilkesi gereği maçlar bittikten sonra sonradan uydurma veya tutmuş gibi gösterilen geçmiş kupon üretilmez. Bugün yayınlanan tüm AI &amp; Yönetici kuponları kilitlendi; yarından itibaren <strong>Dün</strong> sekmesinde kazanan ve yatan gerçek sonuçlarıyla görüntülenecektir.
             </p>
           </div>
         )}

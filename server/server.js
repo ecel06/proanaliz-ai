@@ -63,6 +63,8 @@ import {
   deleteEditorCoupon,
   syncCouponMatchResults,
   autoCheckAndRolloverCoupons,
+  getDailyAiCouponsSnapshot,
+  saveDailyAiCouponsSnapshot,
   getServicesHealth,
   updateOwnProfile,
   getAnnouncement,
@@ -954,6 +956,22 @@ app.get('/api/editor-coupons', (req, res) => {
   res.json({ success: true, coupons });
 });
 
+// Public / Immutable Daily AI Coupons Snapshot Archive
+app.get('/api/ai-coupons', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  const dateKey = typeof req.query.dateKey === 'string' ? req.query.dateKey : undefined;
+  res.json(getDailyAiCouponsSnapshot(dateKey));
+});
+
+app.post('/api/ai-coupons/snapshot', (req, res) => {
+  const { dateKey, coupons } = req.body || {};
+  const result = saveDailyAiCouponsSnapshot(dateKey, coupons);
+  if (!result.success) {
+    return res.status(400).json(result);
+  }
+  res.json(result);
+});
+
 app.get('/api/auth/me', authMiddleware, (req, res) => {
   const user = getUserById(req.userId, req.userPayload);
   if (!user) {
@@ -1772,7 +1790,7 @@ TEMEL İLKE (ÇOK ÖNEMLİ):
 });
 
 // 5. Mobil ve Yerel Ağ Bağlantı Bilgisi (PWA Kurulumu için)
-const APP_VERSION = '2026.11.20.238';
+const APP_VERSION = '2026.11.20.239';
 
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

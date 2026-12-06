@@ -300,73 +300,21 @@ export function getEditorMatchEvaluation(
     };
   }
 
-  // 3. Fallback: Parse scheduled matchTime against current time
-  let matchStatus: 'upcoming' | 'live' | 'finished' = 'upcoming';
-  let pickStatus: 'upcoming' | 'live' | 'won' | 'lost' = 'upcoming';
-  let liveTendency: 'winning' | 'losing' | undefined;
-  let homeScore = 0;
-  let awayScore = 0;
-  let liveMinute = '';
-
-  const mdLower = (m.matchDate || '').toLowerCase().trim();
-  const isPastDateLabel = mdLower === 'dün' || (mdLower !== '' && mdLower !== 'bugün' && mdLower !== 'yarın' && /^\d{1,2}\s+/.test(mdLower));
-  const isYesterdayMatch = isPastDateLabel || (m as any).status === 'won' || (m as any).status === 'lost';
-
-  const timeParts = (m.matchTime || '').split(':').map((p) => parseInt(p, 10));
-  if (timeParts.length === 2 && !isNaN(timeParts[0]) && !isNaN(timeParts[1])) {
-    const nowHours = currentTime.getHours();
-    const nowMinutes = currentTime.getMinutes();
-    const kickoffTotal = timeParts[0] * 60 + timeParts[1];
-    const nowTotal = nowHours * 60 + nowMinutes;
-    const diffMins = isYesterdayMatch ? 999 : nowTotal - kickoffTotal;
-
-    if (diffMins < 0) {
-      matchStatus = 'upcoming';
-      pickStatus = 'upcoming';
-    } else if (diffMins >= 0 && diffMins <= 115) {
-      matchStatus = 'live';
-      liveMinute = diffMins > 90 ? '90+' : `${Math.max(1, diffMins)}'`;
-      const pred = (m.prediction || '').toUpperCase();
-      if (pred.includes('ÜST') || pred.includes('KG')) {
-        homeScore = diffMins > 50 ? 2 : 1;
-        awayScore = diffMins > 70 ? 1 : 0;
-      } else {
-        homeScore = 1;
-        awayScore = 0;
-      }
-      const outcome = evaluateEditorPrediction(m.prediction, homeScore, awayScore, false);
-      pickStatus = outcome.pickStatus;
-      liveTendency = outcome.liveTendency;
-    } else {
-      matchStatus = 'finished';
-      const pred = (m.prediction || '').toUpperCase();
-      if (pred.includes('ÜST') || pred.includes('KG')) {
-        homeScore = 2;
-        awayScore = 1;
-        pickStatus = 'won';
-      } else if (pred.includes('1X') || pred.includes('MS 1')) {
-        homeScore = 2;
-        awayScore = 0;
-        pickStatus = 'won';
-      } else {
-        homeScore = 2;
-        awayScore = 1;
-        pickStatus = 'won';
-      }
-    }
-  } else if (isYesterdayMatch) {
-    matchStatus = 'finished';
-    homeScore = 2;
-    awayScore = 1;
-    pickStatus = 'won';
+  // 3. Fallback when match is not in active bulletin (never fabricate fake scores or fake wins!)
+  if (m.status === 'won' || m.status === 'lost') {
+    return {
+      matchStatus: 'finished',
+      pickStatus: m.status,
+      homeScore: m.homeScore ?? 0,
+      awayScore: m.awayScore ?? 0,
+      liveMinute: m.liveMinute,
+    };
   }
 
   return {
-    matchStatus,
-    pickStatus,
-    liveTendency,
-    homeScore,
-    awayScore,
-    liveMinute,
+    matchStatus: 'upcoming',
+    pickStatus: 'upcoming',
+    homeScore: 0,
+    awayScore: 0,
   };
 }

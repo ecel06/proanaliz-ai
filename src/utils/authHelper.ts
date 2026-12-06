@@ -587,6 +587,41 @@ export async function fetchEditorCouponsApi(): Promise<{ success: boolean; coupo
   }
 }
 
+export async function fetchDailyAiCouponsSnapshotApi(dateKey: string): Promise<{
+  success: boolean;
+  dateKey?: string;
+  locked?: boolean;
+  lockedAt?: number;
+  coupons?: any[];
+}> {
+  try {
+    const res = await fetch(`/api/ai-coupons?dateKey=${encodeURIComponent(dateKey)}&_t=${Date.now()}`, {
+      cache: 'no-store',
+    });
+    return await res.json();
+  } catch {
+    return { success: false, locked: false, coupons: [] };
+  }
+}
+
+export async function saveDailyAiCouponsSnapshotApi(dateKey: string, coupons: any[]): Promise<{
+  success: boolean;
+  locked?: boolean;
+  alreadyLocked?: boolean;
+  coupons?: any[];
+}> {
+  try {
+    const res = await fetch('/api/ai-coupons/snapshot', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dateKey, coupons }),
+    });
+    return await res.json();
+  } catch {
+    return { success: false };
+  }
+}
+
 export async function saveEditorCouponApi(coupon: Partial<EditorCoupon>): Promise<{ success: boolean; coupon?: EditorCoupon; error?: string }> {
   const token = getStoredToken();
   if (!token) return { success: false, error: 'Yetki yok.' };

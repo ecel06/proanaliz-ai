@@ -21,7 +21,7 @@ import { HomeHub } from './components/HomeHub';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { DraggableAIFab } from './components/DraggableAIFab';
 import { WelcomeSplash } from './components/WelcomeSplash';
-import { User, getStoredUser, clearAuthSession, fetchCurrentUser, SiteAnnouncement, fetchAnnouncementApi, fetchUserFullAppSyncApi, saveUserFullAppSyncApi } from './utils/authHelper';
+import { User, getStoredUser, clearAuthSession, fetchCurrentUser, SiteAnnouncement, fetchAnnouncementApi, fetchUserFullAppSyncApi, saveUserFullAppSyncApi, fetchDailyAiCouponsSnapshotApi } from './utils/authHelper';
 import { computeAIPerformance } from './utils/aiPerformanceHelper';
 import type { AIChatCoupon, AICouponItem } from './utils/aiChatEngine';
 
@@ -109,7 +109,7 @@ import {
 } from 'lucide-react';
 import { getMatchLiveState, parseMatchKickoffEpoch } from './utils/liveMatchHelper';
 import { getDynamicDateOptions, isMatchOnDateFilter } from './utils/dateHelper';
-import { generateCuratedCoupons } from './utils/couponEngine';
+import { generateCuratedCoupons, rehydrateSnapshotCoupons, getIstanbulDateKeyFrontend, CuratedCoupon } from './utils/couponEngine';
 import { CouponsSection } from './components/CouponsSection';
 import { detectMatchValueBets } from './utils/valueBetHelper';
 import { detectLiveGoalRadarAlerts, getSampleRadarAlerts, LiveGoalRadarAlert } from './utils/liveGoalRadarHelper';
@@ -497,7 +497,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.238';
+  const CLIENT_BUILD_VERSION = '2026.11.20.239';
 
   // Clean up one-time cache-buster query param (?_t=...) after update reload & capture referral (?ref=...)
   useEffect(() => {
@@ -1218,9 +1218,21 @@ export const App: React.FC = () => {
     return generateCuratedCoupons(allMatches, matchAnalysesMap, currentTime);
   }, [allMatches, matchAnalysesMap, currentTime]);
 
+  const [yesterdayLockedSnapshot, setYesterdayLockedSnapshot] = useState<CuratedCoupon[]>([]);
+
+  useEffect(() => {
+    const yesterdayKey = getIstanbulDateKeyFrontend(new Date(Date.now() - 24 * 60 * 60 * 1000));
+    fetchDailyAiCouponsSnapshotApi(yesterdayKey).then((res) => {
+      if (res.success && res.locked && Array.isArray(res.coupons)) {
+        setYesterdayLockedSnapshot(res.coupons);
+      }
+    });
+  }, [allMatches.length]);
+
   const yesterdayCoupons = useMemo(() => {
-    return generateCuratedCoupons(allMatches, matchAnalysesMap, currentTime, 'yesterday');
-  }, [allMatches, matchAnalysesMap, currentTime]);
+    if (yesterdayLockedSnapshot.length === 0) return [];
+    return rehydrateSnapshotCoupons(yesterdayLockedSnapshot, allMatches, currentTime);
+  }, [yesterdayLockedSnapshot, allMatches, currentTime]);
 
   // Dynamic rotating site-wide announcement ticker (live matches, coupons, real results)
   const [announcementIndex, setAnnouncementIndex] = useState(0);

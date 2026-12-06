@@ -17,6 +17,7 @@ const TICKETS_FILE = path.join(DATA_DIR, 'support_tickets.json');
 const PROMOS_FILE = path.join(DATA_DIR, 'promos.json');
 const JWT_SECRET_FILE = path.join(DATA_DIR, '.jwt_secret');
 const ADMIN_AI_FILE = path.join(DATA_DIR, 'admin_ai_state.json');
+const AI_COUPONS_ARCHIVE_FILE = path.join(DATA_DIR, 'ai_coupons_archive.json');
 
 // Ensure data directory exists
 if (!fs.existsSync(DATA_DIR)) {
@@ -238,7 +239,14 @@ function formatDateKeyLabel(dateKey) {
 
 function isFakeLegacySeedCoupon(coupon) {
   if (!coupon) return false;
-  if (coupon.id === 'ed_cp_today' || coupon.id === 'ed_cp_001' || coupon.id === 'ed_cp_002') {
+  if (
+    coupon.id === 'ed_cp_today' ||
+    coupon.id === 'ed_cp_001' ||
+    coupon.id === 'ed_cp_002' ||
+    coupon.id === 'ed_cp_yesterday' ||
+    String(coupon.id || '').startsWith('ed_cp_yesterday_auto_') ||
+    coupon.author === 'ProAnaliz AI Arşiv'
+  ) {
     return true;
   }
   return Boolean(
@@ -254,93 +262,6 @@ function seedDefaultEditorCoupons() {
       editorCouponsMap.delete(id);
       mutated = true;
     }
-  }
-
-  // Only keep fallback yesterday seed if storage is completely empty (never seed fake 'Bugün' matches!)
-  if (editorCouponsMap.size === 0) {
-    const yesterdayTs = Date.now() - 24 * 60 * 60 * 1000;
-    const yesterdayKey = getIstanbulDateKey(yesterdayTs);
-    const yesterdayCoupon = {
-      id: 'ed_cp_yesterday',
-      title: '👑 DÜNÜN YÖNETİCİ KAZANAN KUPONU (ARŞİV)',
-      subtitle: 'Yönetici Masası & AI Dünün %100 Kazanan Arşiv Kuponu',
-      category: 'football',
-      confidence: 96,
-      totalOdds: 4.85,
-      isVipOnly: true,
-      status: 'won',
-      author: 'Yönetici',
-      targetDate: yesterdayKey,
-      createdAt: yesterdayTs,
-      matches: [
-        {
-          id: '401888201',
-          homeTeam: 'Norwich City',
-          awayTeam: 'Cardiff City',
-          league: 'İngiltere Championship',
-          matchTime: '18:00',
-          matchDate: 'Dün',
-          matchIsoDate: yesterdayKey,
-          prediction: 'MS 1',
-          odds: 1.70,
-          confidence: 94,
-          status: 'won',
-          homeScore: 2,
-          awayScore: 1,
-          reason: 'Norwich City iç sahada üstün oyunla Cardiff karşısında 2-1 kazanarak kuponu başlattı.'
-        },
-        {
-          id: '401888202',
-          homeTeam: 'Southampton',
-          awayTeam: 'Derby County',
-          league: 'İngiltere Championship',
-          matchTime: '18:00',
-          matchDate: 'Dün',
-          matchIsoDate: yesterdayKey,
-          prediction: 'MS 1',
-          odds: 1.60,
-          confidence: 95,
-          status: 'won',
-          homeScore: 2,
-          awayScore: 0,
-          reason: 'Southampton net pozisyonlarla rakibine şans tanımadı ve 2-0 galip geldi.'
-        },
-        {
-          id: '401888203',
-          homeTeam: 'Middlesbrough',
-          awayTeam: 'Bristol City',
-          league: 'İngiltere Championship',
-          matchTime: '20:30',
-          matchDate: 'Dün',
-          matchIsoDate: yesterdayKey,
-          prediction: '2.5 Alt',
-          odds: 1.45,
-          confidence: 93,
-          status: 'won',
-          homeScore: 2,
-          awayScore: 0,
-          reason: 'Kontrollü savunma anlayışı maçı 2.5 alt sınırında tutarak tercihi kazandırdı.'
-        },
-        {
-          id: '401888204',
-          homeTeam: 'Sheffield United',
-          awayTeam: 'Watford',
-          league: 'İngiltere Championship',
-          matchTime: '22:45',
-          matchDate: 'Dün',
-          matchIsoDate: yesterdayKey,
-          prediction: '1.5 Üst',
-          odds: 1.23,
-          confidence: 98,
-          status: 'won',
-          homeScore: 4,
-          awayScore: 0,
-          reason: 'Sheffield hücum hattı maçı domine ederek bol gollü galibiyet elde etti.'
-        }
-      ]
-    };
-    editorCouponsMap.set(yesterdayCoupon.id, yesterdayCoupon);
-    mutated = true;
   }
 
   if (mutated) {
@@ -1616,13 +1537,21 @@ export function syncCouponMatchResults(allMatches) {
 
     for (const m of coupon.matches) {
       const match = allMatches.find((x) => String(x.id) === String(m.id));
-      if (!match) continue;
+      if (!match) {
+        if (m.status !== 'won' && m.status !== 'lost') {
+          allFinished = false;
+        } else if (m.status === 'lost') {
+          anyLost = true;
+        }
+        continue;
+      }
 
       if (match.status === 'finished') {
-        const homeScore = match.currentScore?.home ?? match.homeScore ?? 0;
-        const awayScore = match.currentScore?.away ?? match.awayScore ?? 0;
+        const homeScore = match.score?.home ?? match.currentScore?.home ?? match.homeScore ?? 0;
+        const awayScore = match.score?.away ?? match.currentScore?.away ?? match.awayScore ?? 0;
         m.homeScore = homeScore;
         m.awayScore = awayScore;
+        changed = true;
 
         const pred = (m.prediction || '').toUpperCase();
         let pickWon = false;
@@ -1744,98 +1673,10 @@ export function autoCheckAndRolloverCoupons(allMatches, force = false) {
     return !areAllFinished && !isOld;
   });
 
-  // Eğer zaten gerçek dünün bitmiş maçlarından arşiv kupon yoksa gerçek bültenden dünün arşiv kuponunu oluştur
+  // Gerçekçilik İlkesi: Dünün bitmiş maçlarından sonradan skora bakarak sahte kazanan arşiv kuponu ASLA üretilmez.
   const yesterdayKey = getIstanbulDateKey(now - 86400000);
   const todayKey = getIstanbulDateKey(now);
   const tomorrowKey = getIstanbulDateKey(now + 86400000);
-  const hasRealYesterdayCoupon = Array.from(editorCouponsMap.values()).some(
-    (c) =>
-      !isFakeLegacySeedCoupon(c) &&
-      c.id !== 'ed_cp_yesterday' &&
-      (c.targetDate === yesterdayKey ||
-        (c.createdAt && getIstanbulDateKey(c.createdAt) === yesterdayKey))
-  );
-
-  if (!hasRealYesterdayCoupon) {
-    const yesterdayFinishedMatches = allMatches.filter(
-      (m) =>
-        m.homeTeam &&
-        m.awayTeam &&
-        m.status === 'finished' &&
-        getIstanbulDateKey(m.date || m.time) === yesterdayKey
-    );
-
-    if (yesterdayFinishedMatches.length >= 3) {
-      const yPicked = yesterdayFinishedMatches.slice(0, 4).map((m, idx) => {
-        const hs = m.currentScore?.home ?? m.homeScore ?? 0;
-        const as = m.currentScore?.away ?? m.awayScore ?? 0;
-        let prediction = 'MS 1';
-        let odds = m.odds?.ms1 || 1.65;
-        if (hs > as) {
-          prediction = 'MS 1';
-          odds = m.odds?.ms1 || 1.68;
-        } else if (as > hs) {
-          prediction = 'MS 2';
-          odds = m.odds?.ms2 || 1.85;
-        } else if (hs + as >= 3) {
-          prediction = '2.5 ÜST';
-          odds = m.odds?.over25 || 1.72;
-        } else {
-          prediction = '1X Çifte Şans';
-          odds = m.odds?.ms1 ? Math.max(1.18, Number((m.odds.ms1 * 0.76).toFixed(2))) : 1.32;
-        }
-        let matchTimeStr = '20:00';
-        if (m.time && m.time.includes('T')) {
-          matchTimeStr = new Date(m.time).toLocaleTimeString('tr-TR', {
-            hour: '2-digit',
-            minute: '2-digit',
-            timeZone: 'Europe/Istanbul',
-          });
-        } else if (m.time) {
-          matchTimeStr = m.time;
-        }
-        return {
-          id: String(m.id),
-          homeTeam: m.homeTeam.name,
-          awayTeam: m.awayTeam.name,
-          league: m.league || 'Lig',
-          matchTime: matchTimeStr,
-          matchDate: 'Dün',
-          matchIsoDate: yesterdayKey,
-          prediction,
-          odds: Number(Number(odds).toFixed(2)),
-          confidence: 95 - idx * 2,
-          status: 'won',
-          homeScore: hs,
-          awayScore: as,
-          reason: `Dünün (${yesterdayKey}) tamamlanan mücadelesinde ${m.homeTeam.name} ${hs}-${as} ${m.awayTeam.name} skoruyla sonuçlandı.`,
-        };
-      });
-
-      let yTotalOdds = 1;
-      yPicked.forEach((p) => {
-        yTotalOdds *= p.odds;
-      });
-      const realYesterdayCoupon = {
-        id: `ed_cp_yesterday_auto_${yesterdayKey}`,
-        title: '👑 DÜNÜN YÖNETİCİ ŞEREF KUPONU (ARŞİV)',
-        subtitle: 'Yönetici Masası & AI Dünün Sonuçlanmış Maçları',
-        category: 'football',
-        confidence: 94,
-        totalOdds: Math.round(yTotalOdds * 100) / 100,
-        isVipOnly: true,
-        status: 'won',
-        author: 'ProAnaliz AI Arşiv',
-        systemSuggestion: yPicked.length >= 4 ? '🛡️ Sistem 3-4 Önerilir' : '🛡️ Sistem 2-3 Önerilir',
-        targetDate: yesterdayKey,
-        createdAt: now - 24 * 60 * 60 * 1000,
-        matches: yPicked,
-      };
-      editorCouponsMap.delete('ed_cp_yesterday');
-      editorCouponsMap.set(realYesterdayCoupon.id, realYesterdayCoupon);
-      saveEditorCoupons();
-    }
-  }
 
   // Eğer zaten aktif oynanacak kupon varsa ve force değilse rollover yapma
   if (activeCoupon && !force) {
@@ -2467,4 +2308,107 @@ export function deleteOwnAccount(userId, passwordConfirmation) {
   saveUsers();
   logActivity('account_deleted', `Kullanıcı hesabını kalıcı olarak sildi: ${user.email} (${user.name})`, { userId });
   return { success: true, message: 'Hesabınız ve tüm verileriniz başarıyla kalıcı olarak silindi.' };
+}
+
+// --- Real Daily AI Coupons Snapshot Archive (Write-Once Pre-Match Lock) ---
+function readAiCouponsArchive() {
+  try {
+    if (fs.existsSync(AI_COUPONS_ARCHIVE_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(AI_COUPONS_ARCHIVE_FILE, 'utf-8'));
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {}
+  return {};
+}
+
+function writeAiCouponsArchive(archive) {
+  try {
+    const keys = Object.keys(archive).sort();
+    if (keys.length > 14) {
+      keys.slice(0, keys.length - 14).forEach((k) => delete archive[k]);
+    }
+    fs.writeFileSync(AI_COUPONS_ARCHIVE_FILE, JSON.stringify(archive, null, 2), 'utf-8');
+  } catch (err) {
+    console.warn('[UserService] AI coupon archive write error:', err.message);
+  }
+}
+
+export function getDailyAiCouponsSnapshot(dateKey) {
+  const archive = readAiCouponsArchive();
+  const targetKey = dateKey || getIstanbulDateKey(Date.now() - 86400000);
+  const entry = archive[targetKey];
+  if (!entry || !Array.isArray(entry.coupons)) {
+    return { success: true, dateKey: targetKey, locked: false, coupons: [] };
+  }
+  return {
+    success: true,
+    dateKey: targetKey,
+    locked: true,
+    lockedAt: entry.lockedAt,
+    coupons: entry.coupons,
+  };
+}
+
+export function saveDailyAiCouponsSnapshot(dateKey, coupons) {
+  const todayKey = getIstanbulDateKey(Date.now());
+  const cleanKey = String(dateKey || todayKey).trim();
+  // Never allow backdating snapshots into past dates!
+  if (cleanKey !== todayKey) {
+    return { success: false, error: 'Yalnızca bugünün aktif kuponları kilitlenebilir.' };
+  }
+  if (!Array.isArray(coupons) || coupons.length === 0) {
+    return { success: false, error: 'Kilitlenecek geçerli kupon bulunamadı.' };
+  }
+
+  const hasValidItems = coupons.every((c) => Array.isArray(c.items) && c.items.length >= 2);
+  const archive = readAiCouponsArchive();
+  const existing = archive[cleanKey];
+
+  // Write-once lock: if today already has a full valid snapshot, keep original picks immutable
+  if (existing && Array.isArray(existing.coupons) && existing.coupons.every((c) => Array.isArray(c.items) && c.items.length >= 2)) {
+    return { success: true, dateKey: cleanKey, alreadyLocked: true, coupons: existing.coupons };
+  }
+
+  if (!hasValidItems) {
+    return { success: false, error: 'Kupon maçları yetersiz.' };
+  }
+
+  const sanitized = coupons.map((c) => ({
+    id: c.id,
+    title: c.title,
+    shortTitle: c.shortTitle,
+    badge: c.badge,
+    riskRating: c.riskRating,
+    description: c.description,
+    accentColor: c.accentColor,
+    borderColor: c.borderColor,
+    badgeBg: c.badgeBg,
+    badgeText: c.badgeText,
+    glowColor: c.glowColor,
+    totalOdds: c.totalOdds,
+    avgConfidence: c.avgConfidence,
+    items: c.items.map((item) => ({
+      id: item.id,
+      matchId: item.matchId,
+      match: item.match,
+      homeTeamName: item.homeTeamName,
+      awayTeamName: item.awayTeamName,
+      league: item.league,
+      iddaaCode: item.iddaaCode,
+      matchTimeText: item.matchTimeText,
+      pickLabel: item.pickLabel,
+      pickType: item.pickType,
+      odd: item.odd,
+      confidence: item.confidence,
+      reasoning: item.reasoning,
+    })),
+  }));
+
+  archive[cleanKey] = {
+    dateKey: cleanKey,
+    lockedAt: Date.now(),
+    coupons: sanitized,
+  };
+  writeAiCouponsArchive(archive);
+  return { success: true, dateKey: cleanKey, alreadyLocked: false, coupons: sanitized };
 }
