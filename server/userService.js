@@ -2443,9 +2443,19 @@ export function saveDailyAiCouponsSnapshot(dateKey, coupons) {
   const archive = readAiCouponsArchive();
   const existing = archive[cleanKey];
 
-  // Write-once lock: if today already has a full valid snapshot, keep original picks immutable
+  // Write-once lock: if today already has a full valid snapshot with proper tier ordering, keep original picks immutable
   if (existing && Array.isArray(existing.coupons) && existing.coupons.every((c) => Array.isArray(c.items) && c.items.length >= 2)) {
-    return { success: true, dateKey: cleanKey, alreadyLocked: true, coupons: existing.coupons };
+    const bCoupon = existing.coupons.find((c) => c.id === 'banko');
+    const iCoupon = existing.coupons.find((c) => c.id === 'ideal');
+    const sCoupon = existing.coupons.find((c) => c.id === 'surpriz');
+    const validOrder =
+      !bCoupon || !iCoupon || !sCoupon ||
+      (Number(iCoupon.totalOdds) > Number(bCoupon.totalOdds) * 1.25 &&
+        Number(sCoupon.totalOdds) > Number(iCoupon.totalOdds) * 1.4 &&
+        Number(sCoupon.totalOdds) <= 150);
+    if (validOrder) {
+      return { success: true, dateKey: cleanKey, alreadyLocked: true, coupons: existing.coupons };
+    }
   }
 
   if (!hasValidItems) {
@@ -2501,20 +2511,38 @@ export function ensureTodayAiCouponsLocked(allMatches) {
   const todayKey = getIstanbulDateKey(Date.now());
   const archive = readAiCouponsArchive();
   const existing = archive[todayKey];
-  if (
-    existing &&
-    Array.isArray(existing.coupons) &&
-    existing.coupons.length === 3 &&
-    existing.coupons.every((c) => Array.isArray(c.items) && c.items.length >= 2)
-  ) {
-    return existing.coupons;
+  if (existing && Array.isArray(existing.coupons) && existing.coupons.length === 3) {
+    const validItems = existing.coupons.every((c) => Array.isArray(c.items) && c.items.length >= 2);
+    const bCoupon = existing.coupons.find((c) => c.id === 'banko');
+    const iCoupon = existing.coupons.find((c) => c.id === 'ideal');
+    const sCoupon = existing.coupons.find((c) => c.id === 'surpriz');
+    const validTierOrder =
+      bCoupon &&
+      iCoupon &&
+      sCoupon &&
+      Number(bCoupon.totalOdds) > 1.05 &&
+      Number(iCoupon.totalOdds) > Number(bCoupon.totalOdds) * 1.25 &&
+      Number(sCoupon.totalOdds) > Number(iCoupon.totalOdds) * 1.4 &&
+      Number(sCoupon.totalOdds) <= 150;
+
+    if (validItems && validTierOrder) {
+      return existing.coupons;
+    }
+    console.log(`♻️ [DailyLock] ${todayKey} AI kuponlarında hatalı oran sıralaması tespit edildi, azdan çoğa yeniden dengeleniyor...`);
   }
 
   const todayAll = allMatches.filter(
     (m) => m && m.homeTeam && m.awayTeam && getIstanbulDateKey(m.date || m.time) === todayKey
   );
   const playable = todayAll.filter((m) => m.status === 'upcoming' || m.status === 'live');
-  const pool = playable.length >= 6 ? playable : todayAll;
+  const basePool = playable.length >= 6 ? playable : todayAll;
+  const officialPool = basePool.filter(
+    (m) => m.odds && (Number(m.odds.ms1) > 1.01 || Number(m.odds.over25) > 1.01 || Number(m.odds.bttsYes) > 1.01)
+  );
+  // Öncelikle gerçek İddaa oranlı maçlardan seç; yetersizse tüm havuzu ekle
+  const pool = officialPool.length >= 12
+    ? officialPool
+    : [...officialPool, ...basePool.filter((m) => !officialPool.includes(m))];
   if (pool.length < 6) return null;
 
   const factorial = (n) => {
@@ -2576,24 +2604,29 @@ export function ensureTodayAiCouponsLocked(allMatches) {
       ms2 = 0.62 * ((i2 / sum) * 100) + 0.38 * ms2;
     }
 
-    const mkOdd = (off, prob) => Number((off && off > 1.05 ? off : Math.max(1.12, Math.min(5.5, (100 / Math.max(12, prob)) * 0.94))).toFixed(2));
+    const mkOpt = (off, prob, pickType, pickLabel, reasoning) => {
+      const hasOff = Number(off) > 1.05;
+      const odd = Number((hasOff ? Number(off) : Math.max(1.14, Math.min(5.2, (100 / Math.max(15, prob)) * 0.94))).toFixed(2));
+      return { pickType, pickLabel, prob: Math.round(prob), odd, isOfficial: hasOff, reasoning };
+    };
     const p1x = Math.min(94, Math.round(ms1 + msX * 0.95));
     const px2 = Math.min(94, Math.round(ms2 + msX * 0.95));
 
     return [
-      { pickType: 'ms1', pickLabel: `MS 1 (${m.homeTeam.shortName || m.homeTeam.name})`, prob: Math.round(ms1), odd: mkOdd(m.odds?.ms1, ms1), reasoning: `${m.homeTeam.name} saha ve xG avantajıyla (%${Math.round(ms1)}) maçın favorisi.` },
-      { pickType: 'ms2', pickLabel: `MS 2 (${m.awayTeam.shortName || m.awayTeam.name})`, prob: Math.round(ms2), odd: mkOdd(m.odds?.ms2, ms2), reasoning: `${m.awayTeam.name} deplasman formuyla (%${Math.round(ms2)}) öne çıkıyor.` },
-      { pickType: 'over15', pickLabel: '1.5 Gol Üst', prob: Math.round(o15 * 100), odd: mkOdd(m.odds?.over15, o15 * 100), reasoning: `En az 2 gol beklentisi (%${Math.round(o15 * 100)}) kasa güvenliği sağlıyor.` },
-      { pickType: 'over25', pickLabel: '2.5 Gol Üst', prob: Math.round(o25 * 100), odd: mkOdd(m.odds?.over25, o25 * 100), reasoning: `Beklenen toplam gol (${(lamH + lamA).toFixed(2)} xG) tempolu maçı işaret ediyor.` },
-      { pickType: 'under25', pickLabel: '2.5 Gol Alt', prob: Math.round(u25 * 100), odd: mkOdd(m.odds?.under25, u25 * 100), reasoning: `Kontrollü tempo nedeniyle 2.5 Alt (%${Math.round(u25 * 100)}) öne çıkıyor.` },
-      { pickType: 'btts', pickLabel: 'KG Var (Karşılıklı Gol)', prob: Math.round(btts * 100), odd: mkOdd(m.odds?.bttsYes, btts * 100), reasoning: `İki takımın da gol bulma potansiyeli (%${Math.round(btts * 100)}) yüksek.` },
-      { pickType: 'cs1X', pickLabel: `1X Çifte Şans (${m.homeTeam.shortName || m.homeTeam.name})`, prob: p1x, odd: mkOdd(m.odds?.dc_1x, p1x), reasoning: `${m.homeTeam.name} iç sahada kaybetmeyecektir (%${p1x}).` },
-      { pickType: 'csX2', pickLabel: `X2 Çifte Şans (${m.awayTeam.shortName || m.awayTeam.name})`, prob: px2, odd: mkOdd(m.odds?.dc_x2, px2), reasoning: `${m.awayTeam.name} deplasmanda puan çıkarmaya yakın (%${px2}).` },
+      mkOpt(m.odds?.ms1, ms1, 'ms1', `MS 1 (${m.homeTeam.shortName || m.homeTeam.name})`, `${m.homeTeam.name} saha ve xG avantajıyla (%${Math.round(ms1)}) maçın favorisi.`),
+      mkOpt(m.odds?.ms2, ms2, 'ms2', `MS 2 (${m.awayTeam.shortName || m.awayTeam.name})`, `${m.awayTeam.name} deplasman formuyla (%${Math.round(ms2)}) öne çıkıyor.`),
+      mkOpt(m.odds?.msX, msX, 'msX', 'MS X (Beraberlik)', `İki takımın güç dengesi beraberliği (%${Math.round(msX)}) öne çıkarıyor.`),
+      mkOpt(m.odds?.over15, o15 * 100, 'over15', '1.5 Gol Üst', `En az 2 gol beklentisi (%${Math.round(o15 * 100)}) kasa güvenliği sağlıyor.`),
+      mkOpt(m.odds?.over25, o25 * 100, 'over25', '2.5 Gol Üst', `Beklenen toplam gol (${(lamH + lamA).toFixed(2)} xG) tempolu maçı işaret ediyor.`),
+      mkOpt(m.odds?.under25, u25 * 100, 'under25', '2.5 Gol Alt', `Kontrollü tempo nedeniyle 2.5 Alt (%${Math.round(u25 * 100)}) öne çıkıyor.`),
+      mkOpt(m.odds?.bttsYes, btts * 100, 'btts', 'KG Var (Karşılıklı Gol)', `İki takımın da gol bulma potansiyeli (%${Math.round(btts * 100)}) yüksek.`),
+      mkOpt(m.odds?.dc_1x, p1x, 'cs1X', `1X Çifte Şans (${m.homeTeam.shortName || m.homeTeam.name})`, `${m.homeTeam.name} iç sahada kaybetmeyecektir (%${p1x}).`),
+      mkOpt(m.odds?.dc_x2, px2, 'csX2', `X2 Çifte Şans (${m.awayTeam.shortName || m.awayTeam.name})`, `${m.awayTeam.name} deplasmanda puan çıkarmaya yakın (%${px2}).`),
     ];
   };
 
   const usedIds = new Set();
-  const pickTier = (tier, count, selector) => {
+  const pickTier = (count, selector) => {
     const scored = [];
     for (const m of pool) {
       if (usedIds.has(String(m.id))) continue;
@@ -2607,18 +2640,48 @@ export function ensureTodayAiCouponsLocked(allMatches) {
     return chosen;
   };
 
-  const banko = pickTier('banko', 3, (opts) => {
-    const best = opts.filter((c) => c.prob >= 70 && c.odd >= 1.16 && c.odd <= 1.82).sort((a, b) => b.prob - a.prob)[0] || opts.sort((a, b) => b.prob - a.prob)[0];
-    return best ? { ...best, scoreRank: best.prob } : null;
+  // 1) BANKO: %70+ güven, 1.15 - 1.38 arası düşük riskli seçimler (~1.50 - 2.15 toplam oran)
+  const banko = pickTier(3, (opts) => {
+    const primary = opts
+      .filter((c) => c.prob >= 70 && c.odd >= 1.15 && c.odd <= 1.38)
+      .sort((a, b) => (b.prob + (b.isOfficial ? 8 : 0)) - (a.prob + (a.isOfficial ? 8 : 0)));
+    const fallback = opts
+      .filter((c) => c.prob >= 62 && c.odd >= 1.14 && c.odd <= 1.44)
+      .sort((a, b) => (b.prob + (b.isOfficial ? 6 : 0)) - (a.prob + (a.isOfficial ? 6 : 0)));
+    const best = primary[0] || fallback[0];
+    return best ? { ...best, scoreRank: best.prob + (best.isOfficial ? 12 : 0) } : null;
   });
-  const ideal = pickTier('ideal', 3, (opts) => {
-    const best = opts.filter((c) => c.prob >= 55 && c.odd >= 1.42 && c.odd <= 2.25).sort((a, b) => (b.prob * 1.1 + b.odd * 10) - (a.prob * 1.1 + a.odd * 10))[0] || opts[0];
-    return best ? { ...best, scoreRank: best.prob + best.odd * 8 } : null;
+
+  // 2) İDEAL: 1.50 - 2.15 arası dengeli değerli seçimler (~3.40 - 7.00 toplam oran, Banko'dan kesinlikle büyük!)
+  const ideal = pickTier(3, (opts) => {
+    const primary = opts
+      .filter((c) => c.prob >= 52 && c.odd >= 1.50 && c.odd <= 2.15)
+      .sort((a, b) => {
+        const sA = (a.prob / 100) * a.odd * 50 + (a.isOfficial ? 14 : 0) + (a.odd >= 1.58 && a.odd <= 1.98 ? 8 : 0);
+        const sB = (b.prob / 100) * b.odd * 50 + (b.isOfficial ? 14 : 0) + (b.odd >= 1.58 && b.odd <= 1.98 ? 8 : 0);
+        return sB - sA;
+      });
+    const fallback = opts
+      .filter((c) => c.prob >= 45 && c.odd >= 1.45 && c.odd <= 2.35)
+      .sort((a, b) => ((b.prob / 100) * b.odd * 45 + (b.isOfficial ? 10 : 0)) - ((a.prob / 100) * a.odd * 45 + (a.isOfficial ? 10 : 0)));
+    const best = primary[0] || fallback[0];
+    return best
+      ? { ...best, scoreRank: (best.prob / 100) * best.odd * 50 + (best.isOfficial ? 14 : 0) + (best.odd >= 1.58 && best.odd <= 1.98 ? 8 : 0) }
+      : null;
   });
-  const surpriz = pickTier('surpriz', 4, (opts) => {
-    const best = opts.filter((c) => c.odd >= 1.75 && c.prob >= 55).sort((a, b) => ((b.prob / 100) * b.odd) - ((a.prob / 100) * a.odd))[0]
-      || opts.filter((c) => c.odd >= 1.50).sort((a, b) => b.odd - a.odd)[0];
-    return best ? { ...best, scoreRank: best.prob * best.odd } : null;
+
+  // 3) SÜRPRİZ: 1.85 - 3.60 arası mantıklı EV seçimleri (~14.00 - 45.00 toplam oran, İdeal'den yüksek ve gerçekçi)
+  const surpriz = pickTier(4, (opts) => {
+    const primary = opts
+      .filter((c) => c.odd >= 1.85 && c.odd <= 3.60 && c.prob >= 42)
+      .sort((a, b) => ((b.prob / 100) * b.odd * 40 + b.odd * 6 + (b.isOfficial ? 10 : 0)) - ((a.prob / 100) * a.odd * 40 + a.odd * 6 + (a.isOfficial ? 10 : 0)));
+    const fallback = opts
+      .filter((c) => c.odd >= 1.70 && c.odd <= 4.20 && c.prob >= 35)
+      .sort((a, b) => ((b.prob / 100) * b.odd * 35 + (b.isOfficial ? 8 : 0)) - ((a.prob / 100) * a.odd * 35 + (a.isOfficial ? 8 : 0)));
+    const best = primary[0] || fallback[0];
+    return best
+      ? { ...best, scoreRank: (best.prob / 100) * best.odd * 40 + best.odd * 6 + (best.isOfficial ? 10 : 0) }
+      : null;
   });
 
   if (banko.length < 2 || ideal.length < 2 || surpriz.length < 2) return null;

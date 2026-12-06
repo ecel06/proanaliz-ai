@@ -352,11 +352,14 @@ function resolveBestCandidateForTier(
   });
 
   if (tier === 'banko') {
-    // Banko seçimleri: %70+ kazanma ihtimalli Çifte Şans ve 1.5 Üst öncelikli yüksek tutma oranı
+    // Banko seçimleri: %70+ kazanma ihtimalli, 1.15–1.38 aralığında düşük riskli kasa seçimleri
     const bankoMatches = enriched
-      .filter(c => c.prob >= 70 && c.odd >= 1.16 && c.odd <= 1.82)
-      .sort((a, b) => (b.prob + (b.isOfficial ? 4 : 0)) - (a.prob + (a.isOfficial ? 4 : 0)));
-    const pick = bankoMatches[0] || enriched.filter(c => c.prob >= 62).sort((a, b) => b.prob - a.prob)[0] || enriched.sort((a, b) => b.prob - a.prob)[0];
+      .filter(c => c.prob >= 70 && c.odd >= 1.15 && c.odd <= 1.38)
+      .sort((a, b) => (b.prob + (b.isOfficial ? 8 : 0)) - (a.prob + (a.isOfficial ? 8 : 0)));
+    const fallbackBanko = enriched
+      .filter(c => c.prob >= 62 && c.odd >= 1.14 && c.odd <= 1.44)
+      .sort((a, b) => (b.prob + (b.isOfficial ? 6 : 0)) - (a.prob + (a.isOfficial ? 6 : 0)));
+    const pick = bankoMatches[0] || fallbackBanko[0] || enriched.sort((a, b) => b.prob - a.prob)[0];
     if (!pick) return null;
     return {
       match,
@@ -365,15 +368,27 @@ function resolveBestCandidateForTier(
       odd: pick.odd,
       confidence: pick.prob,
       reasoning: pick.reasoning,
-      scoreRank: pick.prob + (pick.isOfficial ? 5 : 0)
+      scoreRank: pick.prob + (pick.isOfficial ? 12 : 0)
     };
   }
 
   if (tier === 'ideal') {
+    // İdeal seçimleri: 1.50–2.15 aralığında, Banko'dan kesinlikle yüksek oranlı dengeli tercihler
     const idealMatches = enriched
-      .filter(c => c.prob >= 55 && c.odd >= 1.42 && c.odd <= 2.25)
-      .sort((a, b) => (b.prob * 1.1 + b.odd * 10 + (b.isOfficial ? 5 : 0)) - (a.prob * 1.1 + a.odd * 10 + (a.isOfficial ? 5 : 0)));
-    const pick = idealMatches[0] || enriched.sort((a, b) => Math.abs(b.odd - 1.75) * -1 - Math.abs(a.odd - 1.75) * -1)[0];
+      .filter(c => c.prob >= 52 && c.odd >= 1.50 && c.odd <= 2.15)
+      .sort((a, b) => {
+        const sA = (a.prob / 100) * a.odd * 50 + (a.isOfficial ? 14 : 0) + (a.odd >= 1.58 && a.odd <= 1.98 ? 8 : 0);
+        const sB = (b.prob / 100) * b.odd * 50 + (b.isOfficial ? 14 : 0) + (b.odd >= 1.58 && b.odd <= 1.98 ? 8 : 0);
+        return sB - sA;
+      });
+    const fallbackIdeal = enriched
+      .filter(c => c.prob >= 45 && c.odd >= 1.45 && c.odd <= 2.35)
+      .sort((a, b) => {
+        const sA = (a.prob / 100) * a.odd * 45 + (a.isOfficial ? 10 : 0);
+        const sB = (b.prob / 100) * b.odd * 45 + (b.isOfficial ? 10 : 0);
+        return sB - sA;
+      });
+    const pick = idealMatches[0] || fallbackIdeal[0];
     if (!pick) return null;
     return {
       match,
@@ -382,21 +397,21 @@ function resolveBestCandidateForTier(
       odd: pick.odd,
       confidence: pick.prob,
       reasoning: pick.reasoning,
-      scoreRank: pick.prob + pick.odd * 8 + (pick.isOfficial ? 5 : 0)
+      scoreRank: (pick.prob / 100) * pick.odd * 50 + (pick.isOfficial ? 14 : 0) + (pick.odd >= 1.58 && pick.odd <= 1.98 ? 8 : 0)
     };
   }
 
-  // surpriz: Yüksek oran öncelikli — oran Banko'dan kesinlikle yüksek, EV (beklenen değer) bazlı sıralama
+  // surpriz: Yüksek oran öncelikli — 1.85–3.60 arası mantıklı EV seçimleri (uçuk imkansız oranlara kaçmaz)
   const surprizMatches = enriched
-    .filter(c => c.odd >= 1.75 && c.prob >= 55)
+    .filter(c => c.odd >= 1.85 && c.odd <= 3.60 && c.prob >= 42)
     .sort((a, b) => {
-      const evA = (a.prob / 100) * a.odd;
-      const evB = (b.prob / 100) * b.odd;
-      return (evB * 25 + b.odd * 8 + (b.isOfficial ? 6 : 0)) - (evA * 25 + a.odd * 8 + (a.isOfficial ? 6 : 0));
+      const evA = (a.prob / 100) * a.odd * 40 + a.odd * 6 + (a.isOfficial ? 10 : 0);
+      const evB = (b.prob / 100) * b.odd * 40 + b.odd * 6 + (b.isOfficial ? 10 : 0);
+      return evB - evA;
     });
   const fallbackSurpriz = enriched
-    .filter(c => c.odd >= 1.50 && c.prob >= 58)
-    .sort((a, b) => (b.odd + (b.isOfficial ? 0.3 : 0)) - (a.odd + (a.isOfficial ? 0.3 : 0)));
+    .filter(c => c.odd >= 1.70 && c.odd <= 4.20 && c.prob >= 35)
+    .sort((a, b) => ((b.prob / 100) * b.odd * 35 + (b.isOfficial ? 8 : 0)) - ((a.prob / 100) * a.odd * 35 + (a.isOfficial ? 8 : 0)));
   const pick = surprizMatches[0] || fallbackSurpriz[0];
   if (!pick) return null;
   return {
@@ -406,7 +421,7 @@ function resolveBestCandidateForTier(
     odd: pick.odd,
     confidence: pick.prob,
     reasoning: pick.reasoning,
-    scoreRank: pick.prob * pick.odd + (pick.isOfficial ? 10 : 0)
+    scoreRank: (pick.prob / 100) * pick.odd * 40 + pick.odd * 6 + (pick.isOfficial ? 10 : 0)
   };
 }
 
@@ -539,6 +554,17 @@ export function generateCuratedCoupons(
     candidatePool = allMatches;
   }
 
+  // Resmi İddaa oranlı maçları öne al (yetersizse geri kalanları sona ekle)
+  const officialPool = candidatePool.filter(
+    m => m.odds && (Number(m.odds.ms1) > 1.01 || Number(m.odds.over25) > 1.01 || Number(m.odds.bttsYes) > 1.01)
+  );
+  if (officialPool.length >= 12) {
+    candidatePool = officialPool;
+  } else if (officialPool.length > 0) {
+    const officialIds = new Set(officialPool.map(m => m.id));
+    candidatePool = [...officialPool, ...candidatePool.filter(m => !officialIds.has(m.id))];
+  }
+
   const usedMatchIds = new Set<string>();
   const pickTierMatches = (
     tier: 'banko' | 'ideal' | 'surpriz',
@@ -555,7 +581,7 @@ export function generateCuratedCoupons(
     }
     scored.sort((a, b) => b.scoreRank - a.scoreRank);
 
-    // Select preferred tier picks first, then fill any remaining slots up to `count` so coupons never shrink to 1 match
+    // Select preferred tier picks first, then fill any remaining slots up to `count` while preserving tier bounds
     const preferred = scored.filter(preferredFilter);
     const preferredIds = new Set(preferred.map(p => p.match.id));
     const extras = scored.filter(p => !preferredIds.has(p.match.id));
@@ -568,17 +594,17 @@ export function generateCuratedCoupons(
   const finalBanko = pickTierMatches(
     'banko',
     3,
-    p => p.confidence >= MIN_CONFIDENCE && p.odd >= MIN_ODD_BANKO && p.odd <= MAX_ODD_BANKO_IDEAL
+    p => p.confidence >= 70 && p.odd >= 1.15 && p.odd <= 1.38
   );
   const finalIdeal = pickTierMatches(
     'ideal',
     3,
-    p => p.confidence >= MIN_CONFIDENCE_IDEAL && p.odd >= MIN_ODD_IDEAL && p.odd <= MAX_ODD_BANKO_IDEAL
+    p => p.confidence >= 52 && p.odd >= 1.50 && p.odd <= 2.15
   );
   const finalSurpriz = pickTierMatches(
     'surpriz',
     4,
-    p => p.confidence >= MIN_CONFIDENCE_SURPRIZ && p.odd >= MIN_ODD && p.odd <= MAX_ODD_SURPRIZ
+    p => p.confidence >= 42 && p.odd >= 1.85 && p.odd <= 3.60
   );
 
   const dayTitleSuffix = selectedDay === 'today' ? ' (Bugün)' : selectedDay === 'yesterday' ? ' (Dün)' : '';
