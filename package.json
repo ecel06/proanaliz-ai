@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "test": "node scripts/verify.mjs",
     "preview": "vite preview",
     "start": "node server/server.js",
     "deploy": "node scripts/deploy.js",

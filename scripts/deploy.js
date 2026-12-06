@@ -4,10 +4,18 @@
 import { execSync } from 'child_process';
 
 const DEPLOY_HOOK_URL = 'https://api.render.com/deploy/srv-dbo9obp5efls73d8kfp0?key=OT41AzNOijg';
-const EXPECTED_VERSION = '2026.11.20.244';
+const EXPECTED_VERSION = '2026.11.20.245';
 const LIVE_VERSION_URL = 'https://proanaliz-ai.onrender.com/api/version';
 
 async function main() {
+  console.log('🧪 [AutoDeploy] Regresyon testleri çalıştırılıyor...');
+  try {
+    execSync('node scripts/verify.mjs', { stdio: 'inherit' });
+  } catch (err) {
+    console.error('❌ [AutoDeploy] Testler başarısız olduğu için dağıtım iptal edildi.');
+    process.exit(1);
+  }
+
   console.log('🚀 [AutoDeploy] Kodlar GitHub main dalına gönderiliyor...');
   try {
     execSync('git push origin main', { stdio: 'inherit' });

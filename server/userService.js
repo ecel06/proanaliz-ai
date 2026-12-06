@@ -9,7 +9,9 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DATA_DIR = path.resolve(__dirname, 'data');
+const DATA_DIR = process.env.PROANALIZ_DATA_DIR
+  ? path.resolve(process.env.PROANALIZ_DATA_DIR)
+  : path.resolve(__dirname, 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const EDITOR_COUPONS_FILE = path.join(DATA_DIR, 'editor_coupons.json');
 const ANNOUNCEMENT_FILE = path.join(DATA_DIR, 'announcement.json');
