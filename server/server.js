@@ -63,6 +63,7 @@ import {
   deleteEditorCoupon,
   syncCouponMatchResults,
   autoCheckAndRolloverCoupons,
+  ensureTodayAiCouponsLocked,
   getDailyAiCouponsSnapshot,
   saveDailyAiCouponsSnapshot,
   getServicesHealth,
@@ -153,6 +154,7 @@ function triggerBackgroundBulletinRefresh() {
         try {
           syncCouponMatchResults(cachedBulletin.matches);
           autoCheckAndRolloverCoupons(cachedBulletin.matches);
+          ensureTodayAiCouponsLocked(cachedBulletin.matches);
         } catch (e) {
           console.warn('[Server] Coupon sync warning:', e.message);
         }
@@ -195,6 +197,13 @@ function loadLocalCache() {
       cachedBulletin = bestData;
       lastFetchTime = bestData.updatedAt;
       console.log(`📁 [Server] Yerel bülten önbellekten yüklendi (${cachedBulletin.matches?.length || 0} maç).`);
+      try {
+        syncCouponMatchResults(cachedBulletin.matches);
+        autoCheckAndRolloverCoupons(cachedBulletin.matches);
+        ensureTodayAiCouponsLocked(cachedBulletin.matches);
+      } catch (syncErr) {
+        console.warn('[Server] Başlangıç kupon kilidi uyarısı:', syncErr.message);
+      }
     }
   } catch (err) {
     console.error('Önbellek okuma hatası:', err.message);
@@ -1790,7 +1799,7 @@ TEMEL İLKE (ÇOK ÖNEMLİ):
 });
 
 // 5. Mobil ve Yerel Ağ Bağlantı Bilgisi (PWA Kurulumu için)
-const APP_VERSION = '2026.11.20.239';
+const APP_VERSION = '2026.11.20.240';
 
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');

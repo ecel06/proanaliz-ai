@@ -422,12 +422,18 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
 
       {/* GÜNLÜK KUPON TARİH SEÇİCİ (Bugün, Dün, Tüm Hafta) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-inner">
-        <div className="flex items-center space-x-2 text-xs font-bold text-slate-300">
+        <div className="flex items-center flex-wrap gap-2 text-xs font-bold text-slate-300">
           <Calendar className="w-4 h-4 text-emerald-400" />
           <span>Kupon Günü:</span>
+          {selectedDay === 'today' && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] text-emerald-300 font-bold">
+              <Lock className="w-2.5 h-2.5" />
+              <span>Gün Sonuna Kadar Kilitli (23:59)</span>
+            </span>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 gap-2 w-full max-w-xs">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setSelectedDay('today')}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap flex items-center space-x-1.5 ${

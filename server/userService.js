@@ -1423,10 +1423,10 @@ export function getEditorCoupons() {
           : c.targetDate || firstIso || getIstanbulDateKey(c.createdAt) || todayKey;
 
       let dayBucket = 'older';
-      if (c.id === 'ed_cp_yesterday') {
-        dayBucket = 'yesterday';
-      } else if (couponDateKey >= todayKey) {
+      if (couponDateKey === todayKey) {
         dayBucket = 'today';
+      } else if (couponDateKey > todayKey) {
+        dayBucket = 'tomorrow';
       } else if (couponDateKey === yesterdayKey) {
         dayBucket = 'yesterday';
       }
@@ -1482,6 +1482,8 @@ export function saveEditorCoupon(couponData) {
   });
   totalOdds = Math.round(totalOdds * 100) / 100;
 
+  const now = Date.now();
+  const todayKey = getIstanbulDateKey(now);
   const coupon = {
     id,
     title: couponData.title,
@@ -1492,14 +1494,16 @@ export function saveEditorCoupon(couponData) {
     isVipOnly: couponData.isVipOnly !== false,
     status: couponData.status || 'pending',
     author: couponData.author || 'Yönetici',
-    createdAt: couponData.createdAt || Date.now(),
+    targetDate: couponData.targetDate || todayKey,
+    createdAt: couponData.createdAt || now,
     matches: couponData.matches.map((m, idx) => ({
-      id: m.id || `m_ed_${idx + 1}_${Date.now()}`,
+      id: m.id || `m_ed_${idx + 1}_${now}`,
       homeTeam: m.homeTeam || 'Ev Sahibi',
       awayTeam: m.awayTeam || 'Deplasman',
       league: m.league || 'Lig',
       matchTime: m.matchTime || '20:00',
       matchDate: m.matchDate || 'Bugün',
+      matchIsoDate: m.matchIsoDate || couponData.targetDate || todayKey,
       prediction: m.prediction || 'MS 1',
       odds: Number(m.odds) || 1.5,
       confidence: Number(m.confidence) || 85,
@@ -1536,7 +1540,16 @@ export function syncCouponMatchResults(allMatches) {
     let anyLost = false;
 
     for (const m of coupon.matches) {
-      const match = allMatches.find((x) => String(x.id) === String(m.id));
+      const norm = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const mHome = norm(m.homeTeam);
+      const mAway = norm(m.awayTeam);
+      const match = allMatches.find((x) => {
+        if (String(x.id) === String(m.id)) return true;
+        if (!mHome || !mAway || !x.homeTeam?.name || !x.awayTeam?.name) return false;
+        const xH = norm(x.homeTeam.name);
+        const xA = norm(x.awayTeam.name);
+        return (xH.includes(mHome) || mHome.includes(xH)) && (xA.includes(mAway) || mAway.includes(xA));
+      });
       if (!match) {
         if (m.status !== 'won' && m.status !== 'lost') {
           allFinished = false;
@@ -1614,6 +1627,68 @@ export function syncCouponMatchResults(allMatches) {
   if (changed) {
     saveEditorCoupons();
   }
+
+  syncDailyAiCouponsSnapshotResults(allMatches);
+}
+
+/**
+ * Updates archived AI coupon match objects with real live/final scores & status
+ * WITHOUT ever altering locked pickType, pickLabel, odd, confidence, or reasoning.
+ */
+function syncDailyAiCouponsSnapshotResults(allMatches) {
+  if (!Array.isArray(allMatches) || allMatches.length === 0) return;
+  const archive = readAiCouponsArchive();
+  const keys = Object.keys(archive);
+  if (keys.length === 0) return;
+
+  const norm = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  let dirty = false;
+
+  for (const key of keys) {
+    const entry = archive[key];
+    if (!entry || !Array.isArray(entry.coupons)) continue;
+
+    for (const coupon of entry.coupons) {
+      if (!Array.isArray(coupon.items)) continue;
+      for (const item of coupon.items) {
+        const ih = norm(item.homeTeamName || item.match?.homeTeam?.name);
+        const ia = norm(item.awayTeamName || item.match?.awayTeam?.name);
+        const matched = allMatches.find((m) => {
+          if (String(m.id) === String(item.matchId)) return true;
+          if (!ih || !ia || !m.homeTeam?.name || !m.awayTeam?.name) return false;
+          return norm(m.homeTeam.name) === ih && norm(m.awayTeam.name) === ia;
+        });
+        if (!matched) continue;
+
+        const prevStatus = item.match?.status;
+        const nextStatus = matched.status;
+        const nextScore = matched.score || matched.currentScore || item.match?.score;
+        const prevHome = item.match?.score?.home ?? item.match?.currentScore?.home;
+        const prevAway = item.match?.score?.away ?? item.match?.currentScore?.away;
+        const nextHome = nextScore?.home;
+        const nextAway = nextScore?.away;
+
+        if (
+          prevStatus !== nextStatus ||
+          prevHome !== nextHome ||
+          prevAway !== nextAway ||
+          item.match?.liveMinute !== matched.liveMinute
+        ) {
+          item.match = {
+            ...(item.match || {}),
+            ...matched,
+            score: nextScore,
+            currentScore: matched.currentScore || nextScore,
+          };
+          dirty = true;
+        }
+      }
+    }
+  }
+
+  if (dirty) {
+    writeAiCouponsArchive(archive);
+  }
 }
 
 function formatIstanbulMatchDate(rawTimeOrDate) {
@@ -1649,41 +1724,38 @@ export function autoCheckAndRolloverCoupons(allMatches, force = false) {
   const now = Date.now();
   const editorCoupons = Array.from(editorCouponsMap.values());
 
-  // Eğer bugünkü Kasa kuponu az önce yanlışlıkla 'archived' olduysa geri 'pending' yap
+  // Gerçekçilik & Günlük Kilit İlkesi:
+  // Bugün (todayKey) için üretilen kupon gün bitene (23:59:59) kadar DEĞİŞMEZ ve yenisiyle ezilmez.
+  const yesterdayKey = getIstanbulDateKey(now - 86400000);
+  const todayKey = getIstanbulDateKey(now);
+  const tomorrowKey = getIstanbulDateKey(now + 86400000);
+
+  const getCouponDate = (c) => {
+    const firstIso = Array.isArray(c.matches) ? c.matches.find((m) => m.matchIsoDate)?.matchIsoDate : null;
+    return c.targetDate || firstIso || getIstanbulDateKey(c.createdAt);
+  };
+
+  // Bugün yanlışlıkla 'archived' işaretlenmiş auto/kasa kuponu varsa geri aç
   for (const c of editorCoupons) {
-    if (c.id.startsWith('ed_cp_kasa_') && c.status === 'archived' && c.createdAt && now - c.createdAt < 18 * 60 * 60 * 1000) {
+    if ((c.id.startsWith('ed_cp_kasa_') || c.id.startsWith('ed_cp_auto_')) && c.status === 'archived' && getCouponDate(c) === todayKey) {
       c.status = 'pending';
       saveEditorCoupons();
     }
   }
 
-  // Günün bekleyen aktif kuponu var mı kontrol et
-  const activeCoupon = editorCoupons.find((c) => {
-    if (!c.matches || c.matches.length === 0) return false;
-    if (c.status !== 'pending') return false;
+  const hasTodayAutoSeref = editorCoupons.some(
+    (c) => c.id.startsWith('ed_cp_auto_') && getCouponDate(c) === todayKey
+  );
+  const hasTodayKasa = editorCoupons.some(
+    (c) => c.id.startsWith('ed_cp_kasa_') && getCouponDate(c) === todayKey
+  );
 
-    const areAllFinished = c.matches.every((m) => {
-      const liveM = allMatches.find((x) => String(x.id) === String(m.id));
-      if (liveM && liveM.status === 'finished') return true;
-      if (m.matchDate === 'Dün') return true;
-      return false;
-    });
-
-    const isOld = c.createdAt && now - c.createdAt > 22 * 60 * 60 * 1000;
-    return !areAllFinished && !isOld;
-  });
-
-  // Gerçekçilik İlkesi: Dünün bitmiş maçlarından sonradan skora bakarak sahte kazanan arşiv kuponu ASLA üretilmez.
-  const yesterdayKey = getIstanbulDateKey(now - 86400000);
-  const todayKey = getIstanbulDateKey(now);
-  const tomorrowKey = getIstanbulDateKey(now + 86400000);
-
-  // Eğer zaten aktif oynanacak kupon varsa ve force değilse rollover yapma
-  if (activeCoupon && !force) {
+  // Eğer bugünün hem Şeref hem de Kasa kuponu zaten varsa (tutmuş/yatmış/devam ediyor fark etmez) ve force değilse KESİNLİKLE yenisini oluşturma!
+  if (hasTodayAutoSeref && hasTodayKasa && !force) {
     return null;
   }
 
-  // Bültenden aday maçları çek (Öncelik %100 BUGÜNÜN maçları!)
+  // Bültenden aday maçları çek (Sadece BUGÜNÜN yaklaşan maçları — asla yarının veya dünün maçını bugüne karıştırma)
   const allUpcomingCandidates = allMatches.filter((m) => {
     if (!m.homeTeam || !m.awayTeam) return false;
     if (m.status !== 'upcoming') return false;
@@ -1697,6 +1769,11 @@ export function autoCheckAndRolloverCoupons(allMatches, force = false) {
   const tomorrowCandidates = allUpcomingCandidates.filter(
     (m) => formatIstanbulMatchDate(m.date || m.time) === 'Yarın'
   );
+
+  // Bugün kupon yoksa ve bugün için yeterli maç yoksa yalnızca zorla tetiklendiğinde yarını oluştur; otomatik döngüde yeni günü bekle
+  if (todayCandidates.length < 3 && !force) {
+    return null;
+  }
 
   const isTodayCoupon = todayCandidates.length >= 3;
   const candidates = isTodayCoupon ? todayCandidates : tomorrowCandidates;
@@ -1958,18 +2035,16 @@ export function autoCheckAndRolloverCoupons(allMatches, force = false) {
     matches: couponMatches
   };
 
-  // Eski bekleyen kuponları arşive al (yeni Kasa ve Şeref kuponlarını eklemeden önce!)
+  // Yalnızca geçmiş günlerden (targetDate < todayKey) bekleyen eski kuponları arşive al — BUGÜNÜN kuponuna dokunma!
   for (const c of editorCouponsMap.values()) {
-    if (c.status === 'pending') {
+    const cDate = getCouponDate(c);
+    if (c.status === 'pending' && cDate && cDate < todayKey) {
       c.status = 'archived';
     }
   }
 
-  // 🛡️ Ayrıca en yüksek ihtimalli ilk 2 maçtan "2 MAÇLIK ÇELİK KASA BANKOSU" üret
-  const hasActiveKasa = Array.from(editorCouponsMap.values()).some(
-    (c) => c.id.startsWith('ed_cp_kasa_') && c.status === 'pending' && (!c.createdAt || now - c.createdAt <= 22 * 60 * 60 * 1000)
-  );
-  if (!hasActiveKasa && scored.length >= 2) {
+  // 🛡️ Eğer bugün için henüz Kasa kuponu yoksa (veya Admin force ettiyse) "2 MAÇLIK ÇELİK KASA BANKOSU" üret
+  if ((!hasTodayKasa || force) && scored.length >= 2) {
     const buildSafeKasaPick = (item) => {
       const m = item.match;
       const formDiff = item.homeForm - item.awayForm;
@@ -2073,16 +2148,20 @@ export function autoCheckAndRolloverCoupons(allMatches, force = false) {
     }
   }
 
-  editorCouponsMap.set(newCoupon.id, newCoupon);
+  if (!hasTodayAutoSeref || force) {
+    editorCouponsMap.set(newCoupon.id, newCoupon);
+  }
   saveEditorCoupons();
 
-  logActivity('coupon', '🤖 Yeni Günün VIP Yönetici Kuponu AI tarafından otomatik oluşturuldu ve yayına alındı.', {
-    couponId: newCoupon.id,
-    totalOdds,
-    matchCount: couponMatches.length
-  });
-
-  console.log(`🤖 [CouponRollover] Yeni günün kuponu otomatik yayınlandı: ${newCoupon.id} (Toplam Oran: ${totalOdds})`);
+  if (!hasTodayAutoSeref || force) {
+    logActivity('coupon', '🤖 Yeni Günün VIP Yönetici Kuponu AI tarafından otomatik oluşturuldu ve gün sonuna kadar kilitlendi.', {
+      couponId: newCoupon.id,
+      totalOdds,
+      matchCount: couponMatches.length
+    });
+    console.log(`🤖 [CouponRollover] Yeni günün kuponu otomatik kilitlendi: ${newCoupon.id} (Toplam Oran: ${totalOdds})`);
+  }
+  return (!hasTodayAutoSeref || force) ? newCoupon : Array.from(editorCouponsMap.values())[0] || null;
   return newCoupon;
 }
 
@@ -2411,4 +2490,193 @@ export function saveDailyAiCouponsSnapshot(dateKey, coupons) {
   };
   writeAiCouponsArchive(archive);
   return { success: true, dateKey: cleanKey, alreadyLocked: false, coupons: sanitized };
+}
+
+/**
+ * Ensures TODAY's 3 AI Coupons (Banko, İdeal, Sürpriz) are automatically locked on the server
+ * once per Istanbul day — even if no user visits the Kuponlar tab before midnight!
+ */
+export function ensureTodayAiCouponsLocked(allMatches) {
+  if (!Array.isArray(allMatches) || allMatches.length === 0) return null;
+  const todayKey = getIstanbulDateKey(Date.now());
+  const archive = readAiCouponsArchive();
+  const existing = archive[todayKey];
+  if (
+    existing &&
+    Array.isArray(existing.coupons) &&
+    existing.coupons.length === 3 &&
+    existing.coupons.every((c) => Array.isArray(c.items) && c.items.length >= 2)
+  ) {
+    return existing.coupons;
+  }
+
+  const todayAll = allMatches.filter(
+    (m) => m && m.homeTeam && m.awayTeam && getIstanbulDateKey(m.date || m.time) === todayKey
+  );
+  const playable = todayAll.filter((m) => m.status === 'upcoming' || m.status === 'live');
+  const pool = playable.length >= 6 ? playable : todayAll;
+  if (pool.length < 6) return null;
+
+  const factorial = (n) => {
+    let r = 1;
+    for (let i = 2; i <= n; i++) r *= i;
+    return r;
+  };
+  const poisson = (k, lam) => (Math.pow(lam, k) * Math.exp(-lam)) / factorial(k);
+  const calcForm = (f) => {
+    if (!Array.isArray(f) || f.length === 0) return 50;
+    const weights = [1.8, 1.5, 1.3, 1.1, 1.0];
+    let pts = 0;
+    let wSum = 0;
+    f.slice(0, 5).forEach((res, i) => {
+      const w = weights[i] || 1;
+      wSum += w;
+      if (res === 'W') pts += 3 * w;
+      else if (res === 'D') pts += 1 * w;
+    });
+    return Math.round((pts / (wSum * 3)) * 100);
+  };
+
+  const computeProbs = (m) => {
+    const hForm = calcForm(m.homeTeam?.form);
+    const aForm = calcForm(m.awayTeam?.form);
+    const hs = m.homeTeam?.avgGoalsScored > 0 ? m.homeTeam.avgGoalsScored : 0.95 + (hForm / 100) * 1.15;
+    const ac = m.awayTeam?.avgGoalsConceded > 0 ? m.awayTeam.avgGoalsConceded : 1.65 - (aForm / 100) * 0.75;
+    const as = m.awayTeam?.avgGoalsScored > 0 ? m.awayTeam.avgGoalsScored : 0.95 + (aForm / 100) * 1.15;
+    const hc = m.homeTeam?.avgGoalsConceded > 0 ? m.homeTeam.avgGoalsConceded : 1.65 - (hForm / 100) * 0.75;
+
+    let lamH = Math.max(0.55, Math.min(3.5, (hs * ac / 1.3) * (0.85 + (hForm / 100) * 0.3) * 1.15));
+    let lamA = Math.max(0.4, Math.min(3.1, (as * hc / 1.3) * (0.85 + (aForm / 100) * 0.3) * 0.9));
+
+    let r1 = 0, rX = 0, r2 = 0, o15 = 0, o25 = 0, u25 = 0, btts = 0;
+    for (let h = 0; h <= 5; h++) {
+      for (let a = 0; a <= 5; a++) {
+        const p = poisson(h, lamH) * poisson(a, lamA);
+        if (h > a) r1 += p;
+        else if (h === a) rX += p;
+        else r2 += p;
+        if (h + a >= 2) o15 += p;
+        if (h + a >= 3) o25 += p;
+        else u25 += p;
+        if (h > 0 && a > 0) btts += p;
+      }
+    }
+    const msSum = r1 + rX + r2 || 1;
+    let ms1 = (r1 / msSum) * 100;
+    let ms2 = (r2 / msSum) * 100;
+    let msX = (rX / msSum) * 100;
+
+    if (m.odds?.ms1 > 1.01 && m.odds?.msX > 1.01 && m.odds?.ms2 > 1.01) {
+      const i1 = 1 / m.odds.ms1;
+      const iX = 1 / m.odds.msX;
+      const i2 = 1 / m.odds.ms2;
+      const sum = i1 + iX + i2;
+      ms1 = 0.62 * ((i1 / sum) * 100) + 0.38 * ms1;
+      msX = 0.62 * ((iX / sum) * 100) + 0.38 * msX;
+      ms2 = 0.62 * ((i2 / sum) * 100) + 0.38 * ms2;
+    }
+
+    const mkOdd = (off, prob) => Number((off && off > 1.05 ? off : Math.max(1.12, Math.min(5.5, (100 / Math.max(12, prob)) * 0.94))).toFixed(2));
+    const p1x = Math.min(94, Math.round(ms1 + msX * 0.95));
+    const px2 = Math.min(94, Math.round(ms2 + msX * 0.95));
+
+    return [
+      { pickType: 'ms1', pickLabel: `MS 1 (${m.homeTeam.shortName || m.homeTeam.name})`, prob: Math.round(ms1), odd: mkOdd(m.odds?.ms1, ms1), reasoning: `${m.homeTeam.name} saha ve xG avantajıyla (%${Math.round(ms1)}) maçın favorisi.` },
+      { pickType: 'ms2', pickLabel: `MS 2 (${m.awayTeam.shortName || m.awayTeam.name})`, prob: Math.round(ms2), odd: mkOdd(m.odds?.ms2, ms2), reasoning: `${m.awayTeam.name} deplasman formuyla (%${Math.round(ms2)}) öne çıkıyor.` },
+      { pickType: 'over15', pickLabel: '1.5 Gol Üst', prob: Math.round(o15 * 100), odd: mkOdd(m.odds?.over15, o15 * 100), reasoning: `En az 2 gol beklentisi (%${Math.round(o15 * 100)}) kasa güvenliği sağlıyor.` },
+      { pickType: 'over25', pickLabel: '2.5 Gol Üst', prob: Math.round(o25 * 100), odd: mkOdd(m.odds?.over25, o25 * 100), reasoning: `Beklenen toplam gol (${(lamH + lamA).toFixed(2)} xG) tempolu maçı işaret ediyor.` },
+      { pickType: 'under25', pickLabel: '2.5 Gol Alt', prob: Math.round(u25 * 100), odd: mkOdd(m.odds?.under25, u25 * 100), reasoning: `Kontrollü tempo nedeniyle 2.5 Alt (%${Math.round(u25 * 100)}) öne çıkıyor.` },
+      { pickType: 'btts', pickLabel: 'KG Var (Karşılıklı Gol)', prob: Math.round(btts * 100), odd: mkOdd(m.odds?.bttsYes, btts * 100), reasoning: `İki takımın da gol bulma potansiyeli (%${Math.round(btts * 100)}) yüksek.` },
+      { pickType: 'cs1X', pickLabel: `1X Çifte Şans (${m.homeTeam.shortName || m.homeTeam.name})`, prob: p1x, odd: mkOdd(m.odds?.dc_1x, p1x), reasoning: `${m.homeTeam.name} iç sahada kaybetmeyecektir (%${p1x}).` },
+      { pickType: 'csX2', pickLabel: `X2 Çifte Şans (${m.awayTeam.shortName || m.awayTeam.name})`, prob: px2, odd: mkOdd(m.odds?.dc_x2, px2), reasoning: `${m.awayTeam.name} deplasmanda puan çıkarmaya yakın (%${px2}).` },
+    ];
+  };
+
+  const usedIds = new Set();
+  const pickTier = (tier, count, selector) => {
+    const scored = [];
+    for (const m of pool) {
+      if (usedIds.has(String(m.id))) continue;
+      const opts = computeProbs(m);
+      const pick = selector(opts);
+      if (pick) scored.push({ match: m, ...pick });
+    }
+    scored.sort((a, b) => b.scoreRank - a.scoreRank);
+    const chosen = scored.slice(0, count);
+    chosen.forEach((c) => usedIds.add(String(c.match.id)));
+    return chosen;
+  };
+
+  const banko = pickTier('banko', 3, (opts) => {
+    const best = opts.filter((c) => c.prob >= 70 && c.odd >= 1.16 && c.odd <= 1.82).sort((a, b) => b.prob - a.prob)[0] || opts.sort((a, b) => b.prob - a.prob)[0];
+    return best ? { ...best, scoreRank: best.prob } : null;
+  });
+  const ideal = pickTier('ideal', 3, (opts) => {
+    const best = opts.filter((c) => c.prob >= 55 && c.odd >= 1.42 && c.odd <= 2.25).sort((a, b) => (b.prob * 1.1 + b.odd * 10) - (a.prob * 1.1 + a.odd * 10))[0] || opts[0];
+    return best ? { ...best, scoreRank: best.prob + best.odd * 8 } : null;
+  });
+  const surpriz = pickTier('surpriz', 4, (opts) => {
+    const best = opts.filter((c) => c.odd >= 1.75 && c.prob >= 55).sort((a, b) => ((b.prob / 100) * b.odd) - ((a.prob / 100) * a.odd))[0]
+      || opts.filter((c) => c.odd >= 1.50).sort((a, b) => b.odd - a.odd)[0];
+    return best ? { ...best, scoreRank: best.prob * best.odd } : null;
+  });
+
+  if (banko.length < 2 || ideal.length < 2 || surpriz.length < 2) return null;
+
+  const toItem = (c, prefix, idx) => {
+    const m = c.match;
+    let timeText = 'Bugün';
+    if (m.time && m.time.includes('T')) {
+      timeText = `Bugün ${new Date(m.time).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })}`;
+    } else if (m.time) {
+      timeText = `Bugün ${m.time}`;
+    }
+    return {
+      id: `${prefix}_${idx + 1}`,
+      matchId: m.id,
+      match: m,
+      homeTeamName: m.homeTeam.name,
+      awayTeamName: m.awayTeam.name,
+      league: m.league || 'Lig',
+      iddaaCode: m.iddaaCode || String(m.id).slice(-3),
+      matchTimeText: timeText,
+      pickLabel: c.pickLabel,
+      pickType: c.pickType,
+      odd: c.odd,
+      confidence: c.prob,
+      reasoning: c.reasoning,
+    };
+  };
+
+  const mkCoupon = (id, title, shortTitle, badge, riskRating, description, accentColor, borderColor, badgeBg, badgeText, glowColor, prefix, list) => {
+    const items = list.map((c, i) => toItem(c, prefix, i));
+    return {
+      id,
+      title,
+      shortTitle,
+      badge,
+      riskRating,
+      description,
+      accentColor,
+      borderColor,
+      badgeBg,
+      badgeText,
+      glowColor,
+      items,
+      totalOdds: Number(items.reduce((acc, it) => acc * it.odd, 1).toFixed(2)),
+      avgConfidence: Math.round(items.reduce((acc, it) => acc + it.confidence, 0) / items.length),
+    };
+  };
+
+  const built = [
+    mkCoupon('banko', 'Günün Banko Kuponu (Bugün)', 'Banko Kupon (Bugün)', 'YÜKSEK GÜVEN', 'Düşük Risk', 'Canlı bültende Poisson & form modeline göre kazanma olasılığı en yüksek seçimler.', 'text-emerald-400', 'border-emerald-500/40 hover:border-emerald-400', 'bg-emerald-500/15 border border-emerald-500/40', 'text-emerald-300', 'shadow-emerald-950/40', 'b', banko),
+    mkCoupon('ideal', 'Günün İdeal Kuponu (Bugün)', 'İdeal Kupon (Bugün)', 'DENGELİ DEĞER', 'Dengeli Değer', 'Canlı oran/olasılık dengesinde gol ve taraf bahislerinden derlenen günlük ideal kupon.', 'text-amber-400', 'border-amber-500/40 hover:border-amber-400', 'bg-amber-500/15 border border-amber-500/40', 'text-amber-300', 'shadow-amber-950/40', 'i', ideal),
+    mkCoupon('surpriz', 'Günün Sürpriz Kuponu (Bugün)', 'Sürpriz Kupon (Bugün)', 'YÜKSEK ORAN', 'Yüksek Oran', 'Resmi yüksek oranlarda beklenen değeri öne çıkan sürpriz ve beraberlik tercihleri.', 'text-purple-400', 'border-purple-500/40 hover:border-purple-400', 'bg-purple-500/15 border border-purple-500/40', 'text-purple-300', 'shadow-purple-950/40', 's', surpriz),
+  ];
+
+  const saved = saveDailyAiCouponsSnapshot(todayKey, built);
+  if (saved.success) {
+    console.log(`🔒 [DailyLock] ${todayKey} AI Kuponları (Banko/İdeal/Sürpriz) gün sonuna kadar kilitlendi.`);
+  }
+  return saved.coupons || built;
 }

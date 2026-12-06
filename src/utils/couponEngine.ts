@@ -658,10 +658,18 @@ export function rehydrateSnapshotCoupons(
   now: Date = new Date()
 ): CuratedCoupon[] {
   if (!Array.isArray(snapshotCoupons) || snapshotCoupons.length === 0) return [];
+  const norm = (s?: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
   return snapshotCoupons.map((coupon) => {
     const updatedItems: CouponMatchItem[] = (coupon.items || []).map((item) => {
-      const liveMatch = allMatches.find((m) => String(m.id) === String(item.matchId)) || item.match;
+      const ih = norm(item.homeTeamName || item.match?.homeTeam?.name);
+      const ia = norm(item.awayTeamName || item.match?.awayTeam?.name);
+      const liveMatch =
+        allMatches.find((m) => {
+          if (String(m.id) === String(item.matchId)) return true;
+          if (!ih || !ia) return false;
+          return norm(m.homeTeam?.name) === ih && norm(m.awayTeam?.name) === ia;
+        }) || item.match;
       if (!liveMatch) return item;
       const outcome = evaluatePickStatus(item.pickType, liveMatch, now);
       return {
