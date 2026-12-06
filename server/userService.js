@@ -2724,7 +2724,7 @@ export function ensureTodayAiCouponsLocked(allMatches) {
       const pick = selector(opts);
       if (pick) scored.push({ match: m, ...pick });
     }
-    scored.sort((a, b) => b.scoreRank - a.scoreRank);
+    scored.sort((a, b) => b.scoreRank - a.scoreRank || String(a.match.id).localeCompare(String(b.match.id)));
     const chosen = scored.slice(0, count);
     chosen.forEach((c) => usedIds.add(String(c.match.id)));
     return chosen;

@@ -17,6 +17,7 @@ import {
 import {
   Flame,
   ShieldCheck,
+  Shield,
   Zap,
   Sparkles,
   Copy,
@@ -36,7 +37,9 @@ import {
   Unlock,
   Crown,
   MessageCircle,
-  Send
+  Send,
+  X,
+  ChevronRight
 } from 'lucide-react';
 import {
   User,
@@ -177,31 +180,69 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
   onAddCouponToBetslip,
   onShareCoupon
 }) => {
-  const [stake, setStake] = useState<number>(100);
-  const [copiedCouponId, setCopiedCouponId] = useState<string | null>(null);
-  const [selectedDay, setSelectedDay] = useState<CouponDayFilter>('today');
-  const [editorCoupons, setEditorCoupons] = useState<EditorCoupon[]>([]);
-  const [todaySnapshot, setTodaySnapshot] = useState<CuratedCoupon[] | null>(null);
-  const [yesterdaySnapshot, setYesterdaySnapshot] = useState<CuratedCoupon[] | null>(null);
-  const [yesterdaySnapshotLoaded, setYesterdaySnapshotLoaded] = useState(false);
-
   const todayKey = useMemo(() => getIstanbulDateKeyFrontend(currentTime), [currentTime.toDateString()]);
   const yesterdayKey = useMemo(() => {
     const d = new Date(currentTime.getTime() - 24 * 60 * 60 * 1000);
     return getIstanbulDateKeyFrontend(d);
   }, [todayKey]);
 
+  const [stake, setStake] = useState<number>(100);
+  const [copiedCouponId, setCopiedCouponId] = useState<string | null>(null);
+  const [selectedDay, setSelectedDay] = useState<CouponDayFilter>('today');
+  const [openedCouponRef, setOpenedCouponRef] = useState<{ kind: 'editor' | 'ai'; id: string } | null>(null);
+
+  const [editorCoupons, setEditorCoupons] = useState<EditorCoupon[]>(() => {
+    try {
+      const cached = localStorage.getItem('proanaliz_editor_coupons_v1');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
+  const [todaySnapshot, setTodaySnapshot] = useState<CuratedCoupon[] | null>(() => {
+    try {
+      const cached = localStorage.getItem(`proanaliz_ai_snapshot_${todayKey}`);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length >= 3) return parsed;
+      }
+    } catch {}
+    return null;
+  });
+  const [todaySnapshotFetchedFromServer, setTodaySnapshotFetchedFromServer] = useState(false);
+  const [yesterdaySnapshot, setYesterdaySnapshot] = useState<CuratedCoupon[] | null>(null);
+  const [yesterdaySnapshotLoaded, setYesterdaySnapshotLoaded] = useState(false);
+
+  React.useEffect(() => {
+    if (!openedCouponRef) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenedCouponRef(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openedCouponRef]);
+
   React.useEffect(() => {
     let active = true;
     const loadCouponsData = () => {
       fetchEditorCouponsApi().then((res) => {
-        if (active && res.success && res.coupons) {
+        if (active && res.success && Array.isArray(res.coupons)) {
           setEditorCoupons(res.coupons);
+          try {
+            localStorage.setItem('proanaliz_editor_coupons_v1', JSON.stringify(res.coupons));
+          } catch {}
         }
       });
       fetchDailyAiCouponsSnapshotApi(todayKey).then((res) => {
-        if (active && res.success && res.locked && Array.isArray(res.coupons) && res.coupons.length > 0) {
+        if (!active) return;
+        if (res.success && res.locked && Array.isArray(res.coupons) && res.coupons.length > 0) {
           setTodaySnapshot(res.coupons);
+          setTodaySnapshotFetchedFromServer(true);
+          try {
+            localStorage.setItem(`proanaliz_ai_snapshot_${todayKey}`, JSON.stringify(res.coupons));
+          } catch {}
         }
       });
       fetchDailyAiCouponsSnapshotApi(yesterdayKey).then((res) => {
@@ -217,6 +258,13 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
     };
     loadCouponsData();
 
+    // Mobil / zayıf ağlarda sayfa yenileme sırasında sunucu uyanırken boş kalmaması için otomatik yeniden dene
+    const retryTimer = setInterval(() => {
+      if (!todaySnapshotFetchedFromServer || editorCoupons.length === 0) {
+        loadCouponsData();
+      }
+    }, 6000);
+
     const onVisible = () => {
       if (document.visibilityState === 'visible') loadCouponsData();
     };
@@ -224,10 +272,11 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
+      clearInterval(retryTimer);
       window.removeEventListener('focus', loadCouponsData);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [refreshSignal, allMatches.length, todayKey, yesterdayKey]);
+  }, [refreshSignal, allMatches.length, todayKey, yesterdayKey, todaySnapshotFetchedFromServer, editorCoupons.length]);
 
   const quickStakes = [50, 100, 250, 500, 1000];
 
@@ -470,738 +519,793 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
         </div>
       </div>
 
-      {/* 👑 PROANALIZ YÖNETİCİ & EDİTÖR ÖZEL KUPONLARI */}
-      {filteredEditorCoupons.length > 0 && (
-        <div className="space-y-4">
-          {filteredEditorCoupons.map((edCoupon) => {
-            const isEdLocked = edCoupon.isVipOnly && !user?.isVip;
-            const visibleMatches = isEdLocked ? edCoupon.matches.slice(0, 1) : edCoupon.matches;
-            const edPotentialWin = Math.round(stake * edCoupon.totalOdds);
+      {/* GÜNLÜK KUPON LİSTESİ (Tıklanınca Ayrı Pencerede Açılır) */}
+      {(() => {
+        const visibleAiCoupons = activeCoupons.filter((c) => Array.isArray(c.items) && c.items.length > 0);
+        const handleCopyEditorCoupon = (edCoupon: EditorCoupon, evaluatedMatches: Array<{ match: EditorMatch; evaluation: EditorMatchEvaluation }>) => {
+          const potWin = Math.round(stake * edCoupon.totalOdds);
+          let text = `👑 ProAnaliz AI • ${edCoupon.title}\n`;
+          text += `━━━━━━━━━━━━━━━━━━━━━━\n`;
+          evaluatedMatches.forEach(({ match: m, evaluation: ev }, idx) => {
+            const st =
+              ev.pickStatus === 'won'
+                ? ` [✅ TUTTU ${ev.homeScore}-${ev.awayScore}]`
+                : ev.pickStatus === 'lost'
+                ? ` [❌ YATTI ${ev.homeScore}-${ev.awayScore}]`
+                : ev.pickStatus === 'live'
+                ? ` [🔴 CANLI ${ev.homeScore}-${ev.awayScore}]`
+                : ` [📅 ${m.matchTime}]`;
+            text += `${idx + 1}. ⚽ ${m.homeTeam} vs ${m.awayTeam}${st}\n`;
+            text += `   🏆 ${m.league} 👉 ${m.prediction} (${Number(m.odds).toFixed(2)})\n\n`;
+          });
+          text += `━━━━━━━━━━━━━━━━━━━━━━\n`;
+          text += `🔥 Toplam Oran: ${edCoupon.totalOdds.toFixed(2)} | Güven: %${edCoupon.confidence}\n`;
+          text += `💰 ${stake} ₺ ➔ ${potWin.toLocaleString('tr-TR')} ₺ Tahmini Kazanç\n`;
+          navigator.clipboard?.writeText(text).then(() => {
+            setCopiedCouponId(edCoupon.id);
+            setTimeout(() => setCopiedCouponId(null), 2500);
+          });
+        };
 
-            const evaluatedMatches = visibleMatches.map((m) => ({
-              match: m,
-              evaluation: getEditorMatchEvaluation(m, allMatches, currentTime)
-            }));
+        const openedEditorCoupon =
+          openedCouponRef?.kind === 'editor'
+            ? filteredEditorCoupons.find((c) => c.id === openedCouponRef.id) || null
+            : null;
+        const openedAiCoupon =
+          openedCouponRef?.kind === 'ai'
+            ? visibleAiCoupons.find((c) => c.id === openedCouponRef.id) || null
+            : null;
 
-            const hasLost = evaluatedMatches.some((x) => x.evaluation.pickStatus === 'lost');
-            const hasLive = evaluatedMatches.some((x) => x.evaluation.pickStatus === 'live');
-            const allWon =
-              evaluatedMatches.length > 0 &&
-              evaluatedMatches.every((x) => x.evaluation.pickStatus === 'won');
-
-            return (
-              <div
-                key={edCoupon.id}
-                className="rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-amber-500/15 via-slate-900/95 to-slate-950 border-2 border-amber-400/60 shadow-[0_0_40px_rgba(251,191,36,0.15)] relative overflow-hidden backdrop-blur-md space-y-4"
-              >
-                {/* Royal Ambient Glow */}
-                <div className="pointer-events-none absolute -top-12 -right-12 w-48 h-48 bg-amber-400/15 rounded-full blur-3xl animate-pulse" />
-
-                {/* Top Badge */}
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2">
-                    <div className="p-2 rounded-xl bg-amber-400 text-slate-950 shadow-md shadow-amber-400/20">
-                      <Crown className="w-5 h-5 fill-slate-950" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-base sm:text-lg font-black text-white">{edCoupon.title}</h3>
-                        {allWon ? (
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 border border-emerald-300 text-white font-black text-[11px] uppercase tracking-wider flex items-center gap-1 shadow-md shadow-emerald-500/30">
-                            🏆 TUTTU
-                          </span>
-                        ) : hasLost ? (
-                          <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 font-black text-[10px] uppercase tracking-wider">
-                            YATTI
-                          </span>
-                        ) : hasLive ? (
-                          <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 font-black text-[10px] uppercase tracking-wider animate-pulse flex items-center gap-1">
-                            <Radio className="w-3 h-3 text-rose-400" />
-                            CANLI
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] uppercase tracking-wider">
-                            Yönetici Özel
-                          </span>
-                        )}
-                        {isEdLocked && (
-                          <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 font-black text-[10px] flex items-center gap-1">
-                            <Lock className="w-3 h-3" />
-                            <span>VIP Kilitli</span>
-                          </span>
-                        )}
-                        {(edCoupon.systemSuggestion || (!edCoupon.id.includes('kasa') && edCoupon.matches.length >= 3)) && (
-                          <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-black text-[10px]">
-                            {edCoupon.systemSuggestion ||
-                              (edCoupon.matches.length === 4
-                                ? '🛡️ Sistem 3-4 Önerilir'
-                                : '🛡️ Sistem 2-3 Önerilir')}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-amber-200/80">{edCoupon.subtitle}</p>
-                    </div>
+        return (
+          <>
+            {selectedDay === 'today' &&
+              filteredEditorCoupons.length === 0 &&
+              visibleAiCoupons.length === 0 && (
+                <div className="p-6 rounded-3xl bg-slate-900/90 border border-emerald-500/30 text-center space-y-2">
+                  <div className="inline-flex items-center gap-2 text-emerald-300 font-black text-sm">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+                    <span>Canlı Günün Bülteni ve Kuponları Yükleniyor...</span>
                   </div>
-
-                  <div className="flex items-center gap-3">
-                    <div className="text-right">
-                      <div className="text-[10px] text-slate-400">Yönetici Güven Skoru</div>
-                      <div className="text-base font-black text-emerald-400">%{edCoupon.confidence}</div>
-                    </div>
-                    <div className="text-right pl-3 border-l border-slate-800">
-                      <div className="text-[10px] text-slate-400">Toplam Oran</div>
-                      <div className="text-xl font-black text-amber-400 font-mono">{edCoupon.totalOdds.toFixed(2)}</div>
-                    </div>
-                  </div>
+                  <p className="text-xs text-slate-400">
+                    Güncel maç listesi sunucudan çekiliyor, birkaç saniye içinde bugünün kuponları görünecektir.
+                  </p>
                 </div>
+              )}
 
-                {/* Match Cards List */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {evaluatedMatches.map(({ match: m, evaluation: matchEval }, mIdx) => {
-                    const { isLive: isMatchLive, isGreen, isRed } = getMatchVisualFlags(
-                      matchEval.pickStatus,
-                      matchEval.liveTendency
-                    );
+            {selectedDay === 'yesterday' &&
+              yesterdaySnapshotLoaded &&
+              filteredEditorCoupons.length === 0 &&
+              visibleAiCoupons.length === 0 && (
+                <div className="p-6 rounded-3xl bg-slate-900/85 border border-slate-800 text-center space-y-2">
+                  <div className="inline-flex items-center gap-2 text-amber-300 font-black text-sm">
+                    <Info className="w-4 h-4 text-amber-400" />
+                    <span>Dün ({yesterdayKey}) İçin Kilitlenmiş Kupon Kaydı Bulunmuyor</span>
+                  </div>
+                  <p className="text-xs text-slate-400 max-w-xl mx-auto leading-relaxed">
+                    Şeffaflık ve gerçekçilik ilkesi gereği maçlar bittikten sonra sonradan uydurma veya tutmuş gibi gösterilen geçmiş kupon üretilmez. Bugün yayınlanan tüm AI &amp; Yönetici kuponları kilitlendi; yarından itibaren <strong>Dün</strong> sekmesinde kazanan ve yatan gerçek sonuçlarıyla görüntülenecektir.
+                  </p>
+                </div>
+              )}
 
-                    return (
-                      <div
-                        key={m.id || mIdx}
-                        onClick={() => {
-                          if (matchEval.matchedMatch) {
-                            onSelectMatch(matchEval.matchedMatch);
-                          }
-                        }}
-                        className={`p-3.5 rounded-2xl transition-all space-y-2 relative overflow-hidden ${
-                          isGreen
-                            ? 'border-2 border-emerald-500/80 bg-emerald-950/40 shadow-sm shadow-emerald-500/20 ring-1 ring-emerald-500/30'
-                            : isRed
-                            ? 'border-2 border-rose-500/80 bg-rose-950/35 shadow-sm shadow-rose-500/20 ring-1 ring-rose-500/30'
-                            : isMatchLive
-                            ? 'border border-rose-500/50 bg-slate-950/90 shadow-sm'
-                            : 'bg-slate-950/80 border border-amber-500/30 hover:border-amber-400/60'
-                        } ${matchEval.matchedMatch ? 'cursor-pointer hover:scale-[1.01]' : ''}`}
-                        title={matchEval.matchedMatch ? 'Detaylı Maç Simülasyonunu Aç' : undefined}
-                      >
-                        {/* Top Header with League & Status/Score */}
-                        <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-slate-800/40">
-                          <div className="flex flex-col space-y-0.5 min-w-0">
-                            <span className="font-bold text-amber-300 text-[11px] truncate">{m.league}</span>
-                            <div className="flex items-center space-x-1 text-slate-400 text-[10px]">
-                              <Clock className="w-3 h-3 text-slate-500 shrink-0" />
-                              <span>{m.matchTime} • {m.matchDate}</span>
-                            </div>
-                          </div>
+            {/* LİSTE GÖRÜNÜMÜ */}
+            <div className="space-y-5">
+              {/* 1) Yönetici & Çelik Kasa Kuponları Listesi */}
+              {filteredEditorCoupons.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300">
+                      <Crown className="w-4 h-4 text-amber-400" />
+                      <span>Yönetici &amp; Çelik Kasa Kuponları</span>
+                    </div>
+                    <span className="text-[11px] text-slate-400">Detay için kupona tıklayın</span>
+                  </div>
 
-                          {/* Dynamic Match Status Badge (TUTTU / YATTI / TUTUYOR / ŞUAN TUTMUYOR ÜSTTE, Skor KESİNLİKLE ALTINDA) */}
-                          <CouponMatchStatusBadge
-                            matchStatus={matchEval.matchStatus}
-                            pickStatus={matchEval.pickStatus}
-                            liveTendency={matchEval.liveTendency}
-                            homeScore={matchEval.homeScore}
-                            awayScore={matchEval.awayScore}
-                            liveMinute={matchEval.liveMinute}
-                          />
-                        </div>
+                  <div className="space-y-2.5">
+                    {filteredEditorCoupons.map((edCoupon) => {
+                      const isEdLocked = edCoupon.isVipOnly && !user?.isVip;
+                      const visibleMatches = isEdLocked ? edCoupon.matches.slice(0, 1) : edCoupon.matches;
+                      const edPotentialWin = Math.round(stake * edCoupon.totalOdds);
+                      const evaluatedMatches = visibleMatches.map((m) => ({
+                        match: m,
+                        evaluation: getEditorMatchEvaluation(m, allMatches, currentTime)
+                      }));
+                      const hasLost = evaluatedMatches.some((x) => x.evaluation.pickStatus === 'lost');
+                      const hasLive = evaluatedMatches.some((x) => x.evaluation.pickStatus === 'live');
+                      const allWon =
+                        !isEdLocked &&
+                        evaluatedMatches.length > 0 &&
+                        evaluatedMatches.every((x) => x.evaluation.pickStatus === 'won');
+                      const wonCount = evaluatedMatches.filter((x) => x.evaluation.pickStatus === 'won').length;
+                      const isKasa = edCoupon.id.includes('kasa');
 
-                        <div
-                          className={`font-bold text-xs sm:text-sm truncate ${
-                            isGreen ? 'text-emerald-200' : isRed ? 'text-rose-200' : 'text-white'
+                      return (
+                        <button
+                          key={edCoupon.id}
+                          type="button"
+                          onClick={() => setOpenedCouponRef({ kind: 'editor', id: edCoupon.id })}
+                          className={`w-full text-left rounded-2xl p-4 sm:p-5 transition-all cursor-pointer group border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-lg hover:scale-[1.005] active:scale-[0.995] ${
+                            allWon
+                              ? 'bg-emerald-950/50 border-emerald-400/70 hover:border-emerald-300'
+                              : hasLost
+                              ? 'bg-rose-950/30 border-rose-500/50 hover:border-rose-400'
+                              : 'bg-gradient-to-r from-amber-500/15 via-slate-900/95 to-slate-950 border-amber-400/50 hover:border-amber-300'
                           }`}
                         >
-                          {m.homeTeam} vs {m.awayTeam}
-                        </div>
-
-                        <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
-                          <span
-                            className={`px-2 py-0.5 rounded-lg border font-black text-xs ${
-                              isGreen
-                                ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
-                                : isRed
-                                ? 'bg-rose-950/40 border-rose-500/40 text-rose-300'
-                                : 'bg-amber-400/20 border-amber-400/40 text-amber-300'
-                            }`}
-                          >
-                            {m.prediction}
-                          </span>
-                          <span
-                            className={`font-mono font-black text-xs ${
-                              isRed ? 'text-rose-300' : 'text-emerald-400'
-                            }`}
-                          >
-                            {Number(m.odds).toFixed(2)}
-                          </span>
-                        </div>
-
-                        {m.reason && (
-                          <p className="text-[10px] text-slate-400 line-clamp-2 italic pt-0.5">
-                            💡 {m.reason}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-
-                  {/* Locked preview card for non-VIPs */}
-                  {isEdLocked && edCoupon.matches.length > 1 && (
-                    <div className="p-4 rounded-2xl bg-slate-950/90 border border-amber-500/40 flex flex-col items-center justify-center text-center space-y-2 col-span-1 md:col-span-2">
-                      <div className="p-2 rounded-full bg-amber-400/20 text-amber-300">
-                        <Lock className="w-5 h-5 text-amber-400" />
-                      </div>
-                      <div className="space-y-0.5">
-                        <div className="font-black text-white text-xs sm:text-sm">
-                          Kalan {edCoupon.matches.length - 1} Özel Maç &amp; Yüksek Oranlı Tercihler VIP Özel
-                        </div>
-                        <p className="text-[11px] text-slate-400">
-                          Yönetici analiziyle hazırlanan tam kuponu görüntülemek için VIP Kulübüne katılın.
-                        </p>
-                      </div>
-                      {onOpenVIP && (
-                        <button
-                          onClick={onOpenVIP}
-                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs transition-all shadow-lg shadow-amber-500/25 cursor-pointer flex items-center gap-1.5"
-                        >
-                          <Crown className="w-4 h-4 fill-slate-950" />
-                          <span>👑 VIP Kulübüne Katıl &amp; Kuponu Aç</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Footer Bar: Stake Potential Return + Kuponuma Ekle + Paylaş */}
-                <div className="flex items-center justify-between flex-wrap gap-2.5 pt-2.5 border-t border-amber-500/20 text-xs">
-                  <div className="text-slate-400">
-                    {stake} ₺ Bahis ile Tahmini Getiri:{' '}
-                    <span className="font-mono font-black text-amber-300 text-sm">
-                      {edPotentialWin.toLocaleString('tr-TR')} ₺
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {!isEdLocked && onAddCouponToBetslip && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const slipPayload: any = {
-                            id: edCoupon.id,
-                            shortTitle: edCoupon.title,
-                            title: edCoupon.title,
-                            totalOdds: edCoupon.totalOdds,
-                            items: evaluatedMatches.map(({ match: m, evaluation: ev }) => ({
-                              matchId: ev.matchedMatch?.id || m.id || `${m.homeTeam}-${m.awayTeam}`,
-                              match: ev.matchedMatch,
-                              homeTeamName: m.homeTeam,
-                              awayTeamName: m.awayTeam,
-                              league: m.league,
-                              matchTime: m.matchTime,
-                              matchIsoDate: m.matchIsoDate,
-                              pickType: m.prediction,
-                              pickLabel: m.prediction,
-                              odd: Number(m.odds),
-                              confidence: Number(m.confidence ?? edCoupon.confidence) || 88
-                            }))
-                          };
-                          onAddCouponToBetslip(slipPayload);
-                        }}
-                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5 border border-emerald-300/80 shadow-md shadow-emerald-500/20 active:scale-95"
-                        title="Bu kupondaki tüm maçları Kupon Hesaplayıcı'ya aktar"
-                      >
-                        <Zap className="w-3.5 h-3.5 fill-slate-950 text-slate-950 stroke-[2.5]" />
-                        <span>⚡ Kuponuma Ekle ({edCoupon.matches.length} Maç)</span>
-                      </button>
-                    )}
-
-                    {!isEdLocked && onShareCoupon && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const convertedCoupon: any = {
-                            id: edCoupon.id,
-                            title: edCoupon.title,
-                            subtitle: edCoupon.subtitle,
-                            totalOdds: edCoupon.totalOdds,
-                            status: allWon ? 'won' : hasLost ? 'lost' : 'pending',
-                            confidence: edCoupon.confidence,
-                            items: edCoupon.matches.map((m) => ({
-                              matchId: m.id || `${m.homeTeam}-${m.awayTeam}`,
-                              homeTeamName: m.homeTeam,
-                              awayTeamName: m.awayTeam,
-                              league: m.league,
-                              pickLabel: m.prediction,
-                              odd: Number(m.odds),
-                              probability: edCoupon.confidence,
-                              pickStatus: 'pending'
-                            }))
-                          };
-                          onShareCoupon(convertedCoupon);
-                        }}
-                        className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500/20 via-slate-800 to-amber-500/10 hover:bg-slate-700 text-amber-300 font-extrabold text-xs transition-all cursor-pointer flex items-center gap-2 border border-amber-400/40 shadow-sm active:scale-95"
-                        title="Kuponu Instagram Story veya WhatsApp görseli olarak indir / paylaş"
-                      >
-                        <Share2 className="w-4 h-4 text-amber-400" />
-                        <span>📸 Kupon Kartını Paylaş / İndir</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* 3 Coupons Grid */}
-      {selectedDay === 'today' &&
-        filteredEditorCoupons.length === 0 &&
-        activeCoupons.every((c) => c.items.length === 0) && (
-          <div className="p-6 rounded-3xl bg-slate-900/90 border border-emerald-500/30 text-center space-y-2">
-            <div className="inline-flex items-center gap-2 text-emerald-300 font-black text-sm">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-              <span>Canlı Günün Bülteni ve Kuponları Yükleniyor...</span>
-            </div>
-            <p className="text-xs text-slate-400">
-              Güncel maç listesi sunucudan çekiliyor, birkaç saniye içinde bugünün kuponları görünecektir.
-            </p>
-          </div>
-        )}
-      {selectedDay === 'yesterday' &&
-        yesterdaySnapshotLoaded &&
-        filteredEditorCoupons.length === 0 &&
-        activeCoupons.length === 0 && (
-          <div className="p-6 rounded-3xl bg-slate-900/85 border border-slate-800 text-center space-y-2">
-            <div className="inline-flex items-center gap-2 text-amber-300 font-black text-sm">
-              <Info className="w-4 h-4 text-amber-400" />
-              <span>Dün ({yesterdayKey}) İçin Kilitlenmiş Kupon Kaydı Bulunmuyor</span>
-            </div>
-            <p className="text-xs text-slate-400 max-w-xl mx-auto leading-relaxed">
-              Şeffaflık ve gerçekçilik ilkesi gereği maçlar bittikten sonra sonradan uydurma veya tutmuş gibi gösterilen geçmiş kupon üretilmez. Bugün yayınlanan tüm AI &amp; Yönetici kuponları kilitlendi; yarından itibaren <strong>Dün</strong> sekmesinde kazanan ve yatan gerçek sonuçlarıyla görüntülenecektir.
-            </p>
-          </div>
-        )}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {activeCoupons.map((coupon) => {
-          const potentialWin = Math.round(stake * coupon.totalOdds);
-          const isCopied = copiedCouponId === coupon.id;
-
-          const isCouponWon = coupon.status === 'won';
-          const isCouponLost = coupon.status === 'lost';
-
-          // VIP Gating: 'banko' and 'surpriz' coupons require VIP status; 'ideal' is free for all
-          const isVipRequired = coupon.id === 'banko' || coupon.id === 'surpriz';
-          const isLocked = isVipRequired && !user?.isVip;
-
-          // Dynamic coupon container styling based on outcome
-          let containerClasses = 'border-slate-800 bg-slate-900/85';
-          if (isCouponWon) {
-            // TUTAN KUPON: Yeşil yanıp söner ve parıldayan gölge
-            containerClasses =
-              'border-2 border-emerald-400 bg-gradient-to-b from-emerald-950/70 via-slate-900/95 to-emerald-950/50 shadow-[0_0_35px_rgba(16,185,129,0.35)] ring-2 ring-emerald-400/40 animate-pulse';
-          } else if (isCouponLost) {
-            // TUTMAYAN KUPON: Kırmızı renk
-            containerClasses =
-              'border-2 border-rose-500/70 bg-gradient-to-b from-rose-950/40 via-slate-900/95 to-slate-950 shadow-[0_0_25px_rgba(244,63,94,0.25)]';
-          } else {
-            // DEVAM EDEN KUPON: Standart temalı
-            containerClasses = `border ${coupon.borderColor} bg-slate-900/85 ${coupon.glowColor}`;
-          }
-
-          return (
-            <div
-              key={coupon.id}
-              className={`flex flex-col justify-between rounded-3xl p-5 sm:p-6 transition-all duration-300 hover:shadow-2xl relative overflow-hidden backdrop-blur-sm ${containerClasses}`}
-            >
-              {/* TUTAN KUPON: Canlı Yıldız Efekti & Arka Plan Parıltısı */}
-              {isCouponWon && (
-                <>
-                  <div className="absolute -top-10 -right-10 w-44 h-44 bg-emerald-400/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
-                  <div className="absolute -bottom-10 -left-10 w-44 h-44 bg-teal-400/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
-                </>
-              )}
-
-              {/* TUTMUŞSA (WON) KUPON BAŞLIĞI - ULTRA OKUNAKLI, NET VE PARLAK ŞAMPİYON BANNERI */}
-              {isCouponWon && (
-                <div
-                  style={{ backgroundColor: '#047857', color: '#ffffff' }}
-                  className="relative z-10 overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 border-2 border-emerald-300 p-3 text-white shadow-xl shadow-emerald-500/40 flex items-center justify-between mb-4 flex-wrap gap-2"
-                >
-                  <div className="flex items-center space-x-2 font-black text-xs sm:text-sm tracking-wide text-white">
-                    <Sparkles className="w-4 h-4 text-amber-300 fill-amber-300 animate-spin shrink-0" style={{ animationDuration: '5s' }} />
-                    <span className="text-white font-black drop-shadow-md">⭐ TEBRİKLER! KUPON TUTTU ⭐</span>
-                  </div>
-                  <div className="flex items-center space-x-1.5 shrink-0 bg-emerald-950/50 px-2.5 py-1 rounded-xl border border-emerald-300/40">
-                    <Star className="w-4 h-4 fill-amber-300 text-amber-300 animate-bounce" />
-                    <Star className="w-4 h-4 fill-amber-300 text-amber-300 animate-bounce delay-100" />
-                    <Star className="w-4 h-4 fill-amber-300 text-amber-300 animate-bounce delay-200" />
-                    <span className="text-[11px] font-black text-amber-300 font-mono uppercase tracking-wider ml-0.5">KAZANDI</span>
-                  </div>
-                </div>
-              )}
-
-              {/* TUTMAMIŞSA (LOST) KUPON BAŞLIĞI - KIRMIZI BİLGİ BANNERI */}
-              {isCouponLost && (
-                <div className="rounded-2xl bg-rose-950/80 border border-rose-500/60 p-2.5 text-rose-200 flex items-center justify-between mb-4 shadow-inner">
-                  <span className="font-extrabold text-xs flex items-center space-x-1.5">
-                    <XCircle className="w-4 h-4 text-rose-400" />
-                    <span>KUPON TUTMADI (YATTI)</span>
-                  </span>
-                  <span className="text-[10px] text-rose-300 font-mono font-bold bg-rose-900/60 px-2 py-0.5 rounded-full border border-rose-500/40">
-                    {coupon.lostCount} Maç Kaybetti
-                  </span>
-                </div>
-              )}
-
-              {/* Header */}
-              <div className="space-y-3.5 relative z-10">
-                {coupon.id === 'surpriz' && coupon.items.length >= 3 && (
-                  <div className="px-2.5 py-1 rounded-xl bg-purple-500/15 border border-purple-400/40 text-purple-200 text-[11px] font-black flex items-center justify-between">
-                    <span>
-                      {coupon.items.length >= 4
-                        ? '🛡️ Sürpriz Kombine Tavsiyesi: Sistem 3-4'
-                        : '🛡️ Sürpriz Kombine Tavsiyesi: Sistem 2-3'}
-                    </span>
-                    <span className="text-[10px] text-purple-300 font-semibold">1 Maç Yatsa Bile Kazandırır</span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2.5">
-                    <div className="p-2 rounded-xl bg-slate-950/80 border border-slate-800">
-                      {isCouponWon ? (
-                        <Star className="w-5 h-5 fill-amber-400 text-amber-400 animate-bounce" />
-                      ) : isCouponLost ? (
-                        <XCircle className="w-5 h-5 text-rose-400" />
-                      ) : (
-                        getCouponIcon(coupon.id)
-                      )}
-                    </div>
-                    <div>
-                      <h3 className="text-base sm:text-lg font-black text-white flex items-center space-x-1.5">
-                        <span>{coupon.shortTitle}</span>
-                        {isCouponWon && <span className="text-amber-300 text-sm">✨</span>}
-                      </h3>
-                      <div className="text-[11px] text-slate-400 font-medium">
-                        {coupon.items.length} Karşılaşma •{' '}
-                        {isCouponWon ? (
-                          <strong className="text-emerald-400 font-bold">%100 İsabet</strong>
-                        ) : isCouponLost ? (
-                          <strong className="text-rose-400 font-bold">{coupon.wonCount} Tutan / {coupon.lostCount} Yatan</strong>
-                        ) : (
-                          <span>{coupon.wonCount} Tamamlandı</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center space-x-2">
-                    {onAddCouponToBetslip && (
-                      <button
-                        onClick={() => onAddCouponToBetslip(coupon)}
-                        className="px-2.5 py-1 rounded-full text-[10px] font-black tracking-wider uppercase bg-amber-400 text-slate-950 hover:bg-amber-300 transition-all cursor-pointer shadow-md flex items-center space-x-1"
-                        title="Bu 3 maçı kuponuma ekle"
-                      >
-                        <Zap className="w-3 h-3 fill-slate-950" />
-                        <span>Kupona Ekle</span>
-                      </button>
-                    )}
-                    {isLocked ? (
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-black tracking-wider uppercase bg-amber-400 text-slate-950 flex items-center gap-1 shadow-md shadow-amber-500/20">
-                        <Lock className="w-3 h-3 text-slate-950 stroke-[3]" />
-                        <span>VIP ÖZEL</span>
-                      </span>
-                    ) : (
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-black tracking-wider uppercase ${
-                          isCouponWon
-                            ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-300'
-                            : isCouponLost
-                            ? 'bg-rose-500/20 border border-rose-500/50 text-rose-300'
-                            : `${coupon.badgeBg} ${coupon.badgeText}`
-                        }`}
-                      >
-                        {isCouponWon ? '🏆 KAZANDI' : isCouponLost ? 'YATTI' : coupon.badge}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <p className="text-xs text-slate-400 leading-snug">
-                  {coupon.description}
-                </p>
-
-                {/* Total Odds & Payout Highlight Banner */}
-                <div
-                  className={`p-3.5 rounded-2xl border flex items-center justify-between transition-all ${
-                    isCouponWon
-                      ? 'bg-emerald-950/70 border-emerald-400/50 shadow-inner'
-                      : isCouponLost
-                      ? 'bg-rose-950/30 border-rose-500/30'
-                      : 'bg-slate-950/90 border-slate-800'
-                  }`}
-                >
-                  <div>
-                    <div className="text-[10px] text-slate-400 uppercase font-semibold">Toplam Oran</div>
-                    <div
-                      className={`text-2xl font-black font-mono tracking-tight ${
-                        isCouponWon ? 'text-emerald-300' : isCouponLost ? 'text-slate-400 line-through' : coupon.accentColor
-                      }`}
-                    >
-                      {coupon.totalOdds.toFixed(2)}
-                    </div>
-                  </div>
-
-                  <div className="text-right">
-                    <div className="text-[10px] text-slate-400 uppercase font-semibold">
-                      {isCouponWon ? '🎉 KAZANILAN TUTAR' : `${stake} ₺ Bahis Kazancı`}
-                    </div>
-                    <div
-                      className={`text-base sm:text-xl font-black font-mono ${
-                        isCouponWon ? 'text-emerald-400 drop-shadow' : isCouponLost ? 'text-slate-500' : 'text-white'
-                      }`}
-                    >
-                      {potentialWin.toLocaleString('tr-TR')} ₺
-                    </div>
-                  </div>
-                </div>
-
-                {/* Confidence Bar */}
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span>Ortalama Güven Endeksi</span>
-                    <span className="font-bold text-white font-mono">%{coupon.avgConfidence}</span>
-                  </div>
-                  <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        isCouponWon
-                          ? 'bg-emerald-400'
-                          : isCouponLost
-                          ? 'bg-rose-500'
-                          : coupon.id === 'banko'
-                          ? 'bg-emerald-400'
-                          : coupon.id === 'ideal'
-                          ? 'bg-amber-400'
-                          : 'bg-purple-400'
-                      }`}
-                      style={{ width: `${coupon.avgConfidence}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Match Cards in Coupon */}
-                <div className="space-y-2.5 pt-2">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
-                    <span>Kupondaki Maçlar & Sonuçlar</span>
-                    {isLocked ? (
-                      <span className="text-[10px] text-amber-400 font-bold flex items-center gap-1">
-                        <Lock className="w-3 h-3" />
-                        <span>VIP Kilitli İçerik</span>
-                      </span>
-                    ) : (
-                      <span className="text-[10px] text-slate-500 font-normal">Tıkla & Simülasyonu Gör</span>
-                    )}
-                  </div>
-
-                  {(isLocked ? coupon.items.slice(0, 1) : coupon.items).map((item) => {
-                    const { isLive: isMatchLive, isGreen, isRed } = getMatchVisualFlags(
-                      item.pickStatus,
-                      item.liveTendency
-                    );
-
-                    // Dynamic match card styling
-                    let matchCardClasses = 'border-slate-800 bg-slate-950/60 hover:bg-slate-950 hover:border-slate-700';
-                    if (isGreen) {
-                      // TUTAN veya ŞU AN TUTAN CANLI MAÇ: Yeşil yanar
-                      matchCardClasses =
-                        'border-2 border-emerald-500/80 bg-emerald-950/40 shadow-sm shadow-emerald-500/20 ring-1 ring-emerald-500/30';
-                    } else if (isRed) {
-                      // TUTMAYAN veya ŞU AN TUTMAYAN CANLI MAÇ: Kırmızı yanar
-                      matchCardClasses =
-                        'border-2 border-rose-500/80 bg-rose-950/35 shadow-sm shadow-rose-500/20 ring-1 ring-rose-500/30';
-                    } else if (isMatchLive) {
-                      matchCardClasses =
-                        'border border-rose-500/50 bg-slate-950/90 shadow-sm';
-                    }
-
-                    return (
-                      <div
-                        key={item.id}
-                        onClick={() => onSelectMatch(item.match)}
-                        className={`group p-3 rounded-2xl transition-all cursor-pointer relative overflow-hidden ${matchCardClasses}`}
-                        title="Detaylı Analiz & Simülasyonu Gör"
-                      >
-                        {/* Top League & Match Status Header */}
-                        <div className="flex items-start justify-between gap-2 mb-2 pb-1.5 border-b border-slate-800/40">
-                          <div className="flex flex-col space-y-1 min-w-0">
-                            <div className="flex items-center space-x-1.5">
-                              <span className="font-mono font-bold text-amber-300 bg-amber-400/15 border border-amber-400/30 px-1.5 py-0.2 rounded text-[10px]">
-                                KOD: {item.iddaaCode}
-                              </span>
-                              <span className="text-slate-300 font-semibold text-[11px] truncate">{item.league}</span>
+                          <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                            <div className="p-2.5 rounded-xl bg-amber-400 text-slate-950 shadow-md shadow-amber-400/20 shrink-0">
+                              {isKasa ? <Shield className="w-5 h-5 fill-slate-950" /> : <Crown className="w-5 h-5 fill-slate-950" />}
                             </div>
-                            <div className="flex items-center space-x-1 text-slate-400 text-[10px]">
-                              <Clock className="w-3 h-3 text-slate-500 shrink-0" />
-                              <span>{item.matchTimeText}</span>
+
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-black text-sm sm:text-base text-white group-hover:text-amber-300 transition-colors">
+                                  {edCoupon.title}
+                                </span>
+                                {allWon ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-[10px]">
+                                    🏆 TUTTU
+                                  </span>
+                                ) : hasLost ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-400/50 text-rose-300 font-black text-[10px]">
+                                    YATTI
+                                  </span>
+                                ) : hasLive ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-400/50 text-rose-300 font-black text-[10px] animate-pulse">
+                                    🔴 CANLI
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 font-black text-[10px]">
+                                    {edCoupon.matches.length} Maç • %{edCoupon.confidence} Güven
+                                  </span>
+                                )}
+                                {isEdLocked && (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-300 font-black text-[10px] inline-flex items-center gap-1">
+                                    <Lock className="w-2.5 h-2.5" />
+                                    <span>VIP</span>
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="text-xs text-slate-400 truncate">
+                                {visibleMatches.map((m) => `${m.homeTeam} - ${m.awayTeam}`).join(' • ')}
+                                {isEdLocked && edCoupon.matches.length > 1 ? ` (+${edCoupon.matches.length - 1} VIP Maç)` : ''}
+                                {!isEdLocked && wonCount > 0 ? ` • ${wonCount}/${edCoupon.matches.length} Tamamlandı` : ''}
+                              </div>
                             </div>
                           </div>
 
-                          {/* Dynamic Match Status Badge (TUTTU / YATTI / TUTUYOR / ŞUAN TUTMUYOR ÜSTTE, Skor KESİNLİKLE ALTINDA) */}
-                          <CouponMatchStatusBadge
-                            matchStatus={item.matchStatus}
-                            pickStatus={item.pickStatus}
-                            liveTendency={item.liveTendency}
-                            homeScore={item.currentScore.home}
-                            awayScore={item.currentScore.away}
-                            liveMinute={item.liveMinute}
-                          />
-                        </div>
+                          <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/70">
+                            <div className="text-left sm:text-right">
+                              <div className="text-[10px] text-slate-400 font-semibold uppercase">Toplam Oran</div>
+                              <div className="text-lg sm:text-xl font-black font-mono text-amber-300">
+                                {edCoupon.totalOdds.toFixed(2)}
+                              </div>
+                            </div>
 
-                        {/* Teams */}
-                        <div className="text-xs sm:text-sm font-black text-white mb-2 flex items-center justify-between group-hover:text-emerald-300 transition-colors">
-                          <span className={`truncate ${isGreen ? 'text-emerald-200' : isRed ? 'text-rose-200' : ''}`}>
-                            {item.homeTeamName}
-                          </span>
-                          <span className="text-slate-500 text-[10px] font-normal px-1.5">vs</span>
-                          <span className={`truncate ${isGreen ? 'text-emerald-200' : isRed ? 'text-rose-200' : ''}`}>
-                            {item.awayTeamName}
-                          </span>
-                        </div>
+                            <div className="text-right">
+                              <div className="text-[10px] text-slate-400 font-semibold">{stake} ₺ ➔ Getiri</div>
+                              <div className="text-sm sm:text-base font-black font-mono text-emerald-300">
+                                {edPotentialWin.toLocaleString('tr-TR')} ₺
+                              </div>
+                            </div>
 
-                        {/* Prediction & Odds Pill */}
-                        <div
-                          className={`flex items-center justify-between p-2 rounded-xl border mb-1.5 ${
-                            isGreen
-                              ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
-                              : isRed
-                              ? 'bg-rose-950/40 border-rose-500/40 text-rose-300'
-                              : 'bg-slate-900 border-slate-800'
+                            <span className="px-3 py-1.5 rounded-xl bg-amber-400/15 group-hover:bg-amber-400 text-amber-300 group-hover:text-slate-950 border border-amber-400/40 font-black text-xs transition-all inline-flex items-center gap-1 shrink-0">
+                              <span>Aç</span>
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* 2) Yapay Zeka Kuponları Listesi (Banko, İdeal, Sürpriz) */}
+              {visibleAiCoupons.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between px-1">
+                    <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-300">
+                      <Sparkles className="w-4 h-4 text-emerald-400" />
+                      <span>Yapay Zeka Kuponları (Banko • İdeal • Sürpriz)</span>
+                    </div>
+                    <span className="text-[11px] text-slate-400">Tıklayıp ayrı pencerede açın</span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {visibleAiCoupons.map((coupon) => {
+                      const potentialWin = Math.round(stake * coupon.totalOdds);
+                      const isCouponWon = coupon.status === 'won';
+                      const isCouponLost = coupon.status === 'lost';
+                      const hasLive = coupon.liveCount > 0;
+                      const isVipRequired = coupon.id === 'banko' || coupon.id === 'surpriz';
+                      const isLocked = isVipRequired && !user?.isVip;
+                      const previewItems = isLocked ? coupon.items.slice(0, 1) : coupon.items;
+
+                      return (
+                        <button
+                          key={coupon.id}
+                          type="button"
+                          onClick={() => setOpenedCouponRef({ kind: 'ai', id: coupon.id })}
+                          className={`w-full text-left rounded-2xl p-4 sm:p-5 transition-all cursor-pointer group border flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-lg hover:scale-[1.005] active:scale-[0.995] ${
+                            isCouponWon
+                              ? 'bg-emerald-950/55 border-emerald-400/80 hover:border-emerald-300'
+                              : isCouponLost
+                              ? 'bg-rose-950/30 border-rose-500/50 hover:border-rose-400'
+                              : `bg-slate-900/90 ${coupon.borderColor}`
                           }`}
                         >
-                          <div className="flex items-center space-x-2">
-                            <span
-                              className={`text-xs font-black ${
-                                isGreen ? 'text-emerald-300' : isRed ? 'text-rose-300' : 'text-emerald-400'
-                              }`}
-                            >
-                              {item.pickLabel}
-                            </span>
+                          <div className="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+                            <div className="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 shrink-0">
+                              {isCouponWon ? (
+                                <Star className="w-5 h-5 fill-amber-400 text-amber-400" />
+                              ) : isCouponLost ? (
+                                <XCircle className="w-5 h-5 text-rose-400" />
+                              ) : (
+                                getCouponIcon(coupon.id)
+                              )}
+                            </div>
+
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-black text-sm sm:text-base text-white group-hover:text-emerald-300 transition-colors">
+                                  {coupon.shortTitle}
+                                </span>
+                                {isCouponWon ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-[10px]">
+                                    🏆 KAZANDI
+                                  </span>
+                                ) : isCouponLost ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-400/50 text-rose-300 font-black text-[10px]">
+                                    YATTI ({coupon.lostCount})
+                                  </span>
+                                ) : hasLive ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-400/50 text-rose-300 font-black text-[10px] animate-pulse">
+                                    🔴 {coupon.liveCount} CANLI
+                                  </span>
+                                ) : (
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${coupon.badgeBg} ${coupon.badgeText}`}>
+                                    {coupon.badge}
+                                  </span>
+                                )}
+                                {isLocked && (
+                                  <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px] inline-flex items-center gap-1">
+                                    <Lock className="w-2.5 h-2.5 stroke-[3]" />
+                                    <span>VIP</span>
+                                  </span>
+                                )}
+                                <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 font-bold text-[10px]">
+                                  {coupon.items.length} Maç • %{coupon.avgConfidence} Güven
+                                </span>
+                              </div>
+
+                              <div className="text-xs text-slate-400 truncate">
+                                {previewItems.map((it) => `${it.homeTeamName} - ${it.awayTeamName}`).join(' • ')}
+                                {isLocked && coupon.items.length > 1 ? ` (+${coupon.items.length - 1} VIP Maç)` : ''}
+                              </div>
+                            </div>
                           </div>
 
-                          <div className="flex items-center space-x-2">
-                            <span className="text-[10px] text-slate-400 font-semibold">
-                              %{item.confidence} Güven
-                            </span>
-                            <span
-                              className={`text-xs font-black font-mono px-2 py-0.5 rounded-md ${
-                                isGreen
-                                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                                  : isRed
-                                  ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                                  : 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
-                              }`}
-                            >
-                              {item.odd.toFixed(2)}
+                          <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/70">
+                            <div className="text-left sm:text-right">
+                              <div className="text-[10px] text-slate-400 font-semibold uppercase">Toplam Oran</div>
+                              <div className={`text-lg sm:text-xl font-black font-mono ${isCouponLost ? 'text-slate-400 line-through' : coupon.accentColor}`}>
+                                {coupon.totalOdds.toFixed(2)}
+                              </div>
+                            </div>
+
+                            <div className="text-right">
+                              <div className="text-[10px] text-slate-400 font-semibold">
+                                {isCouponWon ? 'Kazanılan' : `${stake} ₺ ➔ Getiri`}
+                              </div>
+                              <div className="text-sm sm:text-base font-black font-mono text-white">
+                                {potentialWin.toLocaleString('tr-TR')} ₺
+                              </div>
+                            </div>
+
+                            <span className="px-3 py-1.5 rounded-xl bg-emerald-500/15 group-hover:bg-emerald-500 text-emerald-300 group-hover:text-slate-950 border border-emerald-500/40 font-black text-xs transition-all inline-flex items-center gap-1 shrink-0">
+                              <span>Aç</span>
+                              <ChevronRight className="w-3.5 h-3.5" />
                             </span>
                           </div>
-                        </div>
-
-                        {/* AI Reasoning Note */}
-                        <div className="text-[10px] text-slate-400 leading-tight italic">
-                          "{item.reasoning}"
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* VIP Locked Paywall Card for Free Users */}
-                  {isLocked && (
-                    <div className="p-4 rounded-2xl bg-gradient-to-b from-amber-500/10 via-slate-950 to-slate-950 border border-amber-400/30 text-center space-y-2 mt-2 shadow-lg">
-                      <div className="flex items-center justify-center gap-1.5 text-amber-300 font-black text-xs uppercase tracking-wider">
-                        <Lock className="w-4 h-4 text-amber-400" />
-                        <span>Kalan {coupon.items.length - 1} Karşılaşma VIP Üyelere Özeldir</span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 max-w-xs mx-auto leading-relaxed">
-                        Yapay zekanın bu kupondaki diğer {coupon.items.length - 1} maçını, yüksek oranlarını ve simülasyon analizlerini görmek için VIP Kulübü'ne katılın.
-                      </p>
-                      {onOpenVIP && (
-                        <button
-                          onClick={onOpenVIP}
-                          className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs transition-all shadow-md shadow-amber-500/20 active:scale-95 cursor-pointer inline-flex items-center gap-1.5"
-                        >
-                          <Unlock className="w-3.5 h-3.5 text-slate-950" />
-                          <span>Hemen Aç &amp; VIP Ol (7 Gün Hediye)</span>
                         </button>
-                      )}
-                    </div>
-                  )}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
+            </div>
 
-              {/* Bottom Actions: Transfer to Betslip & Copy Coupon */}
-              <div className="pt-4 mt-4 border-t border-slate-800/80 relative z-10 space-y-2.5">
-                {isLocked ? (
-                  onOpenVIP && (
-                    <button
-                      onClick={onOpenVIP}
-                      className="w-full flex items-center justify-center space-x-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer shadow-xl bg-gradient-to-r from-amber-400 via-amber-300 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 active:scale-95"
-                    >
-                      <Crown className="w-4 h-4 text-slate-950 fill-current" />
-                      <span>👑 VIP KULÜBÜNE KATIL &amp; BU KUPONU AÇ</span>
-                    </button>
-                  )
-                ) : (
-                  onAddCouponToBetslip && (
-                    <button
-                      onClick={() => onAddCouponToBetslip(coupon)}
-                      className="w-full flex items-center justify-center space-x-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer shadow-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:from-emerald-400 hover:to-teal-300 text-slate-950 active:scale-95 border-2 border-emerald-300/80 ring-2 ring-emerald-500/30"
-                    >
-                      <Zap className="w-4 h-4 fill-slate-950 text-slate-950 stroke-[2.5]" />
-                      <span>⚡ BU KUPONU KUPONUMA AKTAR ({coupon.items.length} MAÇ)</span>
-                    </button>
-                  )
-                )}
+            {/* AYRI PENCERE / KUPON DETAY MODALI */}
+            {openedEditorCoupon && (() => {
+              const edCoupon = openedEditorCoupon;
+              const isEdLocked = edCoupon.isVipOnly && !user?.isVip;
+              const visibleMatches = isEdLocked ? edCoupon.matches.slice(0, 1) : edCoupon.matches;
+              const edPotentialWin = Math.round(stake * edCoupon.totalOdds);
+              const evaluatedMatches = visibleMatches.map((m) => ({
+                match: m,
+                evaluation: getEditorMatchEvaluation(m, allMatches, currentTime)
+              }));
+              const hasLost = evaluatedMatches.some((x) => x.evaluation.pickStatus === 'lost');
+              const hasLive = evaluatedMatches.some((x) => x.evaluation.pickStatus === 'live');
+              const allWon =
+                !isEdLocked &&
+                evaluatedMatches.length > 0 &&
+                evaluatedMatches.every((x) => x.evaluation.pickStatus === 'won');
+              const isCopied = copiedCouponId === edCoupon.id;
 
-                <button
-                  onClick={() => handleCopyCoupon(coupon)}
-                  className={`w-full flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-md ${
-                    isCopied
-                      ? 'bg-emerald-500 text-slate-950 font-black'
-                      : isCouponWon
-                      ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold shadow-emerald-500/25'
-                      : 'bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 hover:border-slate-600'
-                  }`}
+              return (
+                <div
+                  className="fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fadeIn"
+                  onClick={() => setOpenedCouponRef(null)}
                 >
-                  {isCopied ? (
-                    <>
-                      <Check className="w-4 h-4 text-slate-950" />
-                      <span>Kupon Panoya Kopyalandı!</span>
-                    </>
-                  ) : isCouponWon ? (
-                    <>
-                      <Star className="w-4 h-4 fill-slate-950 text-slate-950" />
-                      <span>Tutan Kuponu Paylaş / Kopyala</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-4 h-4 text-slate-400" />
-                      <span>Kuponu Kopyala (WhatsApp / Metin)</span>
-                    </>
-                  )}
-                </button>
-
-                {onShareCoupon && (
-                  <button
-                    onClick={() => onShareCoupon(coupon)}
-                    className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-md bg-slate-800 hover:bg-slate-750 text-amber-300 border border-amber-400/30"
+                  <div
+                    className="relative w-full sm:max-w-3xl max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-slate-900 border-2 border-amber-400/60 shadow-2xl overflow-hidden"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <Share2 className="w-4 h-4 text-amber-400" />
-                    <span>📸 Kupon Kartını Paylaş / İndir</span>
-                  </button>
-                )}
-              </div>
+                    {/* Modal Header with Close (Kapat) */}
+                    <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-amber-500/20 via-slate-900 to-slate-950 border-b border-amber-400/30 flex items-center justify-between gap-3 shrink-0">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="p-2.5 rounded-xl bg-amber-400 text-slate-950 shrink-0 shadow-md">
+                          {edCoupon.id.includes('kasa') ? <Shield className="w-5 h-5 fill-slate-950" /> : <Crown className="w-5 h-5 fill-slate-950" />}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-base sm:text-lg font-black text-white truncate">{edCoupon.title}</h3>
+                            {allWon ? (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">🏆 TUTTU</span>
+                            ) : hasLost ? (
+                              <span className="px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-300 border border-rose-400/40 text-[10px] font-black">YATTI</span>
+                            ) : hasLive ? (
+                              <span className="px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-300 border border-rose-400/40 text-[10px] font-black animate-pulse">CANLI</span>
+                            ) : null}
+                          </div>
+                          <p className="text-xs text-amber-200/80 truncate">{edCoupon.subtitle}</p>
+                        </div>
+                      </div>
 
-            </div>
-          );
-        })}
-      </div>
+                      <button
+                        type="button"
+                        onClick={() => setOpenedCouponRef(null)}
+                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-200 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 font-black text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-all"
+                      >
+                        <X className="w-4 h-4" />
+                        <span>Kapat</span>
+                      </button>
+                    </div>
+
+                    {/* Scrollable Body */}
+                    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
+                      {/* Odds, Confidence & Stake Bar */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800">
+                        <div>
+                          <div className="text-[10px] text-slate-400 uppercase font-semibold">Toplam Oran</div>
+                          <div className="text-2xl font-black font-mono text-amber-400">{edCoupon.totalOdds.toFixed(2)}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-400 uppercase font-semibold">Yönetici Güven Skoru</div>
+                          <div className="text-xl font-black text-emerald-400 font-mono">%{edCoupon.confidence}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-400 uppercase font-semibold">{stake} ₺ Tahmini Getiri</div>
+                          <div className="text-xl font-black font-mono text-white">{edPotentialWin.toLocaleString('tr-TR')} ₺</div>
+                        </div>
+                      </div>
+
+                      {/* Matches Grid */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {evaluatedMatches.map(({ match: m, evaluation: matchEval }, mIdx) => {
+                          const { isLive: isMatchLive, isGreen, isRed } = getMatchVisualFlags(
+                            matchEval.pickStatus,
+                            matchEval.liveTendency
+                          );
+                          return (
+                            <div
+                              key={m.id || mIdx}
+                              onClick={() => {
+                                if (matchEval.matchedMatch) {
+                                  setOpenedCouponRef(null);
+                                  onSelectMatch(matchEval.matchedMatch);
+                                }
+                              }}
+                              className={`p-3.5 rounded-2xl transition-all space-y-2 relative overflow-hidden ${
+                                isGreen
+                                  ? 'border-2 border-emerald-500/80 bg-emerald-950/40'
+                                  : isRed
+                                  ? 'border-2 border-rose-500/80 bg-rose-950/35'
+                                  : isMatchLive
+                                  ? 'border border-rose-500/50 bg-slate-950/90'
+                                  : 'bg-slate-950/80 border border-amber-500/30 hover:border-amber-400/60'
+                              } ${matchEval.matchedMatch ? 'cursor-pointer hover:scale-[1.01]' : ''}`}
+                            >
+                              <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-slate-800/40">
+                                <div className="flex flex-col space-y-0.5 min-w-0">
+                                  <span className="font-bold text-amber-300 text-[11px] truncate">{m.league}</span>
+                                  <div className="flex items-center space-x-1 text-slate-400 text-[10px]">
+                                    <Clock className="w-3 h-3 text-slate-500 shrink-0" />
+                                    <span>{m.matchTime} • {m.matchDate}</span>
+                                  </div>
+                                </div>
+                                <CouponMatchStatusBadge
+                                  matchStatus={matchEval.matchStatus}
+                                  pickStatus={matchEval.pickStatus}
+                                  liveTendency={matchEval.liveTendency}
+                                  homeScore={matchEval.homeScore}
+                                  awayScore={matchEval.awayScore}
+                                  liveMinute={matchEval.liveMinute}
+                                />
+                              </div>
+
+                              <div className={`font-bold text-xs sm:text-sm truncate ${isGreen ? 'text-emerald-200' : isRed ? 'text-rose-200' : 'text-white'}`}>
+                                {m.homeTeam} vs {m.awayTeam}
+                              </div>
+
+                              <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
+                                <span className={`px-2 py-0.5 rounded-lg border font-black text-xs ${
+                                  isGreen ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300' : isRed ? 'bg-rose-950/40 border-rose-500/40 text-rose-300' : 'bg-amber-400/20 border-amber-400/40 text-amber-300'
+                                }`}>
+                                  {m.prediction}
+                                </span>
+                                <span className={`font-mono font-black text-xs ${isRed ? 'text-rose-300' : 'text-emerald-400'}`}>
+                                  {Number(m.odds).toFixed(2)}
+                                </span>
+                              </div>
+
+                              {m.reason && (
+                                <p className="text-[10px] text-slate-400 italic pt-0.5">💡 {m.reason}</p>
+                              )}
+                            </div>
+                          );
+                        })}
+
+                        {isEdLocked && edCoupon.matches.length > 1 && (
+                          <div className="p-4 rounded-2xl bg-slate-950/90 border border-amber-500/40 flex flex-col items-center justify-center text-center space-y-2 md:col-span-2">
+                            <Lock className="w-5 h-5 text-amber-400" />
+                            <div className="font-black text-white text-xs sm:text-sm">
+                              Kalan {edCoupon.matches.length - 1} Özel Maç VIP Üyelere Özeldir
+                            </div>
+                            {onOpenVIP && (
+                              <button
+                                onClick={() => { setOpenedCouponRef(null); onOpenVIP(); }}
+                                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-black text-xs cursor-pointer flex items-center gap-1.5"
+                              >
+                                <Crown className="w-4 h-4 fill-slate-950" />
+                                <span>👑 VIP Kulübüne Katıl &amp; Kuponu Aç</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Modal Bottom Action Bar */}
+                    <div className="p-4 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!isEdLocked && onAddCouponToBetslip && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const slipPayload: any = {
+                                id: edCoupon.id,
+                                shortTitle: edCoupon.title,
+                                title: edCoupon.title,
+                                totalOdds: edCoupon.totalOdds,
+                                items: evaluatedMatches.map(({ match: m, evaluation: ev }) => ({
+                                  matchId: ev.matchedMatch?.id || m.id || `${m.homeTeam}-${m.awayTeam}`,
+                                  match: ev.matchedMatch,
+                                  homeTeamName: m.homeTeam,
+                                  awayTeamName: m.awayTeam,
+                                  league: m.league,
+                                  matchTime: m.matchTime,
+                                  matchIsoDate: m.matchIsoDate,
+                                  pickType: m.prediction,
+                                  pickLabel: m.prediction,
+                                  odd: Number(m.odds),
+                                  confidence: Number(m.confidence ?? edCoupon.confidence) || 88
+                                }))
+                              };
+                              onAddCouponToBetslip(slipPayload);
+                              setOpenedCouponRef(null);
+                            }}
+                            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-xs transition-all cursor-pointer flex items-center gap-1.5 shadow-lg shadow-emerald-500/20"
+                          >
+                            <Zap className="w-4 h-4 fill-slate-950" />
+                            <span>⚡ Kuponuma Ekle ({edCoupon.matches.length} Maç)</span>
+                          </button>
+                        )}
+
+                        {!isEdLocked && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyEditorCoupon(edCoupon, evaluatedMatches)}
+                            className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-bold text-xs cursor-pointer flex items-center gap-1.5"
+                          >
+                            {isCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-slate-400" />}
+                            <span>{isCopied ? 'Kopyalandı!' : 'Kopyala'}</span>
+                          </button>
+                        )}
+
+                        {!isEdLocked && onShareCoupon && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const convertedCoupon: any = {
+                                id: edCoupon.id,
+                                title: edCoupon.title,
+                                subtitle: edCoupon.subtitle,
+                                totalOdds: edCoupon.totalOdds,
+                                status: allWon ? 'won' : hasLost ? 'lost' : 'pending',
+                                confidence: edCoupon.confidence,
+                                items: edCoupon.matches.map((m) => ({
+                                  matchId: m.id || `${m.homeTeam}-${m.awayTeam}`,
+                                  homeTeamName: m.homeTeam,
+                                  awayTeamName: m.awayTeam,
+                                  league: m.league,
+                                  pickLabel: m.prediction,
+                                  odd: Number(m.odds),
+                                  probability: edCoupon.confidence,
+                                  pickStatus: 'pending'
+                                }))
+                              };
+                              setOpenedCouponRef(null);
+                              onShareCoupon(convertedCoupon);
+                            }}
+                            className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/40 font-bold text-xs cursor-pointer flex items-center gap-1.5"
+                          >
+                            <Share2 className="w-4 h-4 text-amber-400" />
+                            <span>📸 Paylaş</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setOpenedCouponRef(null)}
+                        className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-black text-xs cursor-pointer flex items-center gap-1.5"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Kapat (Listeye Dön)</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {openedAiCoupon && (() => {
+              const coupon = openedAiCoupon;
+              const potentialWin = Math.round(stake * coupon.totalOdds);
+              const isCopied = copiedCouponId === coupon.id;
+              const isCouponWon = coupon.status === 'won';
+              const isCouponLost = coupon.status === 'lost';
+              const isVipRequired = coupon.id === 'banko' || coupon.id === 'surpriz';
+              const isLocked = isVipRequired && !user?.isVip;
+
+              return (
+                <div
+                  className="fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fadeIn"
+                  onClick={() => setOpenedCouponRef(null)}
+                >
+                  <div
+                    className={`relative w-full sm:max-w-3xl max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-slate-900 shadow-2xl overflow-hidden border-2 ${
+                      isCouponWon ? 'border-emerald-400' : isCouponLost ? 'border-rose-500/70' : coupon.borderColor
+                    }`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* Modal Header */}
+                    <div className="px-4 sm:px-6 py-4 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between gap-3 shrink-0">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 shrink-0">
+                          {isCouponWon ? <Star className="w-5 h-5 fill-amber-400 text-amber-400" /> : isCouponLost ? <XCircle className="w-5 h-5 text-rose-400" /> : getCouponIcon(coupon.id)}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="text-base sm:text-lg font-black text-white truncate">{coupon.title}</h3>
+                            {isCouponWon ? (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black">🏆 KAZANDI</span>
+                            ) : isCouponLost ? (
+                              <span className="px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-300 border border-rose-400/40 text-[10px] font-black">YATTI ({coupon.lostCount})</span>
+                            ) : (
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${coupon.badgeBg} ${coupon.badgeText}`}>{coupon.badge}</span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-400 truncate">{coupon.description}</p>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setOpenedCouponRef(null)}
+                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-200 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 font-black text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-all"
+                      >
+                        <X className="w-4 h-4" />
+                        <span>Kapat</span>
+                      </button>
+                    </div>
+
+                    {/* Scrollable Body */}
+                    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
+                      {coupon.id === 'surpriz' && coupon.items.length >= 3 && (
+                        <div className="px-3 py-1.5 rounded-xl bg-purple-500/15 border border-purple-400/40 text-purple-200 text-xs font-black flex items-center justify-between flex-wrap gap-2">
+                          <span>{coupon.items.length >= 4 ? '🛡️ Sürpriz Kombine Tavsiyesi: Sistem 3-4' : '🛡️ Sürpriz Kombine Tavsiyesi: Sistem 2-3'}</span>
+                          <span className="text-[11px] text-purple-300 font-semibold">1 Maç Yatsa Bile Kazandırır</span>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800">
+                        <div>
+                          <div className="text-[10px] text-slate-400 uppercase font-semibold">Toplam Oran</div>
+                          <div className={`text-2xl font-black font-mono ${isCouponLost ? 'text-slate-400 line-through' : coupon.accentColor}`}>
+                            {coupon.totalOdds.toFixed(2)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-400 uppercase font-semibold">Ortalama Güven</div>
+                          <div className="text-xl font-black text-white font-mono">%{coupon.avgConfidence}</div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-400 uppercase font-semibold">
+                            {isCouponWon ? '🎉 KAZANILAN TUTAR' : `${stake} ₺ Tahmini Getiri`}
+                          </div>
+                          <div className={`text-xl font-black font-mono ${isCouponWon ? 'text-emerald-400' : 'text-white'}`}>
+                            {potentialWin.toLocaleString('tr-TR')} ₺
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {(isLocked ? coupon.items.slice(0, 1) : coupon.items).map((item) => {
+                          const { isLive: isMatchLive, isGreen, isRed } = getMatchVisualFlags(
+                            item.pickStatus,
+                            item.liveTendency
+                          );
+                          let matchCardClasses = 'border-slate-800 bg-slate-950/70 hover:border-slate-700';
+                          if (isGreen) matchCardClasses = 'border-2 border-emerald-500/80 bg-emerald-950/40';
+                          else if (isRed) matchCardClasses = 'border-2 border-rose-500/80 bg-rose-950/35';
+                          else if (isMatchLive) matchCardClasses = 'border border-rose-500/50 bg-slate-950/90';
+
+                          return (
+                            <div
+                              key={item.id}
+                              onClick={() => {
+                                setOpenedCouponRef(null);
+                                onSelectMatch(item.match);
+                              }}
+                              className={`p-3.5 rounded-2xl transition-all cursor-pointer ${matchCardClasses}`}
+                              title="Detaylı Analiz & Simülasyonu Gör"
+                            >
+                              <div className="flex items-start justify-between gap-2 mb-2 pb-1.5 border-b border-slate-800/40">
+                                <div className="flex flex-col space-y-1 min-w-0">
+                                  <div className="flex items-center space-x-1.5">
+                                    <span className="font-mono font-bold text-amber-300 bg-amber-400/15 border border-amber-400/30 px-1.5 py-0.2 rounded text-[10px]">
+                                      KOD: {item.iddaaCode}
+                                    </span>
+                                    <span className="text-slate-300 font-semibold text-[11px] truncate">{item.league}</span>
+                                  </div>
+                                  <div className="flex items-center space-x-1 text-slate-400 text-[10px]">
+                                    <Clock className="w-3 h-3 text-slate-500 shrink-0" />
+                                    <span>{item.matchTimeText}</span>
+                                  </div>
+                                </div>
+                                <CouponMatchStatusBadge
+                                  matchStatus={item.matchStatus}
+                                  pickStatus={item.pickStatus}
+                                  liveTendency={item.liveTendency}
+                                  homeScore={item.currentScore.home}
+                                  awayScore={item.currentScore.away}
+                                  liveMinute={item.liveMinute}
+                                />
+                              </div>
+
+                              <div className="text-xs sm:text-sm font-black text-white mb-2 flex items-center justify-between">
+                                <span className={`truncate ${isGreen ? 'text-emerald-200' : isRed ? 'text-rose-200' : ''}`}>{item.homeTeamName}</span>
+                                <span className="text-slate-500 text-[10px] font-normal px-1.5">vs</span>
+                                <span className={`truncate ${isGreen ? 'text-emerald-200' : isRed ? 'text-rose-200' : ''}`}>{item.awayTeamName}</span>
+                              </div>
+
+                              <div className={`flex items-center justify-between p-2 rounded-xl border mb-1.5 ${
+                                isGreen ? 'bg-emerald-950/50 border-emerald-500/40' : isRed ? 'bg-rose-950/40 border-rose-500/40' : 'bg-slate-900 border-slate-800'
+                              }`}>
+                                <span className={`text-xs font-black ${isGreen ? 'text-emerald-300' : isRed ? 'text-rose-300' : 'text-emerald-400'}`}>
+                                  {item.pickLabel}
+                                </span>
+                                <div className="flex items-center space-x-2">
+                                  <span className="text-[10px] text-slate-400 font-semibold">%{item.confidence} Güven</span>
+                                  <span className="text-xs font-black font-mono px-2 py-0.5 rounded-md bg-amber-400/15 text-amber-300 border border-amber-400/30">
+                                    {item.odd.toFixed(2)}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="text-[10px] text-slate-400 italic">"{item.reasoning}"</div>
+                            </div>
+                          );
+                        })}
+
+                        {isLocked && (
+                          <div className="p-4 rounded-2xl bg-gradient-to-b from-amber-500/10 via-slate-950 to-slate-950 border border-amber-400/30 text-center space-y-2 mt-2">
+                            <div className="flex items-center justify-center gap-1.5 text-amber-300 font-black text-xs uppercase tracking-wider">
+                              <Lock className="w-4 h-4 text-amber-400" />
+                              <span>Kalan {coupon.items.length - 1} Karşılaşma VIP Üyelere Özeldir</span>
+                            </div>
+                            {onOpenVIP && (
+                              <button
+                                onClick={() => { setOpenedCouponRef(null); onOpenVIP(); }}
+                                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-black text-xs cursor-pointer inline-flex items-center gap-1.5"
+                              >
+                                <Unlock className="w-3.5 h-3.5" />
+                                <span>Hemen Aç &amp; VIP Ol (7 Gün Hediye)</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Modal Bottom Action Bar */}
+                    <div className="p-4 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isLocked ? (
+                          onOpenVIP && (
+                            <button
+                              type="button"
+                              onClick={() => { setOpenedCouponRef(null); onOpenVIP(); }}
+                              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 font-black text-xs cursor-pointer flex items-center gap-1.5"
+                            >
+                              <Crown className="w-4 h-4 fill-slate-950" />
+                              <span>👑 VIP KULÜBÜNE KATIL &amp; AÇ</span>
+                            </button>
+                          )
+                        ) : (
+                          onAddCouponToBetslip && (
+                            <button
+                              type="button"
+                              onClick={() => { onAddCouponToBetslip(coupon); setOpenedCouponRef(null); }}
+                              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-xs cursor-pointer flex items-center gap-1.5 shadow-lg shadow-emerald-500/20"
+                            >
+                              <Zap className="w-4 h-4 fill-slate-950" />
+                              <span>⚡ Kuponuma Ekle ({coupon.items.length} Maç)</span>
+                            </button>
+                          )
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleCopyCoupon(coupon)}
+                          className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-bold text-xs cursor-pointer flex items-center gap-1.5"
+                        >
+                          {isCopied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-slate-400" />}
+                          <span>{isCopied ? 'Kopyalandı!' : 'Kopyala'}</span>
+                        </button>
+
+                        {onShareCoupon && (
+                          <button
+                            type="button"
+                            onClick={() => { setOpenedCouponRef(null); onShareCoupon(coupon); }}
+                            className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/40 font-bold text-xs cursor-pointer flex items-center gap-1.5"
+                          >
+                            <Share2 className="w-4 h-4 text-amber-400" />
+                            <span>📸 Paylaş</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setOpenedCouponRef(null)}
+                        className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-black text-xs cursor-pointer flex items-center gap-1.5"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Kapat (Listeye Dön)</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </>
+        );
+      })()}
 
       {/* 🚀 VIP TELEGRAM & WHATSAPP ANLIK BİLDİRİM KANALI */}
       <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-blue-900/40 via-emerald-950/40 to-slate-900/90 border border-emerald-500/30 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">

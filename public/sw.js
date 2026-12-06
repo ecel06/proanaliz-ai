@@ -1,6 +1,6 @@
 // public/sw.js
-// ProAnaliz AI - Modern PWA Service Worker (v2.5 - Zero Stale PC Cache)
-const CACHE_NAME = 'proanaliz-ai-v2.5';
+// ProAnaliz AI - Modern PWA Service Worker (v2.6 - Zero Stale Cache)
+const CACHE_NAME = 'proanaliz-ai-v2.6';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

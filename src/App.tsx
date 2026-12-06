@@ -392,12 +392,12 @@ export const App: React.FC = () => {
   }, [isWelcomeOpen]);
   const [welcomeDefaultMenuOpen, setWelcomeDefaultMenuOpen] = useState(false);
 
-  // Team & Custom Theme State (Active only inside Football; At Yarışı & Borsa stay clean eye-resting dark slate)
+  // Team & Custom Theme State (Active on Home & Football; At Yarışı & Borsa stay clean eye-resting dark slate)
   const [activeTheme, setActiveTheme] = useState<TeamTheme>(() => getStoredTheme());
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
 
   useEffect(() => {
-    if (activeSection === 'football' && !isWelcomeOpen) {
+    if ((activeSection === 'football' || activeSection === 'home') && !isWelcomeOpen) {
       applyThemeToDOM(activeTheme);
     } else {
       removeThemeFromDOM();
@@ -423,12 +423,15 @@ export const App: React.FC = () => {
     const canonical = resolveCanonicalTheme(theme);
     setActiveTheme(canonical);
     saveStoredTheme(canonical, false);
-    if (activeSection === 'football' && !isWelcomeOpen) {
+    if ((activeSection === 'football' || activeSection === 'home') && !isWelcomeOpen) {
       applyThemeToDOM(canonical);
     }
     if (currentUser?.id) {
-      lastSyncedAppAtRef.current = Date.now();
-      saveUserFullAppSyncApi({ activeTheme: canonical });
+      saveUserFullAppSyncApi({ activeTheme: canonical }).then((saved) => {
+        if (saved?.updatedAt && saved.updatedAt > lastSyncedAppAtRef.current) {
+          lastSyncedAppAtRef.current = saved.updatedAt;
+        }
+      });
     }
   };
 
@@ -546,7 +549,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.243';
+  const CLIENT_BUILD_VERSION = '2026.11.20.244';
 
   // Clean up one-time cache-buster query param (?_t=...) after update reload & capture referral (?ref=...)
   useEffect(() => {
@@ -931,7 +934,13 @@ export const App: React.FC = () => {
             const localLedger = localLedgerRaw ? JSON.parse(localLedgerRaw) : [];
             if (Array.isArray(localLedger) && localLedger.length > 0) { pushPayload.breakoutLedger = localLedger; needsPush = true; }
             const localThemeRaw = localStorage.getItem('proanaliz_active_team_theme');
-            if (localThemeRaw) { pushPayload.activeTheme = JSON.parse(localThemeRaw); needsPush = true; }
+            if (localThemeRaw) {
+              const parsedTheme = JSON.parse(localThemeRaw);
+              if (parsedTheme?.id && parsedTheme.id !== 'proanaliz') {
+                pushPayload.activeTheme = parsedTheme;
+                needsPush = true;
+              }
+            }
           } catch {}
           lastSyncedBetslipJsonRef.current = JSON.stringify(betslipItems);
           lastSyncedFavJsonRef.current = JSON.stringify(favorites);
