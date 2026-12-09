@@ -2823,7 +2823,7 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
 
   const changePct = ((bar.close - prev.close) / prev.close) * 100;
   // Split / unadjusted corporate action guard
-  if (!Number.isFinite(changePct) || changePct < -12 || changePct > 12 || changePct >= 9.4) {
+  if (!Number.isFinite(changePct) || changePct < -12 || changePct > 12) {
     return null;
   }
 
