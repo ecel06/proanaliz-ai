@@ -626,22 +626,43 @@ export function detectTechnicalBreakoutSetup(
   const trendResistance = stock.ema20 || stock.sma20 || stock.ema50;
   const brokeEmaResistance = trendResistance ? price >= trendResistance * 0.995 : false;
   const verified = stock.breakoutVerified;
+  const aboveEma20 = stock.ema20 ? price > stock.ema20 : true;
+  const aboveEma50 = stock.ema50 ? price > stock.ema50 : true;
+  const ema20Above50 = (stock.ema20 && stock.ema50) ? stock.ema20 > stock.ema50 : true;
+  const perf3MOk = stock.perf3M === null || stock.perf3M === undefined || stock.perf3M >= -10;
+  const uptrendHealthy = aboveEma20 && aboveEma50 && perf3MOk;
   const priorRunupPct =
     stock.perfW !== null && stock.perfW !== undefined
       ? ((1 + stock.perfW / 100) / (1 + Math.max(-99, changePct) / 100) - 1) * 100
       : 0;
 
-  // Taze Hacimli Patlama Koruması (S1 + Altın F1): 75G (+%0.39) & 14G (+%0.05, %27.3 tavan) pozitif kural
-  if (
-    rvol === null ||
-    rvol < 1.8 ||
-    priorRunupPct > 5.0 ||
-    changePct < 2.0 ||
-    changePct > 6.5 ||
-    closePos < 0.75 ||
-    rsi > 64 ||
-    tavanMargin < 1.5
-  ) {
+  if (rvol === null) {
+    return null;
+  }
+
+  const isFreshSqueezeBreak = Boolean(
+    uptrendHealthy &&
+    ema20Above50 &&
+    rvol >= 1.8 &&
+    priorRunupPct <= 6.0 &&
+    changePct >= 3.0 &&
+    changePct <= 6.5 &&
+    closePos >= 0.82 &&
+    rsi >= 50 &&
+    rsi <= 68 &&
+    tavanMargin >= 1.5
+  );
+  const isNearCeilingMom = Boolean(
+    uptrendHealthy &&
+    rvol >= 1.8 &&
+    priorRunupPct <= 14.0 &&
+    changePct > 6.5 &&
+    changePct <= 9.65 &&
+    closePos >= 0.85
+  );
+
+  // Yükselen Trend Kırılımı / Tavan Yakın Momentum (C2 Empirik Kuralı: Düşen Bıçakları Eler)
+  if (!isFreshSqueezeBreak && !isNearCeilingMom) {
     return null;
   }
 
@@ -867,13 +888,17 @@ export function calculateTavanPotential(
   }
 
   // --- 5. SEANS FAZI & TAZE KIRILIM DİNAMİĞİ (S1 & Altın F1) ---
+  const aboveEma20 = stock.ema20 ? price > stock.ema20 : true;
+  const aboveEma50 = stock.ema50 ? price > stock.ema50 : true;
+  const ema20Above50 = (stock.ema20 && stock.ema50) ? stock.ema20 > stock.ema50 : true;
+  const perf3MOk = stock.perf3M === null || stock.perf3M === undefined || stock.perf3M >= -10;
+  const uptrendHealthy = aboveEma20 && aboveEma50 && perf3MOk;
+  const rsiVal = stock.rsi ?? 55;
   const isFreshVolBreak = Boolean(
-    changePct >= 2.0 &&
-    changePct <= 6.5 &&
-    priorRunupPct <= 5.0 &&
-    rvol >= 1.8 &&
-    closePos >= 0.75 &&
-    (stock.rsi ?? 50) <= 64
+    uptrendHealthy && (
+      (ema20Above50 && changePct >= 3.0 && changePct <= 6.5 && priorRunupPct <= 6.0 && rvol >= 1.8 && closePos >= 0.82 && rsiVal >= 50 && rsiVal <= 68 && tavanMargin >= 1.5) ||
+      (changePct > 6.5 && changePct <= 9.65 && priorRunupPct <= 14.0 && rvol >= 1.8 && closePos >= 0.85)
+    )
   );
   const isMomentumLeader = false;
 
@@ -988,16 +1013,17 @@ export function calculateTavanPotential(
   }
 
   // Adaylık Kriteri (75G & 14G BIST verisiyle doğrulanan F1 + DIP_VOL tuzaksız seçimi):
-  const isCandidate = !isMegaCap && changePct >= -12 && changePct <= 12 && (
+  const rawSignalAllows = quantContext?.rawSignal !== 'SAT' && quantContext?.rawSignal !== 'GÜÇLÜ SAT';
+  const isCandidate = !isMegaCap && uptrendHealthy && rawSignalAllows && changePct >= -12 && changePct <= 12 && (
     isLiveSession || isCallAuction
-      ? score >= 78 && (isDipGreenHammer || isFreshVolBreak || category === 'SEKTOR_DOMINO' || category === 'HABER_KATALIZOR') && changePct < 9.7 && quantContext?.rawSignal !== 'SAT'
+      ? score >= 78 && (isDipGreenHammer || isFreshVolBreak || category === 'SEKTOR_DOMINO' || category === 'HABER_KATALIZOR') && changePct < 9.7
       : score >= 80 && (
           isDipGreenHammer ||
           isFreshVolBreak ||
           category === 'SEKTOR_DOMINO' ||
           category === 'HABER_KATALIZOR' ||
           isNearCeilingClose
-        ) && (quantContext?.rawSignal !== 'SAT' || isDipReversal || isFreshVolBreak || category === 'HABER_KATALIZOR' || category === 'SEKTOR_DOMINO')
+        )
   );
 
   const isHighProbability = score >= 82 && isCandidate;

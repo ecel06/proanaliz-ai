@@ -2855,6 +2855,11 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
   const isGreen = bar.close > bar.open;
   const perf3D = calcPerf(closes, 3);
   const perf5D = calcPerf(closes, 5);
+  const perf3M = calcPerf(closes, 60);
+  const aboveEma20 = ema20 ? bar.close > ema20 : true;
+  const aboveEma50 = ema50 ? bar.close > ema50 : true;
+  const ema20Above50 = (ema20 && ema50) ? ema20 > ema50 : true;
+  const uptrendHealthy = aboveEma20 && aboveEma50 && (perf3M === null || perf3M >= -10);
 
   const verifiedRes = evaluateCandlesBreakoutFeatures(subCandles, {
     close: bar.close,
@@ -2877,24 +2882,38 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
     ? ((prev.close - prev5BeforePrev) / prev5BeforePrev) * 100
     : 0;
 
-  // --- A) Düşen Kırılımı / Flama (75G & 14G Her İki Pencerede Pozitif Getirili S1 + Altın F1 Kuralı) ---
+  // --- A) Yükselen Trend Kırılımı / Tavan Yakın Momentum (C2 Empirik Kuralı: Düşen Bıçakları Eler) ---
   let breakoutInfo = null;
-  const isFreshVolBreak = Boolean(
-    changePct >= 2.0 &&
+  const isFreshSqueezeBreak = Boolean(
+    uptrendHealthy &&
+    ema20Above50 &&
+    changePct >= 3.0 &&
     changePct <= 6.5 &&
-    priorRunupPct <= 5.0 &&
+    priorRunupPct <= 6.0 &&
     rvol >= 1.8 &&
-    closePos >= 0.75 &&
-    rsi <= 64 &&
+    closePos >= 0.82 &&
+    rsi >= 50 &&
+    rsi <= 68 &&
     tavanMargin >= 1.5
   );
+  const isNearCeilingMom = Boolean(
+    uptrendHealthy &&
+    changePct > 6.5 &&
+    changePct <= 9.65 &&
+    priorRunupPct <= 14.0 &&
+    rvol >= 1.8 &&
+    closePos >= 0.85
+  );
+  const isFreshVolBreak = Boolean(isFreshSqueezeBreak || isNearCeilingMom);
   const isEliteF1 = Boolean(
-    changePct >= 2.5 &&
-    changePct <= 6.2 &&
-    priorRunupPct <= 3.0 &&
-    rvol >= 2.0 &&
-    closePos >= 0.78 &&
-    rsi <= 64
+    uptrendHealthy &&
+    ema20Above50 &&
+    (perf3M === null || perf3M >= -5) &&
+    changePct >= 6.0 &&
+    changePct <= 9.65 &&
+    priorRunupPct <= 14.0 &&
+    rvol >= 1.8 &&
+    closePos >= 0.85
   );
 
   if (isFreshVolBreak) {

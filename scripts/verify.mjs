@@ -316,6 +316,24 @@ async function main() {
         'Tema Ana Sayfa + Futbol bölümlerinde uygulanmalı'
       );
     });
+
+    await runCheck('BIST Tavan Radar & Kırılım Motoru EMA20/EMA50 yükseliş trendi koruması', () => {
+      const stockServiceJs = fs.readFileSync(path.join(ROOT_DIR, 'server/stockService.js'), 'utf-8');
+      const stockEngineTs = fs.readFileSync(path.join(ROOT_DIR, 'src/utils/stockAnalysisEngine.ts'), 'utf-8');
+
+      assert.ok(
+        stockServiceJs.includes('aboveEma20') && stockServiceJs.includes('aboveEma50') && stockServiceJs.includes('uptrendHealthy'),
+        'server/stockService.js EMA20/EMA50 yükseliş trendi koruması içermeli'
+      );
+      assert.ok(
+        stockEngineTs.includes('aboveEma20') && stockEngineTs.includes('aboveEma50') && stockEngineTs.includes('uptrendHealthy'),
+        'src/utils/stockAnalysisEngine.ts EMA20/EMA50 yükseliş trendi koruması içermeli'
+      );
+      assert.ok(
+        !stockEngineTs.includes("quantContext?.rawSignal !== 'SAT' || isDipReversal || isFreshVolBreak"),
+        'stockAnalysisEngine.ts SAT sinyali istisnası kaldırmış olmalı'
+      );
+    });
   } finally {
     try {
       fs.rmSync(tmpDataDir, { recursive: true, force: true });
