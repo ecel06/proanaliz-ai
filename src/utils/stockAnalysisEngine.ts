@@ -862,7 +862,8 @@ export function calculateTavanPotential(
     stock.perfW !== null && stock.perfW !== undefined
       ? ((1 + stock.perfW / 100) / (1 + Math.max(-99, changePct) / 100) - 1) * 100
       : 0;
-  const isDipGreenHammer = false; // 75G BIST testinde -10% düşüş yakalamak ortalama negatif (-%1.30) çıktığı için S1 taze kırılıma geçildi
+  const prevCloseEst = changePct !== -100 ? price / (1 + changePct / 100) : price;
+  const gapPct = prevCloseEst > 0 && stock.open ? ((stock.open - prevCloseEst) / prevCloseEst) * 100 : 0;
 
   // --- 4. GERÇEK BAĞIL HACİM (RVol) VE DEVİR HIZI ---
   let rvol = stock.relativeVolume ?? 1.0;
@@ -893,6 +894,12 @@ export function calculateTavanPotential(
   const ema20Above50 = (stock.ema20 && stock.ema50) ? stock.ema20 > stock.ema50 : true;
   const perf3MOk = stock.perf3M === null || stock.perf3M === undefined || stock.perf3M >= -10;
   const uptrendHealthy = aboveEma20 && aboveEma50 && perf3MOk;
+  const isTavanLockContinuation = Boolean(
+    aboveEma20 &&
+    changePct >= 9.4 &&
+    closePos >= 0.96 &&
+    (gapPct >= 1.0 || priorRunupPct >= 9.0 || rvol <= 1.1)
+  );
   const rsiVal = stock.rsi ?? 55;
   const isFreshVolBreak = Boolean(
     uptrendHealthy && (
@@ -978,8 +985,12 @@ export function calculateTavanPotential(
     }
   }
 
-  // Clamp maximum score to 92 for candidate setups (only 100 for already locked ceiling)
-  score = clamp(Math.round(score), 0, 92);
+  // Clamp maximum score to 94 for candidate setups
+  if (isTavanLockContinuation) {
+    score = Math.max(score, priorRunupPct >= 9.0 ? 92 : 88);
+    reasons.push('Tavana kilitli yükselen trend devam momentumu (68G BIST testinde %57–74 tavan devam oranı)');
+  }
+  score = clamp(Math.round(score), 0, 94);
 
   let category: TavanCategoryType = 'NORMAL';
   let categoryLabel = 'Normal Seyir';
@@ -988,6 +999,9 @@ export function calculateTavanPotential(
     if (isCallAuction && score >= 75) {
       category = 'TAVAN_SERISI';
       categoryLabel = '🌅 Açılış Eşleşme Tavanı';
+    } else if (isTavanLockContinuation) {
+      category = 'TAVAN_SERISI';
+      categoryLabel = priorRunupPct >= 9.0 ? '🔥 Tavan Serisi Devam Adayı' : '🚀 Tavana Kilitli Güçlü Aday';
     } else if (hasKapCatalyst && score >= 75) {
       category = 'HABER_KATALIZOR';
       categoryLabel = '⚡ KAP Katalizör Tavanı (Episodic Pivot)';
@@ -1012,18 +1026,20 @@ export function calculateTavanPotential(
     }
   }
 
-  // Adaylık Kriteri (75G & 14G BIST verisiyle doğrulanan F1 + DIP_VOL tuzaksız seçimi):
+  // Adaylık Kriteri (68G BIST verisiyle doğrulanan Tavan Kilit/Seri + F1 Yükselen Trend seçimi):
   const rawSignalAllows = quantContext?.rawSignal !== 'SAT' && quantContext?.rawSignal !== 'GÜÇLÜ SAT';
-  const isCandidate = !isMegaCap && uptrendHealthy && rawSignalAllows && changePct >= -12 && changePct <= 12 && (
-    isLiveSession || isCallAuction
-      ? score >= 78 && (isDipGreenHammer || isFreshVolBreak || category === 'SEKTOR_DOMINO' || category === 'HABER_KATALIZOR') && changePct < 9.7
-      : score >= 80 && (
-          isDipGreenHammer ||
-          isFreshVolBreak ||
-          category === 'SEKTOR_DOMINO' ||
-          category === 'HABER_KATALIZOR' ||
-          isNearCeilingClose
-        )
+  const isCandidate = !isMegaCap && rawSignalAllows && changePct >= -12 && changePct <= 12 && (
+    isTavanLockContinuation ||
+    (uptrendHealthy && (
+      isLiveSession || isCallAuction
+        ? score >= 78 && (isFreshVolBreak || category === 'SEKTOR_DOMINO' || category === 'HABER_KATALIZOR') && changePct < 9.7
+        : score >= 80 && (
+            isFreshVolBreak ||
+            category === 'SEKTOR_DOMINO' ||
+            category === 'HABER_KATALIZOR' ||
+            isNearCeilingClose
+          )
+    ))
   );
 
   const isHighProbability = score >= 82 && isCandidate;

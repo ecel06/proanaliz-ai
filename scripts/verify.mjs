@@ -322,12 +322,12 @@ async function main() {
       const stockEngineTs = fs.readFileSync(path.join(ROOT_DIR, 'src/utils/stockAnalysisEngine.ts'), 'utf-8');
 
       assert.ok(
-        stockServiceJs.includes('aboveEma20') && stockServiceJs.includes('aboveEma50') && stockServiceJs.includes('uptrendHealthy'),
-        'server/stockService.js EMA20/EMA50 yükseliş trendi koruması içermeli'
+        stockServiceJs.includes('aboveEma20') && stockServiceJs.includes('aboveEma50') && stockServiceJs.includes('uptrendHealthy') && stockServiceJs.includes('isTavanLockContinuation'),
+        'server/stockService.js EMA20/EMA50 yükseliş trendi + Tavan Kilit devam koruması içermeli'
       );
       assert.ok(
-        stockEngineTs.includes('aboveEma20') && stockEngineTs.includes('aboveEma50') && stockEngineTs.includes('uptrendHealthy'),
-        'src/utils/stockAnalysisEngine.ts EMA20/EMA50 yükseliş trendi koruması içermeli'
+        stockEngineTs.includes('aboveEma20') && stockEngineTs.includes('aboveEma50') && stockEngineTs.includes('uptrendHealthy') && stockEngineTs.includes('isTavanLockContinuation'),
+        'src/utils/stockAnalysisEngine.ts EMA20/EMA50 yükseliş trendi + Tavan Kilit devam koruması içermeli'
       );
       assert.ok(
         !stockEngineTs.includes("quantContext?.rawSignal !== 'SAT' || isDipReversal || isFreshVolBreak"),

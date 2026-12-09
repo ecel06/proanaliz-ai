@@ -2882,6 +2882,19 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
     ? ((prev.close - prev5BeforePrev) / prev5BeforePrev) * 100
     : 0;
 
+  const prevChangePct = sIdx >= 2 && candles[sIdx - 2]?.close > 0
+    ? ((prev.close - candles[sIdx - 2].close) / candles[sIdx - 2].close) * 100
+    : 0;
+  const gapPct = prev.close > 0 && bar.open > 0
+    ? ((bar.open - prev.close) / prev.close) * 100
+    : 0;
+  const isTavanLockContinuation = Boolean(
+    aboveEma20 &&
+    changePct >= 9.4 &&
+    closePos >= 0.96 &&
+    (gapPct >= 1.0 || prevChangePct >= 9.0 || rvol <= 1.1)
+  );
+
   // --- A) Yükselen Trend Kırılımı / Tavan Yakın Momentum (C2 Empirik Kuralı: Düşen Bıçakları Eler) ---
   let breakoutInfo = null;
   const isFreshSqueezeBreak = Boolean(
@@ -2951,14 +2964,19 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
     tavanScore -= 30;
   }
 
-  tavanScore = Math.max(0, Math.min(92, Math.round(tavanScore)));
-  const qualifiesTavan = tavanScore >= 80 && isFreshVolBreak;
+  tavanScore = Math.max(0, Math.min(94, Math.round(tavanScore)));
+  if (isTavanLockContinuation) {
+    tavanScore = Math.max(tavanScore, prevChangePct >= 9.0 ? 92 : 88);
+  }
+  const qualifiesTavan = (tavanScore >= 80 && isFreshVolBreak) || isTavanLockContinuation;
 
   let tavanInfo = null;
   if (qualifiesTavan) {
     tavanInfo = {
-      patternKey: 'TAVAN_SIKISMA',
-      patternLabel: isEliteF1 ? 'Altın Taze Kırılım Tavan Adayı' : 'Taze Hacimli Kırılım Adayı',
+      patternKey: isTavanLockContinuation ? 'TAVAN_SERISI' : 'TAVAN_SIKISMA',
+      patternLabel: isTavanLockContinuation
+        ? (prevChangePct >= 9.0 ? 'Tavan Serisi Devam Adayı' : 'Tavana Kilitli Güçlü Aday')
+        : (isEliteF1 ? 'Altın Taze Kırılım Tavan Adayı' : 'Taze Hacimli Kırılım Adayı'),
       tavanScore,
     };
   }
