@@ -334,6 +334,14 @@ async function main() {
         'stockAnalysisEngine.ts SAT sinyali istisnası kaldırmış olmalı'
       );
     });
+
+    await runCheck('KG Var olasılığı çift savunma kesintisi olmadan ve %55+ eşiğiyle hesaplanır', () => {
+      const predEngine = fs.readFileSync(path.join(ROOT_DIR, 'src/utils/predictionEngine.ts'), 'utf-8');
+      const perfHelper = fs.readFileSync(path.join(ROOT_DIR, 'src/utils/aiPerformanceHelper.ts'), 'utf-8');
+
+      assert.ok(!predEngine.includes('defensiveDampener'), 'predictionEngine.ts çift KG Var kesintisi içermemeli');
+      assert.ok(perfHelper.includes('a.bttsYes >= 55'), 'aiPerformanceHelper.ts KG Var eşiği %55 olmalı');
+    });
   } finally {
     try {
       fs.rmSync(tmpDataDir, { recursive: true, force: true });

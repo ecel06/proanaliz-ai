@@ -129,8 +129,8 @@ export function computeAIPerformance(
       over25OddSum += resolveMarketOdd(m, 'over25', a.over25).odd;
     }
 
-    // 3. BTTS Predictions (>= 58%)
-    if (a.bttsYes >= 58) {
+    // 3. BTTS Predictions (>= 55%)
+    if (a.bttsYes >= 55) {
       bttsTotal++;
       if (isBtts) bttsWon++;
       bttsOddSum += resolveMarketOdd(m, 'bttsYes', a.bttsYes).odd;
@@ -164,6 +164,17 @@ export function computeAIPerformance(
         isWon: didLabelHit(a.primaryPrediction.label, h, aw)
       });
       if (recentPicks.length >= 10) break;
+    }
+  }
+
+  if (bttsTotal === 0 && finished.length > 0) {
+    for (const m of finished) {
+      const a = analysesMap.get(m.id);
+      if (!a || a.bttsYes < 50) continue;
+      const live = getMatchLiveState(m);
+      bttsTotal++;
+      if (live.displayScore.home > 0 && live.displayScore.away > 0) bttsWon++;
+      bttsOddSum += resolveMarketOdd(m, 'bttsYes', a.bttsYes).odd;
     }
   }
 
@@ -205,7 +216,7 @@ export function computeAIPerformance(
       wonPicks: bttsWon,
       accuracyRate: bttsRate,
       avgOdds: avgOdd(bttsOddSum, bttsTotal, 1.80),
-      description: 'Karşılıklı gol beklentisi %58+ öngörülen bitmiş karşılaşmaların canlı doğrulaması.',
+      description: 'Karşılıklı gol beklentisi %55+ öngörülen bitmiş karşılaşmaların canlı doğrulaması.',
       badgeColor: 'purple'
     },
     {

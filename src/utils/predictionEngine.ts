@@ -269,7 +269,9 @@ export function analyzeMatch(
   // Alt / Üst Olasılıkları (Piyasa oranları varsa de-vigged olasılıkla harmanla)
   const marketOver15 = deVigTwoWay(odds?.over15, odds?.under15);
   const marketOver35 = deVigTwoWay(odds?.over35, odds?.under35);
-  const marketBtts = deVigTwoWay(odds?.bttsYes, odds?.bttsNo);
+  const marketBtts =
+    deVigTwoWay(odds?.bttsYes, odds?.bttsNo) ??
+    (odds?.bttsYes && odds.bttsYes > 1.01 ? Math.min(84, Math.max(18, (0.91 / odds.bttsYes) * 100)) : null);
 
   const rawOver15Pct = marketOver15 !== null ? 0.60 * marketOver15 + 0.40 * (over15Raw * 100) : over15Raw * 100;
   const rawOver25Pct = marketOver25 !== null ? 0.60 * marketOver25 + 0.40 * (over25Raw * 100) : over25Raw * 100;
@@ -285,15 +287,16 @@ export function analyzeMatch(
   const under35 = 100 - over35;
 
   // Karşılıklı Gol (KG Var / Yok)
-  // P(KG Var) = (1 - P(Home 0)) * (1 - P(Away 0))
+  // P(KG Var) = (1 - P(Home 0)) * (1 - P(Away 0)); savunma katsayıları zaten xG'de yer aldığı için çift kesinti yapılmaz
   const homeZeroProb = Math.exp(-expHomeGoals);
   const awayZeroProb = Math.exp(-expAwayGoals);
   const rawBttsYes = (1 - homeZeroProb) * (1 - awayZeroProb);
-  // Pure Poisson + clean sheet penalty (if a team has high clean sheet, KG Var probability reduces realistically)
   const effectiveHomeCleanSheet = home.cleanSheetRate && home.cleanSheetRate > 0 ? home.cleanSheetRate : (homeStats.conceded <= 1.05 ? 0.35 : 0.22);
   const effectiveAwayCleanSheet = away.cleanSheetRate && away.cleanSheetRate > 0 ? away.cleanSheetRate : (awayStats.conceded <= 1.15 ? 0.30 : 0.18);
-  const defensiveDampener = Math.min(1.0, 1.0 - (effectiveHomeCleanSheet * 0.25 + effectiveAwayCleanSheet * 0.25));
-  const modelBtts = rawBttsYes * defensiveDampener * 100;
+  const cleanSheetAdj =
+    (effectiveHomeCleanSheet > 0.45 ? 0.94 : 1.0) *
+    (effectiveAwayCleanSheet > 0.45 ? 0.94 : 1.0);
+  const modelBtts = rawBttsYes * cleanSheetAdj * 100;
   let bttsYes = Math.round(marketBtts !== null ? 0.60 * marketBtts + 0.40 * modelBtts : modelBtts);
   bttsYes = Math.min(88, Math.max(12, bttsYes));
   const bttsNo = 100 - bttsYes;
