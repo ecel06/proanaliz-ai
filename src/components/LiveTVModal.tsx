@@ -665,7 +665,7 @@ export const LiveTVModal: React.FC<LiveTVModalProps> = ({
   // 📺 1. Küçük Ekran (Floating PiP Modu)
   if (isMiniMode) {
     return (
-      <div className="fixed bottom-4 right-4 z-50 w-80 sm:w-96 rounded-2xl bg-black border-2 border-[#c6f052] shadow-2xl backdrop-blur-xl overflow-hidden animate-in slide-in-from-bottom-5">
+      <div className="fixed bottom-4 right-4 z-[98000] w-80 sm:w-96 rounded-2xl bg-black border-2 border-[#c6f052] shadow-2xl backdrop-blur-xl overflow-hidden animate-in slide-in-from-bottom-5">
         <div className="px-3 py-2 bg-[#090d16] border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center space-x-2 truncate">
             <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
@@ -711,7 +711,7 @@ export const LiveTVModal: React.FC<LiveTVModalProps> = ({
 
   // 📺 2. Ana Oynatıcı Modalı (2D Radar & Canlı TV Kanalları)
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[98000] flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
       <div className="relative w-full max-w-4xl rounded-2xl bg-[#090d16] border border-slate-800 shadow-[0_0_50px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col max-h-[96vh]">
         
         {/* Üst Başlık & Sekme Seçici Barı */}
