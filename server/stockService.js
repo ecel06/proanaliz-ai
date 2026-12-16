@@ -2895,18 +2895,18 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
     (gapPct >= 1.0 || prevChangePct >= 9.0 || rvol <= 1.1)
   );
 
-  // --- A) Yükselen Trend Kırılımı / Tavan Yakın Momentum (C2 Empirik Kuralı: Düşen Bıçakları Eler) ---
+  // --- A) Yükselen Trend Kırılımı / Düşen Kırılımı / Tavan Yakın Momentum ---
   let breakoutInfo = null;
   const isFreshSqueezeBreak = Boolean(
     uptrendHealthy &&
     ema20Above50 &&
     changePct >= 3.0 &&
     changePct <= 6.5 &&
-    priorRunupPct <= 6.0 &&
-    rvol >= 1.8 &&
-    closePos >= 0.82 &&
-    rsi >= 50 &&
-    rsi <= 68 &&
+    priorRunupPct <= 8.0 &&
+    rvol >= 1.5 &&
+    closePos >= 0.80 &&
+    rsi >= 48 &&
+    rsi <= 72 &&
     tavanMargin >= 1.5
   );
   const isNearCeilingMom = Boolean(
@@ -2917,7 +2917,18 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
     rvol >= 1.8 &&
     closePos >= 0.85
   );
-  const isFreshVolBreak = Boolean(isFreshSqueezeBreak || isNearCeilingMom);
+  const isFallingTrendBreakout = Boolean(
+    aboveEma20 &&
+    !uptrendHealthy &&
+    changePct >= 3.5 &&
+    changePct <= 9.65 &&
+    priorRunupPct <= 12.0 &&
+    rvol >= 1.8 &&
+    closePos >= 0.80 &&
+    rsi >= 42 &&
+    rsi <= 72
+  );
+  const isFreshVolBreak = Boolean(isFreshSqueezeBreak || isNearCeilingMom || isFallingTrendBreakout);
   const isEliteF1 = Boolean(
     uptrendHealthy &&
     ema20Above50 &&

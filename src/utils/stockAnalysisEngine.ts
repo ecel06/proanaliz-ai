@@ -643,13 +643,13 @@ export function detectTechnicalBreakoutSetup(
   const isFreshSqueezeBreak = Boolean(
     uptrendHealthy &&
     ema20Above50 &&
-    rvol >= 1.8 &&
-    priorRunupPct <= 6.0 &&
+    rvol >= 1.5 &&
+    priorRunupPct <= 8.0 &&
     changePct >= 3.0 &&
     changePct <= 6.5 &&
-    closePos >= 0.82 &&
-    rsi >= 50 &&
-    rsi <= 68 &&
+    closePos >= 0.80 &&
+    rsi >= 48 &&
+    rsi <= 72 &&
     tavanMargin >= 1.5
   );
   const isNearCeilingMom = Boolean(
@@ -660,9 +660,20 @@ export function detectTechnicalBreakoutSetup(
     changePct <= 9.65 &&
     closePos >= 0.85
   );
+  const isFallingTrendBreakout = Boolean(
+    aboveEma20 &&
+    !uptrendHealthy &&
+    rvol >= 1.8 &&
+    priorRunupPct <= 12.0 &&
+    changePct >= 3.5 &&
+    changePct <= 9.65 &&
+    closePos >= 0.80 &&
+    rsi >= 42 &&
+    rsi <= 72
+  );
 
-  // Yükselen Trend Kırılımı / Tavan Yakın Momentum (C2 Empirik Kuralı: Düşen Bıçakları Eler)
-  if (!isFreshSqueezeBreak && !isNearCeilingMom) {
+  // Yükselen Trend Kırılımı / Düşen Kırılımı / Tavan Yakın Momentum (Düşen bıçakları eler)
+  if (!isFreshSqueezeBreak && !isNearCeilingMom && !isFallingTrendBreakout) {
     return null;
   }
 
@@ -706,7 +717,11 @@ export function detectTechnicalBreakoutSetup(
   );
   return {
     patternType: rsi <= 40 ? 'HACIM_KURUMASI_FIRLAMA' : 'DUSEN_TREND_KIRILIMI',
-    patternTitle: rsi <= 40 ? '🎯 Hacimli Dip Trend Kırılımı' : '📉 Taze Hacimli Trend Kırılımı',
+    patternTitle: rsi <= 40
+      ? '🎯 Hacimli Dip Trend Kırılımı'
+      : isFallingTrendBreakout
+      ? '📐 Hacimli Düşen Trend Kırılımı'
+      : '📉 Taze Hacimli Trend Kırılımı',
     drawingNote: `Önceki günlerde aşırı koşmamış hisse ${rvol.toFixed(2)}x kurumsal hacim patlaması ve %${closeStrengthPct} tepe kapanışıyla (+%${changePct.toFixed(2)}) taze kırılım başlattı.`,
     volumeDryUp: false,
     resistancePrice: verified?.descResistance || Number(price.toFixed(2)),
@@ -755,33 +770,59 @@ export function calculateTavanPotential(
 
   // Tavan Serisi ve Çoklu Tavan Projeksiyon Analizi
   const streakInfo = computeTavanStreakInfo(stock, price, changePct, changePct >= 9.7);
+  const isMegaCapEarly = Boolean(stock.marketCap && stock.marketCap > 65e9);
+  const earlyClosePos = (stock.high && stock.low && stock.high > stock.low)
+    ? (price - stock.low) / (stock.high - stock.low)
+    : (changePct >= 1.5 ? 0.78 : 0.45);
+  const earlyAboveEma20 = stock.ema20 ? price > stock.ema20 : true;
+  const earlyPriorRunupPct =
+    stock.perfW !== null && stock.perfW !== undefined
+      ? ((1 + stock.perfW / 100) / (1 + Math.max(-99, changePct) / 100) - 1) * 100
+      : 0;
+  const earlyGapPct = prevClose > 0 && stock.open ? ((stock.open - prevClose) / prevClose) * 100 : 0;
+  const earlyRvol = stock.relativeVolume ?? 1.0;
+  const earlyTavanLockCont = Boolean(
+    !isMegaCapEarly &&
+    earlyAboveEma20 &&
+    changePct >= 9.4 &&
+    earlyClosePos >= 0.96 &&
+    (earlyGapPct >= 1.0 || earlyPriorRunupPct >= 9.0 || earlyRvol <= 1.1)
+  );
 
   // 1. Zaten tavan kitlemiş hisseler (+%9.7 ve üstü)
   if (changePct >= 9.7) {
+    const isContCandidate = earlyTavanLockCont && quantContext?.rawSignal !== 'SAT' && quantContext?.rawSignal !== 'GÜÇLÜ SAT';
     return {
-      score: 100,
-      isCandidate: false,
+      score: isContCandidate ? (earlyPriorRunupPct >= 9.0 ? 92 : 88) : 100,
+      isCandidate: isContCandidate,
       isHighProbability: true,
       isAlreadyCeiling: true,
-      category: 'TAVAN_KILIT',
-      categoryLabel: streakInfo.currentStreak >= 2 ? streakInfo.streakStageLabel : 'Tavan Kilitli 🚀',
+      category: isContCandidate ? 'TAVAN_SERISI' : 'TAVAN_KILIT',
+      categoryLabel: streakInfo.currentStreak >= 2
+        ? streakInfo.streakStageLabel
+        : isContCandidate
+        ? '🚀 Tavana Kilitli Güçlü Aday'
+        : 'Tavan Kilitli 🚀',
       reasons: [
         `Hisse bugün BIST tavan marjına (%10) kilitledi.`,
+        ...(isContCandidate ? ['Tavana kilitli yükselen trend devam momentumu (68G BIST testinde %57–74 tavan devam oranı).'] : []),
         streakInfo.currentStreak >= 2
           ? `${streakInfo.streakStageLabel}: Kümülatif getiri +%${streakInfo.cumulativeReturnPct}. Bir sonraki tavan hedefi ${formatStockPrice(streakInfo.nextCeilingPrice, stock.currency)} (+%${streakInfo.nextCeilingCumulativePct}).`
           : `Tavan kilit gücü: ${streakInfo.queueLockStrength}. İzleyen kâr koruma stopu: ${formatStockPrice(streakInfo.trailingStopPrice, stock.currency)}.`
       ],
-      relativeVolume: 1.0,
+      relativeVolume: earlyRvol,
       squeezeStatus: 'Patlama Başladı',
       targetCeilingPrice: Number(price.toFixed(2)),
       tavanMargin: 0,
-      primaryReason: 'Hisse günün tavan marjını kilitledi.',
+      primaryReason: isContCandidate
+        ? 'EMA20 üstünde tavana kilitli; ertesi gün tavan serisi devam potansiyeli yüksek.'
+        : 'Hisse günün tavan marjını kilitledi.',
       streakInfo,
     };
   }
 
   // --- 1.5 TAVAN SERİSİ / ARDIŞIK TAVAN İVMESİ (KATMR Tipi Peş Peşe Tavan Koşusu) ---
-  const isNearCeilingClose = changePct >= 9.3;
+  const isNearCeilingClose = changePct >= 9.3 && earlyAboveEma20 && earlyClosePos >= 0.92 && !isMegaCapEarly;
   if (isNearCeilingClose) {
     return {
       score: 92,
@@ -795,7 +836,7 @@ export function calculateTavanPotential(
         `${streakInfo.streakStageLabel}: Bir sonraki tavan hedefi ${formatStockPrice(streakInfo.nextCeilingPrice, stock.currency)} (Kümülatif +%${streakInfo.nextCeilingCumulativePct}).`,
         `Kâr koruma izleyen stop seviyesi: ${formatStockPrice(streakInfo.trailingStopPrice, stock.currency)} (${streakInfo.trailingStopPct}%). Tavan çözülme riski: ${streakInfo.breakdownRiskLevel}.`
       ],
-      relativeVolume: 2.5,
+      relativeVolume: earlyRvol,
       squeezeStatus: 'Patlama Başladı',
       targetCeilingPrice,
       tavanMargin: 0,
@@ -902,10 +943,11 @@ export function calculateTavanPotential(
   );
   const rsiVal = stock.rsi ?? 55;
   const isFreshVolBreak = Boolean(
-    uptrendHealthy && (
-      (ema20Above50 && changePct >= 3.0 && changePct <= 6.5 && priorRunupPct <= 6.0 && rvol >= 1.8 && closePos >= 0.82 && rsiVal >= 50 && rsiVal <= 68 && tavanMargin >= 1.5) ||
+    (uptrendHealthy && (
+      (ema20Above50 && changePct >= 3.0 && changePct <= 6.5 && priorRunupPct <= 8.0 && rvol >= 1.5 && closePos >= 0.80 && rsiVal >= 48 && rsiVal <= 72 && tavanMargin >= 1.5) ||
       (changePct > 6.5 && changePct <= 9.65 && priorRunupPct <= 14.0 && rvol >= 1.8 && closePos >= 0.85)
-    )
+    )) ||
+    (aboveEma20 && !uptrendHealthy && changePct >= 3.5 && changePct <= 9.65 && priorRunupPct <= 12.0 && rvol >= 1.8 && closePos >= 0.80 && rsiVal >= 42 && rsiVal <= 72)
   );
   const isMomentumLeader = false;
 
