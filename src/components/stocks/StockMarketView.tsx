@@ -57,6 +57,8 @@ import {
 } from '../../types/stocks';
 import {
   fetchStockChart,
+  StockChartInterval,
+  StockChartRange,
   fetchStockDeepAnalysis,
   fetchStockScreener,
 } from '../../services/stockService';
@@ -236,7 +238,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
   const [sortBy, setSortBy] = useState<StockSort>('ai_desc');
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
   const [mobileViewTab, setMobileViewTab] = useState<'list' | 'detail'>('list');
-  const [chartRange, setChartRange] = useState<'1mo' | '3mo' | '6mo' | '1y'>('6mo');
+  const [chartRange, setChartRange] = useState<StockChartRange>('6mo');
   const [chartData, setChartData] = useState<StockChartResponse | null>(null);
   const [chartLoading, setChartLoading] = useState<boolean>(false);
   const [deepData, setDeepData] = useState<StockDeepAnalysis | null>(null);
@@ -1076,7 +1078,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
     if (!selectedStock) return;
     let cancelled = false;
     setChartLoading(true);
-    fetchStockChart(selectedStock.symbol, selectedStock.market, chartRange, '1d')
+    const chartInterval: StockChartInterval =
+      chartRange === '1d' ? '5m' : chartRange === '5d' ? '1h' : chartRange === '5y' ? '1wk' : '1d';
+    fetchStockChart(selectedStock.symbol, selectedStock.market, chartRange, chartInterval)
       .then((res) => {
         if (!cancelled) setChartData(res);
       })

@@ -773,7 +773,7 @@ export function calculateTavanPotential(
   const isMegaCapEarly = Boolean(stock.marketCap && stock.marketCap > 65e9);
   const earlyClosePos = (stock.high && stock.low && stock.high > stock.low)
     ? (price - stock.low) / (stock.high - stock.low)
-    : (changePct >= 1.5 ? 0.78 : 0.45);
+    : (changePct >= 9.0 ? 1.0 : changePct >= 1.5 ? 0.78 : 0.45);
   const earlyAboveEma20 = stock.ema20 ? price > stock.ema20 : true;
   const earlyPriorRunupPct =
     stock.perfW !== null && stock.perfW !== undefined

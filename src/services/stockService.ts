@@ -22,11 +22,14 @@ export async function fetchStockScreener(
   return res.json();
 }
 
+export type StockChartRange = '1d' | '5d' | '1mo' | '3mo' | '6mo' | '1y' | '5y';
+export type StockChartInterval = '5m' | '15m' | '1h' | '1d' | '1wk';
+
 export async function fetchStockChart(
   symbol: string,
   market: StockMarketType,
-  range: '1mo' | '3mo' | '6mo' | '1y' = '6mo',
-  interval: '1d' | '1wk' = '1d'
+  range: StockChartRange = '6mo',
+  interval: StockChartInterval = '1d'
 ): Promise<StockChartResponse | null> {
   try {
     const params = new URLSearchParams({ market, range, interval });

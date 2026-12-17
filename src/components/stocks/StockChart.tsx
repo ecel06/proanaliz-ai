@@ -15,6 +15,7 @@ import {
   TrendingUp,
   Undo2,
 } from 'lucide-react';
+import { StockChartRange } from '../../services/stockService';
 import { StockCandle } from '../../types/stocks';
 import { formatStockPrice } from '../../utils/stockAnalysisEngine';
 import {
@@ -40,8 +41,8 @@ interface StockChartProps {
   stopLoss?: number;
   tp1?: number;
   analystTarget?: number | null;
-  range: '1mo' | '3mo' | '6mo' | '1y';
-  onChangeRange: (r: '1mo' | '3mo' | '6mo' | '1y') => void;
+  range: StockChartRange;
+  onChangeRange: (r: StockChartRange) => void;
   loading?: boolean;
 }
 
@@ -812,7 +813,7 @@ export const StockChart: React.FC<StockChartProps> = ({
       {/* Toolbar Row 1: Range & Indicators */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center space-x-1">
-          {(['1mo', '3mo', '6mo', '1y'] as const).map((r) => (
+          {(['1d', '5d', '1mo', '3mo', '6mo', '1y', '5y'] as const).map((r) => (
             <button
               key={r}
               onClick={() => onChangeRange(r)}
@@ -822,7 +823,19 @@ export const StockChart: React.FC<StockChartProps> = ({
                   : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
               }`}
             >
-              {r === '1mo' ? '1A' : r === '3mo' ? '3A' : r === '6mo' ? '6A' : '1Y'}
+              {r === '1d'
+                ? '1G'
+                : r === '5d'
+                ? '1H'
+                : r === '1mo'
+                ? '1A'
+                : r === '3mo'
+                ? '3A'
+                : r === '6mo'
+                ? '6A'
+                : r === '1y'
+                ? '1Y'
+                : '5Y'}
             </button>
           ))}
         </div>
@@ -997,7 +1010,15 @@ export const StockChart: React.FC<StockChartProps> = ({
       {activeCandle && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-slate-300 bg-slate-900/70 px-3 py-1.5 rounded-xl border border-slate-800/80">
           <span className="text-slate-400">
-            {new Date(activeCandle.time * 1000).toLocaleDateString('tr-TR')}
+            {range === '1d' || range === '5d'
+              ? new Date(activeCandle.time * 1000).toLocaleString('tr-TR', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
+              : new Date(activeCandle.time * 1000).toLocaleDateString('tr-TR')}
           </span>
           <span>
             A: <strong className="text-white">{formatStockPrice(activeCandle.open, '')}</strong>
@@ -1098,6 +1119,32 @@ export const StockChart: React.FC<StockChartProps> = ({
               </g>
             );
           })}
+          {/* X-Axis Date/Time Labels */}
+          {visibleCandles.length > 0 && [0, 0.25, 0.5, 0.75, 1].map((t) => {
+            const idx = Math.floor(t * (visibleCandles.length - 1));
+            const c = visibleCandles[idx];
+            if (!c) return null;
+            const xPos = toX(idx);
+            const dateStr = range === '1d' || range === '5d'
+              ? new Date(c.time * 1000).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+              : new Date(c.time * 1000).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' });
+            return (
+              <g key={`x_lbl_${idx}`}>
+                <line x1={xPos} y1={PAD_T} x2={xPos} y2={PAD_T + plotH} stroke="#1e293b" strokeDasharray="3 3" opacity="0.3" />
+                <text
+                  x={xPos}
+                  y={PAD_T + plotH + 14}
+                  fill="#64748b"
+                  fontSize="9"
+                  textAnchor="middle"
+                  fontFamily="monospace"
+                >
+                  {dateStr}
+                </text>
+              </g>
+            );
+          })}
+
 
           {/* Analyst Target Guide */}
           {analystTarget && analystTarget >= minP && analystTarget <= maxP && (
@@ -1294,6 +1341,31 @@ export const StockChart: React.FC<StockChartProps> = ({
                 y2={hoverSvgPos.y}
                 stroke="#64748b"
                 strokeDasharray="2 2"
+              {hoverIdx !== null && visibleCandles[hoverIdx] && (
+                <g transform={`translate(${hoverSvgPos.x - 30}, ${H - RSI_H - 22})`}>
+                  <rect width="60" height="15" rx="4" fill="#334155" stroke="#64748b" strokeWidth="0.8" />
+                  <text
+                    x="30"
+                    y="11"
+                    textAnchor="middle"
+                    fill="#f8fafc"
+                    fontSize="8.5"
+                    fontWeight="800"
+                    fontFamily="monospace"
+                  >
+                    {range === '1d' || range === '5d'
+                      ? new Date(visibleCandles[hoverIdx].time * 1000).toLocaleTimeString('tr-TR', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                      : new Date(visibleCandles[hoverIdx].time * 1000).toLocaleDateString('tr-TR', {
+                          day: '2-digit',
+                          month: '2-digit',
+                        })}
+                  </text>
+                </g>
+              )}
+
                 strokeWidth="1"
               />
               {hoverSvgPos.snapped && activeTool !== 'cursor' && (

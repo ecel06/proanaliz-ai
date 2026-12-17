@@ -1248,7 +1248,7 @@ export async function fetchStockScreener(market = 'bist', search = '', force = f
       { left: 'type', operation: 'in_range', right: ['stock', 'dr'] },
       { left: 'exchange', operation: 'equal', right: 'BIST' }
     );
-    limit = 350;
+    limit = 650;
   } else if (mkt === 'us') {
     endpoint = 'https://scanner.tradingview.com/america/scan';
     filter.push(
@@ -1534,9 +1534,9 @@ export async function fetchStockChart(symbol, market = 'bist', range = '6mo', in
     yfSymbol = cleanSym.replace(/USDT$/, '-USD');
   }
 
-  const validRanges = ['1mo', '3mo', '6mo', '1y', '2y'];
+  const validRanges = ['1d', '5d', '1mo', '3mo', '6mo', '1y', '2y', '5y'];
   const safeRange = validRanges.includes(range) ? range : '6mo';
-  const safeInterval = ['1d', '1wk', '1h'].includes(interval) ? interval : '1d';
+  const safeInterval = ['5m', '15m', '1h', '1d', '1wk'].includes(interval) ? interval : '1d';
 
   const cacheKey = `${yfSymbol}::${safeRange}::${safeInterval}`;
   const now = Date.now();
@@ -2776,15 +2776,35 @@ function buildRadarSummaryBundle(sessions) {
   };
 }
 
-async function ensureBistHistoricalCandles() {
+async function getDynamicBistUniverse() {
+  const bySymbol = new Map();
+  for (const entry of BIST_UNIVERSE) {
+    if (entry?.symbol) bySymbol.set(entry.symbol, entry);
+  }
+  try {
+    const screener = await fetchStockScreener('bist', '', false);
+    for (const s of screener?.stocks || []) {
+      if (s?.symbol && !bySymbol.has(s.symbol)) {
+        bySymbol.set(s.symbol, {
+          symbol: s.symbol,
+          name: s.name || s.symbol,
+          sector: s.sector || 'BIST Hisse',
+        });
+      }
+    }
+  } catch {}
+  return Array.from(bySymbol.values());
+}
+
+async function ensureBistHistoricalCandles(universeList = BIST_UNIVERSE) {
   const now = Date.now();
-  const missing = BIST_UNIVERSE.filter((entry) => {
+  const missing = universeList.filter((entry) => {
     const cached = BIST_CANDLES_CACHE.get(entry.symbol);
     return !cached || now >= cached.expiresAt || !Array.isArray(cached.candles) || cached.candles.length < 30;
   });
 
   if (missing.length > 0) {
-    const batchSize = 24;
+    const batchSize = 36;
     for (let i = 0; i < missing.length; i += batchSize) {
       const batch = missing.slice(i, i + batchSize);
       await Promise.all(
@@ -2851,7 +2871,7 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
 
   const closePos = bar.high > bar.low
     ? (bar.close - bar.low) / (bar.high - bar.low)
-    : (changePct >= 1.5 ? 0.78 : 0.45);
+    : (changePct >= 9.0 ? 1.0 : changePct >= 1.5 ? 0.78 : 0.45);
   const isGreen = bar.close > bar.open;
   const perf3D = calcPerf(closes, 3);
   const perf5D = calcPerf(closes, 5);
@@ -2897,9 +2917,11 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
 
   // --- A) Yükselen Trend Kırılımı / Düşen Kırılımı / Tavan Yakın Momentum ---
   let breakoutInfo = null;
+  const hasRealPattern = Boolean(verified?.isTrueFlagBreakout || verified?.isTrueDescBreakout || bbWidth <= 0.16);
   const isFreshSqueezeBreak = Boolean(
     uptrendHealthy &&
     ema20Above50 &&
+    hasRealPattern &&
     changePct >= 3.0 &&
     changePct <= 6.5 &&
     priorRunupPct <= 8.0 &&
@@ -2920,6 +2942,7 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
   const isFallingTrendBreakout = Boolean(
     aboveEma20 &&
     !uptrendHealthy &&
+    (verified?.isTrueDescBreakout || verified?.isTrueFlagBreakout || bbWidth <= 0.18) &&
     changePct >= 3.5 &&
     changePct <= 9.65 &&
     priorRunupPct <= 12.0 &&
@@ -2942,44 +2965,44 @@ function evaluateHistoricalSignalAtBar(entry, candles, sIdx, isMegaCap) {
 
   if (isFreshVolBreak) {
     const closeStrengthPct = Math.round(closePos * 100);
-    const isGoldenPick = isEliteF1;
+    const isGoldenPick = Boolean(isEliteF1 && verified?.isTrueFlagBreakout);
     breakoutInfo = {
       patternKey: verified?.isTrueFlagBreakout ? 'FLAMA_BAYRAK' : 'DUSEN_KIRILIM',
       patternLabel: verified?.isTrueFlagBreakout
         ? 'Taze Hacimli Flama Kırılımı'
         : rsi <= 40
         ? 'Hacimli Dip Trend Kırılımı'
+        : isFallingTrendBreakout
+        ? 'Hacimli Düşen Trend Kırılımı'
         : 'Taze Hacimli Trend Kırılımı',
-      priorityScore: Math.round(120 + rvol * 16 + closeStrengthPct * 0.4 + (isGoldenPick ? 30 : 0)),
+      priorityScore: Math.round(70 + rvol * 4 + closeStrengthPct * 0.1 + (isGoldenPick ? 12 : 0)),
       isGoldenPick,
     };
   }
 
-  // --- B) Yarının Tavan Adayı (Sadece 14G ve 75G Testinde Pozitif Getirili Taze Kırılım Adayları) ---
+  // --- B) Yarının Tavan Adayı (Tavan Serisi Devam + Yüksek İvmeli Flama) ---
   let tavanScore = 30;
   if (closePos >= 0.85) tavanScore += 20;
   else if (closePos >= 0.75) tavanScore += 14;
   else if (closePos < 0.5) tavanScore -= 15;
 
-  if (isFreshVolBreak) tavanScore += 32;
+  if (isFreshVolBreak) tavanScore += 20;
   if (isEliteF1) tavanScore += 8;
 
   if (rvol >= 2.0) tavanScore += 24;
   else if (rvol >= 1.8) tavanScore += 18;
 
-  if (isEliteF1) {
-    tavanScore = Math.max(tavanScore, 88);
-  } else if (isFreshVolBreak) {
-    tavanScore = Math.max(tavanScore, 82);
-  } else if (changePct >= 6.5) {
-    tavanScore -= 30;
+  if (isEliteF1 && verified?.isTrueFlagBreakout) {
+    tavanScore = Math.max(tavanScore, 86);
+  } else if (changePct >= 6.5 && !isTavanLockContinuation) {
+    tavanScore -= 15;
   }
 
   tavanScore = Math.max(0, Math.min(94, Math.round(tavanScore)));
   if (isTavanLockContinuation) {
-    tavanScore = Math.max(tavanScore, prevChangePct >= 9.0 ? 92 : 88);
+    tavanScore = Math.max(tavanScore, prevChangePct >= 9.0 ? 94 : 90);
   }
-  const qualifiesTavan = (tavanScore >= 80 && isFreshVolBreak) || isTavanLockContinuation;
+  const qualifiesTavan = isTavanLockContinuation || Boolean(isEliteF1 && verified?.isTrueFlagBreakout && tavanScore >= 84);
 
   let tavanInfo = null;
   if (qualifiesTavan) {
@@ -3031,9 +3054,10 @@ export async function fetchBistRadarHistory(days = 14, force = false) {
   }
 
   const workPromise = (async () => {
-    await ensureBistHistoricalCandles();
+    const dynamicUniverse = await getDynamicBistUniverse();
+    await ensureBistHistoricalCandles(dynamicUniverse);
 
-    const screenerCached = SCREENER_CACHE.get('bist:')?.data?.stocks || [];
+    const screenerCached = SCREENER_CACHE.get('bist::')?.data?.stocks || SCREENER_CACHE.get('bist:')?.data?.stocks || [];
     const marketCapMap = new Map();
     for (const s of screenerCached) {
       if (s?.symbol && s.marketCap) marketCapMap.set(s.symbol, s.marketCap);
@@ -3042,7 +3066,7 @@ export async function fetchBistRadarHistory(days = 14, force = false) {
     const stockSeriesList = [];
     const dateCounts = new Map();
 
-    for (const entry of BIST_UNIVERSE) {
+    for (const entry of dynamicUniverse) {
       const candleRec = BIST_CANDLES_CACHE.get(entry.symbol);
       if (!candleRec || !Array.isArray(candleRec.candles) || candleRec.candles.length < 28) continue;
 
