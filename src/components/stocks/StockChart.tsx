@@ -824,9 +824,9 @@ export const StockChart: React.FC<StockChartProps> = ({
               }`}
             >
               {r === '1d'
-                ? '1G'
+                ? '1 Gün'
                 : r === '5d'
-                ? '1H'
+                ? '1 Hafta'
                 : r === '1mo'
                 ? '1A'
                 : r === '3mo'
@@ -1341,31 +1341,6 @@ export const StockChart: React.FC<StockChartProps> = ({
                 y2={hoverSvgPos.y}
                 stroke="#64748b"
                 strokeDasharray="2 2"
-              {hoverIdx !== null && visibleCandles[hoverIdx] && (
-                <g transform={`translate(${hoverSvgPos.x - 30}, ${H - RSI_H - 22})`}>
-                  <rect width="60" height="15" rx="4" fill="#334155" stroke="#64748b" strokeWidth="0.8" />
-                  <text
-                    x="30"
-                    y="11"
-                    textAnchor="middle"
-                    fill="#f8fafc"
-                    fontSize="8.5"
-                    fontWeight="800"
-                    fontFamily="monospace"
-                  >
-                    {range === '1d' || range === '5d'
-                      ? new Date(visibleCandles[hoverIdx].time * 1000).toLocaleTimeString('tr-TR', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })
-                      : new Date(visibleCandles[hoverIdx].time * 1000).toLocaleDateString('tr-TR', {
-                          day: '2-digit',
-                          month: '2-digit',
-                        })}
-                  </text>
-                </g>
-              )}
-
                 strokeWidth="1"
               />
               {hoverSvgPos.snapped && activeTool !== 'cursor' && (
