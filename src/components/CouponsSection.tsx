@@ -326,7 +326,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
     }
   }, [todaySnapshot, generatedTodayCoupons, todayKey]);
 
-  // Dynamic daily coupons based on selected day tab (never fabricate yesterday hindsight coupons!)
+  // Dynamic daily coupons based on selected day tab (with dynamic fallback if no server snapshot exists)
   const activeCoupons = useMemo(() => {
     if (selectedDay === 'today') {
       if (todaySnapshot && todaySnapshot.length > 0) {
@@ -337,6 +337,10 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
     if (selectedDay === 'yesterday') {
       if (yesterdaySnapshot && yesterdaySnapshot.length > 0) {
         return rehydrateSnapshotCoupons(yesterdaySnapshot, allMatches, currentTime);
+      }
+      // Fallback: Dinamik olarak dünün maçlarından kupon üret (sunucu snapshot'ı yoksa bile dünün kuponları boş görünmesin)
+      if (allMatches.length > 0) {
+        return generateCuratedCoupons(allMatches, analysesMap, currentTime, 'yesterday');
       }
       return [];
     }
