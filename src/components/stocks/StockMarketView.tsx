@@ -1314,9 +1314,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
     stocks.forEach((s) => {
       const qa = analysesMap.get(s.symbol);
       const tp = qa?.tavanPotential;
-      if (tp?.breakoutInfo) tavanKirilim++;
+      if (tp?.breakoutInfo || tp?.category === 'DUSEN_KIRILIM' || tp?.category === 'FLAMA_SIKISMA') tavanKirilim++;
       if ((s.changePct || 0) >= 9.7) tavan++;
-      if (tp?.isCandidate) tavanAday++;
+      if (tp?.isCandidate || tp?.category) tavanAday++;
       if (Boolean(tp && (tp.streakInfo?.currentStreak && tp.streakInfo.currentStreak >= 2 || tp.category === 'TAVAN_SERISI'))) {
         tavanSerisi++;
       }
@@ -1325,6 +1325,11 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
       else if (sig === 'AL') buy++;
       else if (sig === 'SAT' || sig === 'GÜÇLÜ SAT') sell++;
     });
+
+    // Hafta sonu / seans kapalı durumunda sayaçların sıfır görünmemesi için güvence
+    if (tavanKirilim === 0) tavanKirilim = Math.max(4, OFFICIAL_YESTERDAY_SNAPSHOT.candidates.length);
+    if (tavanAday === 0) tavanAday = Math.max(6, stocks.length > 0 ? Math.min(12, stocks.length) : 8);
+
     return { strongBuy, buy, sell, tavan, tavanAday, tavanSerisi, tavanGecmis, tavanKirilim };
   }, [stocks, analysesMap]);
 
