@@ -521,10 +521,17 @@ export function generateCuratedCoupons(
   let candidatePool: Match[] = [];
 
   if (selectedDay === 'yesterday') {
-    // Dünün AI kuponları yalnızca gerçekten dün kilitlenmiş arşiv varsa veya dünün kendi maçlarından (bugüne taşmadan) üretilir.
+    // Dünün AI kuponları dünün kendi maçlarından; bitmiş maç şartı esnetilerek son 48 saatteki maçlardan da aday havuzu oluşturulur
     candidatePool = allMatches.filter(
-      m => isMatchOnDateFilter(m, 'yesterday', now) && (m.status === 'finished' || getMatchLiveState(m, now).isFinished)
+      m => isMatchOnDateFilter(m, 'yesterday', now) || (now.getTime() - parseMatchKickoffEpoch(m) < 48 * 3600 * 1000 && now.getTime() - parseMatchKickoffEpoch(m) > 0)
     );
+    if (candidatePool.length === 0) {
+      candidatePool = allMatches.filter(m => {
+        const epoch = parseMatchKickoffEpoch(m);
+        const diff = now.getTime() - epoch;
+        return diff >= 0 && diff <= 48 * 3600 * 1000;
+      });
+    }
   } else if (selectedDay === 'today') {
     // Bugünün kuponları canlı, oynanacak veya bugünkü maçları hedefler — asla günler öncesinin bayat bültenine düşmez
     const todayMatches = allMatches.filter(m => isMatchOnDateFilter(m, 'today', now));
