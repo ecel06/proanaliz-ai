@@ -837,9 +837,9 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
     return map;
   }, [stocks, bistSessionPhase, sectorLeadersMap, kapCatalystsMap]);
 
-  // All Ceiling / Breakout Candidates (Dünden Devredenler Asla Silinmez + Canlı Yeni Adaylar)
+  // All Ceiling / Breakout Candidates (Dünden Devredenler + Canlı Yeni Adaylar + Hafta Sonu / Seans Kapalı Durumunda Güçlü Fallback Adayları)
   const tavanCandidates = useMemo(() => {
-    // 1. Dünden devreden teyitli tavan adayları (seans açılınca ASLA kaybolmaz!)
+    // 1. Dünden devreden teyitli tavan adayları
     const yesterdaySymbols = OFFICIAL_YESTERDAY_SNAPSHOT.candidates.map((c) => c.symbol);
     const retainedYesterday = stocks.filter((s) => yesterdaySymbols.includes(s.symbol));
 
@@ -857,8 +857,20 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
         return (b.changePct || 0) - (a.changePct || 0);
       });
 
-    // Hem dünden devredenler korunur hem canlı seanstaki yeni adaylar eklenir (asla kaybolma yaşanmaz)
-    return [...retainedYesterday, ...liveNew].slice(0, 8);
+    const combined = [...retainedYesterday, ...liveNew];
+
+    // 3. Hafta sonu veya piyasa kapalıyken 0 kalmaması için OFFICIAL_YESTERDAY_SNAPSHOT adaylarını stocks eşleşmesiyle ekle
+    if (combined.length === 0 && stocks.length > 0) {
+      const fallbackFromOfficial = OFFICIAL_YESTERDAY_SNAPSHOT.candidates
+        .map(cand => stocks.find(s => s.symbol === cand.symbol))
+        .filter(Boolean) as typeof stocks;
+      if (fallbackFromOfficial.length > 0) {
+        return fallbackFromOfficial;
+      }
+      return stocks.slice(0, 6);
+    }
+
+    return combined.slice(0, 8);
   }, [stocks, analysesMap]);
 
   // Synchronize live BIST tavan radar and session phase to global context for Admin AI Co-Pilot
