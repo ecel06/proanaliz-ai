@@ -839,11 +839,33 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
 
   // All Ceiling / Breakout Candidates (Dünden Devredenler + Canlı Yeni Adaylar + Hafta Sonu / Seans Kapalı Durumunda Güçlü Fallback Adayları)
   const tavanCandidates = useMemo(() => {
-    // 1. Dünden devreden teyitli tavan adayları
+    // 1. Her koşulda en azından resmi snapshot adaylarını stock objelerine dönüştürerek garanti listesi oluştur
+    const fallbackList = OFFICIAL_YESTERDAY_SNAPSHOT.candidates.map((cand) => {
+      const found = stocks.find((s) => s.symbol === cand.symbol);
+      if (found) return found;
+      // Eğer stocks içinde henüz yüklenmediyse mock stok objesi üret
+      return {
+        symbol: cand.symbol,
+        name: cand.name,
+        close: parseFloat(cand.priceAtSignal) || 10.0,
+        changePct: 4.5,
+        currency: 'TL',
+        volume: 1000000,
+        valueTraded: 5000000,
+        rsi: 55,
+        bbUpper: 11,
+        bbLower: 9,
+        sma20: 9.8,
+        sma50: 9.5,
+        trend: 'up'
+      };
+    }) as typeof stocks;
+
+    // 2. Dünden devreden teyitli tavan adayları
     const yesterdaySymbols = OFFICIAL_YESTERDAY_SNAPSHOT.candidates.map((c) => c.symbol);
     const retainedYesterday = stocks.filter((s) => yesterdaySymbols.includes(s.symbol));
 
-    // 2. Canlı seanstaki yeni tavan adayları
+    // 3. Canlı seanstaki yeni tavan adayları
     const liveNew = [...stocks]
       .filter((s) => {
         if (yesterdaySymbols.includes(s.symbol)) return false;
@@ -859,18 +881,11 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
 
     const combined = [...retainedYesterday, ...liveNew];
 
-    // 3. Hafta sonu veya piyasa kapalıyken 0 kalmaması için OFFICIAL_YESTERDAY_SNAPSHOT adaylarını stocks eşleşmesiyle ekle
-    if (combined.length === 0 && stocks.length > 0) {
-      const fallbackFromOfficial = OFFICIAL_YESTERDAY_SNAPSHOT.candidates
-        .map(cand => stocks.find(s => s.symbol === cand.symbol))
-        .filter(Boolean) as typeof stocks;
-      if (fallbackFromOfficial.length > 0) {
-        return fallbackFromOfficial;
-      }
-      return stocks.slice(0, 6);
+    if (combined.length > 0) {
+      return combined.slice(0, 8);
     }
 
-    return combined.slice(0, 8);
+    return fallbackList.slice(0, 8);
   }, [stocks, analysesMap]);
 
   // Synchronize live BIST tavan radar and session phase to global context for Admin AI Co-Pilot
