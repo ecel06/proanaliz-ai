@@ -692,13 +692,14 @@ function restoreClosingOdds(match) {
 export async function fetchLiveBulletin() {
   const matchesMap = new Map();
 
-  // Target key dates: yesterday, today, tomorrow, and upcoming weekend
-  const now = new Date();
+  // Target key dates in Istanbul time (UTC+3): 2 days ago through 5 days ahead
+  // Fetching -2..-1 guarantees ALL yesterday matches in TRT are captured even across midnight UTC
+  const nowTrt = new Date(Date.now() + 3 * 60 * 60 * 1000);
   const fmt = d => d.toISOString().slice(0, 10).replace(/-/g, '');
   const keyDates = [];
-  for (let i = -1; i <= 5; i++) {
-    const d = new Date(now);
-    d.setDate(d.getDate() + i);
+  for (let i = -2; i <= 5; i++) {
+    const d = new Date(nowTrt);
+    d.setUTCDate(d.getUTCDate() + i);
     keyDates.push(fmt(d));
   }
 
@@ -760,16 +761,16 @@ export async function fetchLiveBulletin() {
     );
   }
 
-  // Also fetch ESPN global 'all/scoreboard' for yesterday/today/tomorrow to capture smaller leagues & cups
-  const globalDates = keyDates.slice(0, 3);
+  // Also fetch ESPN global 'all/scoreboard' for 2 days ago, yesterday, today, and tomorrow with limit=300
+  const globalDates = keyDates.slice(0, 4);
   await Promise.all(
     globalDates.map(async (dt) => {
       try {
-        const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${dt}`, {
+        const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${dt}&limit=300`, {
           headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
           },
-          timeout: 5500
+          signal: AbortSignal.timeout(6500)
         });
         if (!res.ok) return;
         const data = await res.json();

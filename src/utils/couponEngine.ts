@@ -4,7 +4,7 @@
 import { Match, MatchAnalysis } from '../types';
 import { getMatchIddaaCode } from './iddaaHelper';
 import { formatDynamicMatchTime, isMatchOnDateFilter } from './dateHelper';
-import { getMatchLiveState } from './liveMatchHelper';
+import { getMatchLiveState, parseMatchKickoffEpoch } from './liveMatchHelper';
 import { resolveMarketOdd } from './oddsHelper';
 
 export type PickStatus = 'upcoming' | 'live' | 'won' | 'lost';
@@ -531,6 +531,18 @@ export function generateCuratedCoupons(
         const diff = now.getTime() - epoch;
         return diff >= 0 && diff <= 48 * 3600 * 1000;
       });
+    }
+    if (candidatePool.length < 6) {
+      const recentFinished = allMatches
+        .filter(m => {
+          const st = getMatchLiveState(m, now);
+          const diff = now.getTime() - parseMatchKickoffEpoch(m);
+          return st.isFinished && diff >= 0 && diff <= 7 * 24 * 3600 * 1000;
+        })
+        .sort((a, b) => parseMatchKickoffEpoch(b) - parseMatchKickoffEpoch(a));
+      if (recentFinished.length > candidatePool.length) {
+        candidatePool = recentFinished.slice(0, 60);
+      }
     }
   } else if (selectedDay === 'today') {
     // Bugünün kuponları canlı, oynanacak veya bugünkü maçları hedefler — asla günler öncesinin bayat bültenine düşmez

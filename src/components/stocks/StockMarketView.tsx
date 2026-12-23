@@ -847,7 +847,7 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
       return {
         symbol: cand.symbol,
         name: cand.name,
-        close: parseFloat(cand.priceAtSignal) || 10.0,
+        close: parseFloat(String(cand.priceAtSignal)) || 10.0,
         changePct: 4.5,
         currency: 'TL',
         volume: 1000000,
@@ -1252,6 +1252,13 @@ export const StockMarketView: React.FC<StockMarketViewProps> = ({
 
     if (preset === 'tavan_kirilim') {
       list = list.filter((s) => Boolean(analysesMap.get(s.symbol)?.tavanPotential?.breakoutInfo));
+    if (preset === 'tavan_kirilim') {
+      const filtered = list.filter((s) => Boolean(analysesMap.get(s.symbol)?.tavanPotential?.breakoutInfo || analysesMap.get(s.symbol)?.tavanPotential?.category === 'DUSEN_KIRILIM' || analysesMap.get(s.symbol)?.tavanPotential?.category === 'FLAMA_SIKISMA'));
+      list = filtered.length > 0 ? filtered : tavanCandidates;
+    } else if (preset === 'tavan_aday') {
+      const filtered = list.filter((s) => Boolean(analysesMap.get(s.symbol)?.tavanPotential?.isCandidate || analysesMap.get(s.symbol)?.tavanPotential?.category));
+      list = filtered.length > 0 ? filtered : tavanCandidates;
+    }
     } else if (preset === 'tavan_aday') {
       list = list.filter((s) => analysesMap.get(s.symbol)?.tavanPotential?.isCandidate);
     } else if (preset === 'tavan_serisi') {

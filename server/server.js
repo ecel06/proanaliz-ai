@@ -142,14 +142,52 @@ function isBulletinStaleForToday(bulletin) {
   return Boolean(bulletinDay && todayDay && bulletinDay !== todayDay);
 }
 
+function mergeWithPreviousRecentMatches(fresh, previous) {
+  if (!fresh || !Array.isArray(fresh.matches) || fresh.matches.length === 0) return fresh;
+  if (!previous || !Array.isArray(previous.matches) || previous.matches.length === 0) return fresh;
+
+  const byId = new Map();
+  for (const m of fresh.matches) {
+    byId.set(String(m.id), m);
+  }
+
+  // Preserve recent matches (last 4 days) dropped by ESPN rate-limiting or İddaa's finished-match rollover
+  const cutoffMs = Date.now() - 4 * 24 * 60 * 60 * 1000;
+  let preservedCount = 0;
+  for (const oldM of previous.matches) {
+    const id = String(oldM.id);
+    if (byId.has(id)) continue;
+    const rawDate = oldM.utcDate || oldM.date;
+    const ts = rawDate ? new Date(rawDate).getTime() : NaN;
+    if (Number.isFinite(ts) && ts >= cutoffMs && ts <= Date.now() + 7 * 24 * 60 * 60 * 1000) {
+      byId.set(id, oldM);
+      preservedCount++;
+    }
+  }
+
+  if (preservedCount === 0) return fresh;
+
+  const mergedMatches = Array.from(byId.values());
+  const leagueCounts = {};
+  for (const m of mergedMatches) {
+    leagueCounts[m.league] = (leagueCounts[m.league] || 0) + 1;
+  }
+  return {
+    ...fresh,
+    totalMatches: mergedMatches.length,
+    leagueCounts,
+    matches: mergedMatches,
+  };
+}
+
 function triggerBackgroundBulletinRefresh() {
   if (activeBulletinPromise) return activeBulletinPromise;
   isFetching = true;
   activeBulletinPromise = fetchLiveBulletin()
     .then((fresh) => {
       if (fresh && Array.isArray(fresh.matches) && fresh.matches.length > 0) {
-        cachedBulletin = fresh;
-        lastFetchTime = fresh.updatedAt;
+        cachedBulletin = mergeWithPreviousRecentMatches(fresh, cachedBulletin);
+        lastFetchTime = cachedBulletin.updatedAt;
         persistCache(cachedBulletin);
         try {
           syncCouponMatchResults(cachedBulletin.matches);
@@ -281,16 +319,16 @@ app.post('/api/bulletin/refresh', async (req, res) => {
     isFetching = true;
     console.log('🔄 [Server] Manuel bülten yenileme tetiklendi...');
     const freshData = await fetchLiveBulletin();
-    cachedBulletin = freshData;
-    lastFetchTime = freshData.updatedAt;
+    cachedBulletin = mergeWithPreviousRecentMatches(freshData, cachedBulletin);
+    lastFetchTime = cachedBulletin.updatedAt;
     persistCache(cachedBulletin);
     isFetching = false;
     res.json({
       success: true,
-      message: `Bülten başarıyla güncellendi! ${freshData.totalMatches} maç hazır.`,
-      updatedAt: freshData.updatedAt,
-      totalMatches: freshData.totalMatches,
-      leagueCounts: freshData.leagueCounts
+      message: `Bülten başarıyla güncellendi! ${cachedBulletin.totalMatches} maç hazır.`,
+      updatedAt: cachedBulletin.updatedAt,
+      totalMatches: cachedBulletin.totalMatches,
+      leagueCounts: cachedBulletin.leagueCounts
     });
   } catch (err) {
     isFetching = false;
@@ -1799,7 +1837,7 @@ TEMEL İLKE (ÇOK ÖNEMLİ):
 });
 
 // 5. Mobil ve Yerel Ağ Bağlantı Bilgisi (PWA Kurulumu için)
-const APP_VERSION = '2026.11.20.253';
+const APP_VERSION = '2026.11.20.254';
 
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
