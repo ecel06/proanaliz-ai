@@ -352,10 +352,10 @@ export const Header: React.FC<HeaderProps> = ({
             aria-label="Ana Spor Kategorisi Menüsü"
             className="w-full pb-2 pt-0.5"
           >
-            <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5 p-1 rounded-xl bg-slate-900/90 border border-slate-800 shadow-inner w-full sm:max-w-2xl sm:mx-auto">
+            <div className="module-nav-shell grid grid-cols-4 gap-1.5 sm:gap-2.5 p-1.5 rounded-2xl w-full sm:max-w-2xl sm:mx-auto">
               <button
                 onClick={() => onSelectSection('home')}
-                className="flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-lg font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 text-slate-400 hover:text-white hover:bg-slate-800/50"
+                className="relative z-10 flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-xl font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 text-indigo-100 bg-white/5 hover:text-white hover:bg-white/15 border border-white/10"
                 title="Ana Sayfaya Dön"
               >
                 <Home className="w-3.5 h-3.5 shrink-0" />
@@ -363,10 +363,10 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
               <button
                 onClick={() => onSelectSection('football')}
-                className={`flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-lg font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 ${
+                className={`relative z-10 flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-xl font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 ${
                   activeSection === 'football'
-                    ? 'bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/25'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/50'
+                    ? 'bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950 shadow-lg shadow-emerald-400/45 ring-1 ring-white/60'
+                    : 'text-indigo-50 bg-white/5 hover:text-emerald-200 hover:bg-emerald-500/20 border border-white/10'
                 }`}
               >
                 <span>⚽</span>
@@ -374,10 +374,10 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
               <button
                 onClick={() => onSelectSection('horseRacing')}
-                className={`flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-lg font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 ${
+                className={`relative z-10 flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-xl font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 ${
                   activeSection === 'horseRacing'
-                    ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-500/25'
-                    : 'text-slate-300 hover:text-amber-300 hover:bg-slate-800/50'
+                    ? 'bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 shadow-lg shadow-amber-400/45 ring-1 ring-white/60'
+                    : 'text-indigo-50 bg-white/5 hover:text-amber-200 hover:bg-amber-500/20 border border-white/10'
                 }`}
               >
                 <span>🏇</span>
@@ -385,10 +385,10 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
               <button
                 onClick={() => onSelectSection('stocks')}
-                className={`flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-lg font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 ${
+                className={`relative z-10 flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-xl font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 ${
                   activeSection === 'stocks'
-                    ? 'bg-cyan-400 text-slate-950 shadow-md shadow-cyan-500/25'
-                    : 'text-slate-300 hover:text-cyan-300 hover:bg-slate-800/50'
+                    ? 'bg-gradient-to-r from-cyan-300 to-sky-400 text-slate-950 shadow-lg shadow-cyan-400/50 ring-1 ring-white/60'
+                    : 'text-indigo-50 bg-white/5 hover:text-cyan-200 hover:bg-cyan-500/20 border border-white/10'
                 }`}
               >
                 <span>📈</span>

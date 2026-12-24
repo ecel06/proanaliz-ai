@@ -381,3 +381,37 @@ body.no-scrollbar *::-webkit-scrollbar-thumb {
 .animate-ai-neon {
   animation: aiNeonGlow 2.8s ease-in-out infinite;
 }
+
+/* Primary module navigation bar: contrasting indigo-navy shell + subtle shimmer sweep */
+@keyframes moduleNavBorderGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.45), 0 8px 24px -8px rgba(99, 102, 241, 0.45), 0 0 16px rgba(34, 211, 238, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.65), 0 10px 28px -8px rgba(56, 189, 248, 0.48), 0 0 22px rgba(168, 85, 247, 0.24);
+  }
+}
+@keyframes moduleNavShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  35%, 100% {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+.module-nav-shell {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(49, 46, 129, 0.94) 0%, rgba(30, 58, 138, 0.94) 50%, rgba(88, 28, 135, 0.9) 100%);
+  border: 1px solid rgba(165, 180, 252, 0.45);
+  animation: moduleNavBorderGlow 4s ease-in-out infinite;
+}
+.module-nav-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+  pointer-events: none;
+  animation: moduleNavShimmer 5.2s ease-in-out infinite;
+}
