@@ -549,7 +549,7 @@ export const App: React.FC = () => {
   const [bulletinModalSearch, setBulletinModalSearch] = useState('');
 
   // Check for app version updates from server - Ultra-responsive instant detection
-  const CLIENT_BUILD_VERSION = '2026.11.20.254';
+  const CLIENT_BUILD_VERSION = '2026.11.20.255';
 
   // Clean up one-time cache-buster query param (?_t=...) after update reload & capture referral (?ref=...)
   useEffect(() => {
@@ -2437,6 +2437,7 @@ export const App: React.FC = () => {
                         setActiveTabMode('finished');
                         setSelectedDate('all');
                         setSelectedCategory('all');
+                        setSelectedLeague('all');
                       }}
                       className={`flex items-center justify-center space-x-1 sm:space-x-2 px-2 py-2 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer min-w-0 ${activeTabMode === 'finished'
                         ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-black border-2 border-blue-300 shadow-lg shadow-blue-900/40'
