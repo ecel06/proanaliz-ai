@@ -355,7 +355,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="module-nav-shell grid grid-cols-4 gap-1.5 sm:gap-2.5 p-1.5 rounded-2xl w-full sm:max-w-2xl sm:mx-auto">
               <button
                 onClick={() => onSelectSection('home')}
-                className="relative z-10 flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-xl font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 text-indigo-100 bg-white/5 hover:text-white hover:bg-white/15 border border-white/10"
+                className="relative z-10 flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-xl font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 text-amber-100/90 bg-white/[0.04] hover:text-white hover:bg-amber-400/15 border border-amber-300/15"
                 title="Ana Sayfaya Dön"
               >
                 <Home className="w-3.5 h-3.5 shrink-0" />
@@ -366,7 +366,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className={`relative z-10 flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-xl font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 ${
                   activeSection === 'football'
                     ? 'bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950 shadow-lg shadow-emerald-400/45 ring-1 ring-white/60'
-                    : 'text-indigo-50 bg-white/5 hover:text-emerald-200 hover:bg-emerald-500/20 border border-white/10'
+                    : 'text-zinc-100 bg-white/[0.04] hover:text-emerald-200 hover:bg-emerald-500/20 border border-amber-300/15'
                 }`}
               >
                 <span>⚽</span>
@@ -376,8 +376,8 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => onSelectSection('horseRacing')}
                 className={`relative z-10 flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-xl font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 ${
                   activeSection === 'horseRacing'
-                    ? 'bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 shadow-lg shadow-amber-400/45 ring-1 ring-white/60'
-                    : 'text-indigo-50 bg-white/5 hover:text-amber-200 hover:bg-amber-500/20 border border-white/10'
+                    ? 'bg-gradient-to-r from-amber-300 to-yellow-400 text-slate-950 shadow-lg shadow-amber-400/50 ring-1 ring-white/60'
+                    : 'text-zinc-100 bg-white/[0.04] hover:text-amber-200 hover:bg-amber-500/20 border border-amber-300/15'
                 }`}
               >
                 <span>🏇</span>
@@ -388,7 +388,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className={`relative z-10 flex items-center justify-center space-x-1 sm:space-x-2 py-1.5 sm:py-2 px-1 rounded-xl font-black text-xs sm:text-sm transition-all cursor-pointer min-w-0 ${
                   activeSection === 'stocks'
                     ? 'bg-gradient-to-r from-cyan-300 to-sky-400 text-slate-950 shadow-lg shadow-cyan-400/50 ring-1 ring-white/60'
-                    : 'text-indigo-50 bg-white/5 hover:text-cyan-200 hover:bg-cyan-500/20 border border-white/10'
+                    : 'text-zinc-100 bg-white/[0.04] hover:text-cyan-200 hover:bg-cyan-500/20 border border-amber-300/15'
                 }`}
               >
                 <span>📈</span>
