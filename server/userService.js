@@ -2535,19 +2535,14 @@ export function saveDailyAiCouponsSnapshot(dateKey, coupons) {
   const archive = readAiCouponsArchive();
   const existing = archive[cleanKey];
 
-  // Write-once lock: if today already has a full valid snapshot with proper tier ordering, keep original picks immutable
-  if (existing && Array.isArray(existing.coupons) && existing.coupons.every((c) => Array.isArray(c.items) && c.items.length >= 2)) {
-    const bCoupon = existing.coupons.find((c) => c.id === 'banko');
-    const iCoupon = existing.coupons.find((c) => c.id === 'ideal');
-    const sCoupon = existing.coupons.find((c) => c.id === 'surpriz');
-    const validOrder =
-      !bCoupon || !iCoupon || !sCoupon ||
-      (Number(iCoupon.totalOdds) > Number(bCoupon.totalOdds) * 1.25 &&
-        Number(sCoupon.totalOdds) > Number(iCoupon.totalOdds) * 1.4 &&
-        Number(sCoupon.totalOdds) <= 150);
-    if (validOrder) {
-      return { success: true, dateKey: cleanKey, alreadyLocked: true, coupons: existing.coupons };
-    }
+  // Write-once lock: if today already has a full valid snapshot, NEVER overwrite it during the same day
+  if (
+    existing &&
+    Array.isArray(existing.coupons) &&
+    existing.coupons.length >= 3 &&
+    existing.coupons.every((c) => Array.isArray(c.items) && c.items.length >= 2)
+  ) {
+    return { success: true, dateKey: cleanKey, alreadyLocked: true, coupons: existing.coupons };
   }
 
   if (!hasValidItems) {
@@ -2603,24 +2598,13 @@ export function ensureTodayAiCouponsLocked(allMatches) {
   const todayKey = getIstanbulDateKey(Date.now());
   const archive = readAiCouponsArchive();
   const existing = archive[todayKey];
-  if (existing && Array.isArray(existing.coupons) && existing.coupons.length === 3) {
-    const validItems = existing.coupons.every((c) => Array.isArray(c.items) && c.items.length >= 2);
-    const bCoupon = existing.coupons.find((c) => c.id === 'banko');
-    const iCoupon = existing.coupons.find((c) => c.id === 'ideal');
-    const sCoupon = existing.coupons.find((c) => c.id === 'surpriz');
-    const validTierOrder =
-      bCoupon &&
-      iCoupon &&
-      sCoupon &&
-      Number(bCoupon.totalOdds) > 1.05 &&
-      Number(iCoupon.totalOdds) > Number(bCoupon.totalOdds) * 1.25 &&
-      Number(sCoupon.totalOdds) > Number(iCoupon.totalOdds) * 1.4 &&
-      Number(sCoupon.totalOdds) <= 150;
-
-    if (validItems && validTierOrder) {
-      return existing.coupons;
-    }
-    console.log(`♻️ [DailyLock] ${todayKey} AI kuponlarında hatalı oran sıralaması tespit edildi, azdan çoğa yeniden dengeleniyor...`);
+  if (
+    existing &&
+    Array.isArray(existing.coupons) &&
+    existing.coupons.length === 3 &&
+    existing.coupons.every((c) => Array.isArray(c.items) && c.items.length >= 2)
+  ) {
+    return existing.coupons;
   }
 
   const todayAll = allMatches.filter(

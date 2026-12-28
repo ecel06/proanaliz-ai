@@ -212,6 +212,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
     return null;
   });
   const [todaySnapshotFetchedFromServer, setTodaySnapshotFetchedFromServer] = useState(false);
+  const [todaySnapshotChecked, setTodaySnapshotChecked] = useState(false);
   const [yesterdaySnapshot, setYesterdaySnapshot] = useState<CuratedCoupon[] | null>(null);
   const [yesterdaySnapshotLoaded, setYesterdaySnapshotLoaded] = useState(false);
 
@@ -237,6 +238,9 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
       });
       fetchDailyAiCouponsSnapshotApi(todayKey).then((res) => {
         if (!active) return;
+        if (res.success) {
+          setTodaySnapshotChecked(true);
+        }
         if (res.success && res.locked && Array.isArray(res.coupons) && res.coupons.length > 0) {
           setTodaySnapshot(res.coupons);
           setTodaySnapshotFetchedFromServer(true);
@@ -314,6 +318,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
 
   React.useEffect(() => {
     if (
+      todaySnapshotChecked &&
       !todaySnapshot &&
       generatedTodayCoupons.length >= 3 &&
       generatedTodayCoupons.every((c) => c.items.length >= 2)
@@ -321,22 +326,32 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
       saveDailyAiCouponsSnapshotApi(todayKey, generatedTodayCoupons).then((res) => {
         if (res.success && Array.isArray(res.coupons) && res.coupons.length > 0) {
           setTodaySnapshot(res.coupons);
+          setTodaySnapshotFetchedFromServer(true);
+          try {
+            localStorage.setItem(`proanaliz_ai_snapshot_${todayKey}`, JSON.stringify(res.coupons));
+          } catch {}
         }
       });
     }
-  }, [todaySnapshot, generatedTodayCoupons, todayKey]);
+  }, [todaySnapshotChecked, todaySnapshot, generatedTodayCoupons, todayKey]);
 
-  // Dynamic daily coupons based on selected day tab (with dynamic fallback if no server snapshot exists)
+  // Dynamic daily coupons based on selected day tab (strictly server-first so today's coupons never change mid-day)
   const activeCoupons = useMemo(() => {
     if (selectedDay === 'today') {
       if (todaySnapshot && todaySnapshot.length > 0) {
         return rehydrateSnapshotCoupons(todaySnapshot, allMatches, currentTime);
+      }
+      if (!todaySnapshotChecked) {
+        return [];
       }
       return generatedTodayCoupons;
     }
     if (selectedDay === 'yesterday') {
       if (yesterdaySnapshot && yesterdaySnapshot.length > 0) {
         return rehydrateSnapshotCoupons(yesterdaySnapshot, allMatches, currentTime);
+      }
+      if (!yesterdaySnapshotLoaded) {
+        return [];
       }
       // Fallback: Dinamik olarak dünün maçlarından kupon üret (sunucu snapshot'ı yoksa bile dünün kuponları boş görünmesin)
       if (allMatches.length > 0) {
@@ -348,7 +363,7 @@ export const CouponsSection: React.FC<CouponsSectionProps> = ({
       return generateCuratedCoupons(allMatches, analysesMap, currentTime, selectedDay);
     }
     return initialCoupons || [];
-  }, [selectedDay, todaySnapshot, yesterdaySnapshot, generatedTodayCoupons, allMatches, analysesMap, currentTime, initialCoupons]);
+  }, [selectedDay, todaySnapshot, todaySnapshotChecked, yesterdaySnapshot, yesterdaySnapshotLoaded, generatedTodayCoupons, allMatches, analysesMap, currentTime, initialCoupons]);
 
   const handleCopyCoupon = (coupon: CuratedCoupon) => {
     const potentialWin = Math.round(stake * coupon.totalOdds);

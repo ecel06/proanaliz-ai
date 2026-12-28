@@ -1332,10 +1332,24 @@ export const App: React.FC = () => {
     return getDynamicDateOptions(allMatches, activeTabMode, currentTime);
   }, [allMatches, activeTabMode, currentTime]);
 
-  // Curated AI Coupons (Banko, İdeal, Sürpriz)
+  // Curated AI Coupons (Banko, İdeal, Sürpriz) - prefer server's locked daily snapshot so it never changes mid-day
+  const [todayLockedSnapshot, setTodayLockedSnapshot] = useState<CuratedCoupon[]>([]);
+
+  useEffect(() => {
+    const todayKey = getIstanbulDateKeyFrontend(new Date());
+    fetchDailyAiCouponsSnapshotApi(todayKey).then((res) => {
+      if (res.success && res.locked && Array.isArray(res.coupons) && res.coupons.length > 0) {
+        setTodayLockedSnapshot(res.coupons);
+      }
+    });
+  }, [allMatches.length]);
+
   const curatedCoupons = useMemo(() => {
+    if (todayLockedSnapshot.length > 0) {
+      return rehydrateSnapshotCoupons(todayLockedSnapshot, allMatches, currentTime);
+    }
     return generateCuratedCoupons(allMatches, matchAnalysesMap, currentTime);
-  }, [allMatches, matchAnalysesMap, currentTime]);
+  }, [todayLockedSnapshot, allMatches, matchAnalysesMap, currentTime]);
 
   const [yesterdayLockedSnapshot, setYesterdayLockedSnapshot] = useState<CuratedCoupon[]>([]);
 
