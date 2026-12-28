@@ -2711,7 +2711,19 @@ export function ensureTodayAiCouponsLocked(allMatches) {
       if (pick) scored.push({ match: m, ...pick });
     }
     scored.sort((a, b) => b.scoreRank - a.scoreRank || String(a.match.id).localeCompare(String(b.match.id)));
-    const chosen = scored.slice(0, count);
+    let chosen = scored.slice(0, count);
+    if (chosen.length < count) {
+      const chosenIds = new Set(chosen.map((c) => String(c.match.id)));
+      const reuseScored = [];
+      for (const m of pool) {
+        if (chosenIds.has(String(m.id))) continue;
+        const opts = computeProbs(m);
+        const pick = selector(opts);
+        if (pick) reuseScored.push({ match: m, ...pick });
+      }
+      reuseScored.sort((a, b) => b.scoreRank - a.scoreRank || String(a.match.id).localeCompare(String(b.match.id)));
+      chosen = [...chosen, ...reuseScored].slice(0, count);
+    }
     chosen.forEach((c) => usedIds.add(String(c.match.id)));
     return chosen;
   };
@@ -2754,7 +2766,8 @@ export function ensureTodayAiCouponsLocked(allMatches) {
     const fallback = opts
       .filter((c) => c.odd >= 1.70 && c.odd <= 4.20 && c.prob >= 35)
       .sort((a, b) => ((b.prob / 100) * b.odd * 35 + (b.isOfficial ? 8 : 0)) - ((a.prob / 100) * a.odd * 35 + (a.isOfficial ? 8 : 0)));
-    const best = primary[0] || fallback[0];
+    const lastResort = [...opts].sort((a, b) => (b.odd * 10 + b.prob * 0.2) - (a.odd * 10 + a.prob * 0.2));
+    const best = primary[0] || fallback[0] || lastResort[0];
     return best
       ? { ...best, scoreRank: (best.prob / 100) * best.odd * 40 + best.odd * 6 + (best.isOfficial ? 10 : 0) }
       : null;

@@ -412,7 +412,8 @@ function resolveBestCandidateForTier(
   const fallbackSurpriz = enriched
     .filter(c => c.odd >= 1.70 && c.odd <= 4.20 && c.prob >= 35)
     .sort((a, b) => ((b.prob / 100) * b.odd * 35 + (b.isOfficial ? 8 : 0)) - ((a.prob / 100) * a.odd * 35 + (a.isOfficial ? 8 : 0)));
-  const pick = surprizMatches[0] || fallbackSurpriz[0];
+  const lastResortSurpriz = [...enriched].sort((a, b) => (b.odd * 10 + b.prob * 0.2) - (a.odd * 10 + a.prob * 0.2));
+  const pick = surprizMatches[0] || fallbackSurpriz[0] || lastResortSurpriz[0];
   if (!pick) return null;
   return {
     match,
@@ -604,7 +605,22 @@ export function generateCuratedCoupons(
     const preferred = scored.filter(preferredFilter);
     const preferredIds = new Set(preferred.map(p => p.match.id));
     const extras = scored.filter(p => !preferredIds.has(p.match.id));
-    const chosen = [...preferred, ...extras].slice(0, count);
+    let chosen = [...preferred, ...extras].slice(0, count);
+
+    // Eğer havuzda kullanılmamış maç yeterli değilse, kuponun boş/eksik kalmaması için havuzdaki diğer maçlarla tamamla
+    if (chosen.length < count) {
+      const chosenIds = new Set(chosen.map(c => c.match.id));
+      const reuseScored: DynamicPickCandidate[] = [];
+      for (const m of candidatePool) {
+        if (chosenIds.has(m.id)) continue;
+        const a = analysesMap.get(m.id);
+        if (!a) continue;
+        const cand = resolveBestCandidateForTier(m, a, tier);
+        if (cand) reuseScored.push(cand);
+      }
+      reuseScored.sort((a, b) => b.scoreRank - a.scoreRank);
+      chosen = [...chosen, ...reuseScored].slice(0, count);
+    }
 
     chosen.forEach(c => usedMatchIds.add(c.match.id));
     return chosen;
