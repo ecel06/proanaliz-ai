@@ -412,8 +412,10 @@ function resolveBestCandidateForTier(
   const fallbackSurpriz = enriched
     .filter(c => c.odd >= 1.70 && c.odd <= 4.20 && c.prob >= 35)
     .sort((a, b) => ((b.prob / 100) * b.odd * 35 + (b.isOfficial ? 8 : 0)) - ((a.prob / 100) * a.odd * 35 + (a.isOfficial ? 8 : 0)));
-  const lastResortSurpriz = [...enriched].sort((a, b) => (b.odd * 10 + b.prob * 0.2) - (a.odd * 10 + a.prob * 0.2));
-  const pick = surprizMatches[0] || fallbackSurpriz[0] || lastResortSurpriz[0];
+  const lastResortSurpriz = [...enriched]
+    .filter(c => c.odd >= 1.50 && c.odd <= 3.50)
+    .sort((a, b) => Math.abs(a.odd - 2.30) - Math.abs(b.odd - 2.30) || b.prob - a.prob);
+  const pick = surprizMatches[0] || fallbackSurpriz[0] || lastResortSurpriz[0] || [...enriched].sort((a, b) => Math.abs(a.odd - 2.30) - Math.abs(b.odd - 2.30))[0];
   if (!pick) return null;
   return {
     match,

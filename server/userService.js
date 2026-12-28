@@ -2766,8 +2766,10 @@ export function ensureTodayAiCouponsLocked(allMatches) {
     const fallback = opts
       .filter((c) => c.odd >= 1.70 && c.odd <= 4.20 && c.prob >= 35)
       .sort((a, b) => ((b.prob / 100) * b.odd * 35 + (b.isOfficial ? 8 : 0)) - ((a.prob / 100) * a.odd * 35 + (a.isOfficial ? 8 : 0)));
-    const lastResort = [...opts].sort((a, b) => (b.odd * 10 + b.prob * 0.2) - (a.odd * 10 + a.prob * 0.2));
-    const best = primary[0] || fallback[0] || lastResort[0];
+    const lastResort = [...opts]
+      .filter((c) => c.odd >= 1.50 && c.odd <= 3.50)
+      .sort((a, b) => Math.abs(a.odd - 2.30) - Math.abs(b.odd - 2.30) || b.prob - a.prob);
+    const best = primary[0] || fallback[0] || lastResort[0] || [...opts].sort((a, b) => Math.abs(a.odd - 2.30) - Math.abs(b.odd - 2.30))[0];
     return best
       ? { ...best, scoreRank: (best.prob / 100) * best.odd * 40 + best.odd * 6 + (best.isOfficial ? 10 : 0) }
       : null;
